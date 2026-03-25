@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>물류비 계산 챗봇</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>📦 물류비 계산 챗봇</h1>
+            <p>물류 비용을 쉽고 빠르게 계산해 드립니다</p>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="quick-buttons" id="quickButtons"></div>
+        <div class="chat-input-area">
+            <input type="text" id="userInput" placeholder="메시지를 입력하세요..." autocomplete="off">
+            <button id="sendBtn" onclick="sendMessage()">전송</button>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
