@@ -1,0 +1,101 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var V = { scope: '1', chart: null, loaded: false, years: [] };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '—' : Number(n).toLocaleString('ko-KR'); }
+
+  /* 상단 탭 전환 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    $('panel-inv').hidden = tab !== 'inv';
+    $('panel-vn').hidden = tab !== 'vn';
+    $('invCtl').hidden = tab !== 'inv';
+    $('vnCtl').hidden = tab !== 'vn';
+    if (tab === 'vn' && !V.loaded) { V.loaded = true; first(); }
+  });
+
+  $('vnReload').onclick = first;
+  $('vnYear').onchange = function () { fillMonths(); load(); };
+  $('vnMonth').onchange = load;
+  $('vnScope').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; V.scope = b.dataset.v; [].forEach.call($('vnScope').children, function (x) { x.classList.toggle('on', x === b); }); load(); });
+
+  function fillMonths() {
+    var m = $('vnMonth'), cur = m.value;
+    m.innerHTML = '<option value="0">월 전체</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (i) { return '<option value="' + i + '">' + i + '월</option>'; }).join('');
+    m.value = cur || '0';
+  }
+
+  function first() {
+    $('vnStatus').textContent = '월중 판매 시트를 불러오는 중…';
+    rpc('getVnAgg', 0, 0, V.scope === '1').then(function (d) {
+      if (d.error) { $('vnStatus').textContent = d.error; return; }
+      if ($('vnSheetLink') && d.sheetUrl) $('vnSheetLink').href = d.sheetUrl;
+      V.years = d.years || [];
+      var now = new Date();
+      var ys = V.years.length ? V.years : [now.getFullYear()];
+      $('vnYear').innerHTML = ys.slice().reverse().map(function (y) { return '<option value="' + y + '">' + y + '년</option>'; }).join('');
+      fillMonths();
+      if (V.years.length) { $('vnYear').value = V.years[V.years.length - 1]; if (+$('vnYear').value === now.getFullYear()) $('vnMonth').value = now.getMonth() + 1; }
+      if (d.empty) { $('vnStatus').textContent = '아직 누적된 데이터가 없어요. eTrust 엑셀을 "베트남판매_업로드.bat"으로 한 번 올려 주세요.'; render(d); return; }
+      load();
+    }).catch(function (e) { $('vnStatus').textContent = '불러오기 실패: ' + e.message; });
+  }
+
+  function load() {
+    var y = +$('vnYear').value || 0, m = +$('vnMonth').value || 0;
+    $('vnStatus').textContent = '집계 중…';
+    rpc('getVnAgg', y, m, V.scope === '1').then(render).catch(function (e) { $('vnStatus').textContent = '집계 실패: ' + e.message; });
+  }
+
+  function render(d) {
+    if (!d || d.error) { if (d && d.error) $('vnStatus').textContent = d.error; return; }
+    var y = d.scope.year, m = d.scope.month;
+    var period = (y ? y + '년 ' : '전체 ') + (m ? m + '월' : (y ? '전체 월' : ''));
+    $('vnStatus').textContent = period + ' · ' + (d.scope.salesOnly ? '렌탈+일시불' : '전체유형') + ' · 선택 ' + fmt(d.scope.rows) + '건';
+    $('vnT1').textContent = fmt(d.totOrd); $('vnT2').textContent = fmt(d.netInst); $('vnT3').textContent = d.rate + '%'; $('vnT4').textContent = fmt(d.scope.rows);
+    $('vnT1s').textContent = period; $('vnT2s').textContent = m ? '설치월 기준(이월 포함)' : '설치 기준';
+    var unit = m && y ? '일별' : y ? '월별' : '연도별';
+    $('vnTitle').textContent = period + ' 총주문 · 순주문';
+    $('vnChTitle').textContent = period + ' ' + unit + ' 추이';
+    $('vnChDesc').textContent = '총주문은 오더일, 순주문은 설치일(COM) 기준 ' + unit + ' 건수예요.';
+    $('vnChNote').textContent = m && y ? '최근 일자는 총주문이 많고 순주문이 적을 수 있어요(아직 설치 전).' : '';
+    drawChart(d.buckets || []);
+    renderMix(d);
+  }
+
+  function renderMix(d) {
+    var apps = Object.keys(d.byApp || {}).sort(function (a, b) { return d.byApp[b] - d.byApp[a]; });
+    var prods = Object.keys(d.byProduct || {}).sort(function (a, b) { return d.byProduct[b] - d.byProduct[a]; });
+    var skus = d.bySku || [];
+    var n = Math.max(apps.length, prods.length, skus.length, 1), html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<tr>' +
+        '<td class="l">' + (apps[i] ? esc(apps[i]) : '') + '</td><td class="num">' + (apps[i] ? fmt(d.byApp[apps[i]]) : '') + '</td>' +
+        '<td class="l" style="padding-left:24px">' + (prods[i] ? esc(prods[i]) : '') + '</td><td class="num">' + (prods[i] ? fmt(d.byProduct[prods[i]]) : '') + '</td>' +
+        '<td class="l" style="padding-left:24px">' + (skus[i] ? esc(skus[i].sku) : '') + '</td><td class="num">' + (skus[i] ? fmt(skus[i].n) : '') + '</td></tr>';
+    }
+    $('vnMix').innerHTML = html || '<tr><td colspan="6" class="empty">자료 없음</td></tr>';
+  }
+
+  function drawChart(buckets) {
+    var labels = buckets.map(function (b) { return b.label; }), tot = buckets.map(function (b) { return b.tot; }), net = buckets.map(function (b) { return b.net; });
+    if (V.chart) V.chart.destroy();
+    if (!labels.length || !window.Chart) { if (!labels.length) { var cv = $('vnChart'); if (cv.getContext) cv.getContext('2d').clearRect(0, 0, 3000, 600); } return; }
+    V.chart = new Chart($('vnChart'), {
+      type: 'bar',
+      data: { labels: labels, datasets: [
+        { label: '총주문', data: tot, backgroundColor: '#B5D4F4', borderRadius: 4, categoryPercentage: 0.7, barPercentage: 0.9 },
+        { label: '순주문', data: net, backgroundColor: '#185FA5', borderRadius: 4, categoryPercentage: 0.7, barPercentage: 0.9 }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.raw); } } } },
+        scales: { x: { ticks: { autoSkip: false, maxRotation: 45, color: '#86868B' }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: '#86868B', precision: 0 }, grid: { color: '#EFEFF2' } } } }
+    });
+  }
+})();
+</script>

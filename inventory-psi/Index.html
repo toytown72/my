@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  :root {
+    --bg: #F5F7FA; --card: #FFFFFF; --ink: #1D1D1F; --sub: #5B6572; --mute: #8A94A0; --line: #E5E8EC; --soft: #F8FAFC;
+    --blue: #1B63B0; --blue-dark: #0E4785; --inv: rgba(27,99,176,.14); --invLine: rgba(27,99,176,.5);
+    --green: #1A8F4C; --gray: #8E8E93; --orange: #E8730C;
+    --over: #D70015; --overBg: #FFECEC; --under: #B25E00; --underBg: #FFF4E5; --ok: #1A8F4C; --okBg: #E9F7EF; --none: #6E6E73; --noneBg: #F2F2F4;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 상단 바 */
+  header { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .app-header { max-width: 1240px; margin: auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { height: 36px; width: auto; display: block; flex: none; }
+  .page-title { font-weight: 800; font-size: 19px; letter-spacing: -.3px; color: var(--ink); }
+  .brandmark { display: none !important; }
+  .menu-row { border-top: 1px solid var(--line); background: var(--bg); }
+  .menu-row-inner { max-width: 1240px; margin: auto; padding: 8px 28px; }
+  .ctlbar { background: var(--bg); border-top: 1px solid var(--line); }
+  .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 1240px; margin: auto; padding: 11px 28px; }
+  .ctl::-webkit-scrollbar { height: 6px; }
+  .ctl > * { flex: none; }
+  select, input[type=search], button { font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid #D9DEE3; border-radius: 10px; background: #fff; color: var(--ink); }
+  select { padding-right: 28px; }
+  button { cursor: pointer; }
+  button.primary, #reload, #slReload, #poReload { background: var(--ink); color: #fff; border-color: var(--ink); border-radius: 20px; font-weight: 700; }
+  button.primary:hover, #reload:hover, #slReload:hover, #poReload:hover { background: #000; border-color: #000; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  main { max-width: 1240px; margin: auto; padding: 22px 24px 60px; }
+  .status { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); min-height: 22px; margin-bottom: 14px; }
+  .status .pbar { flex: 0 0 160px; height: 6px; border-radius: 3px; background: #E3E3E8; overflow: hidden; }
+  .status .pbar i { display: block; height: 100%; background: var(--blue); width: 0; transition: width .3s; }
+  .status.err { color: var(--over); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(16,40,80,.03); }
+  /* 요약 섹션: 박스로 감싸지 않고 제목은 배경 위, 타일만 개별 카드로 */
+  .summary { margin-bottom: 20px; }
+  .summary > .head { margin-bottom: 14px; }
+  .summary > .head h2 { font-size: 22px; }
+  .card h2 { font-size: 20px; letter-spacing: -.3px; margin: 0; }
+  .card .desc { color: var(--sub); font-size: 13px; margin: 4px 0 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .eyebrow { font-size: 11px; font-weight: 700; color: var(--mute); letter-spacing: .6px; margin-bottom: 4px; }
+
+  /* 세그먼트 */
+  .seg { display: inline-flex; background: #EDEDF0; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: 8px; font-weight: 600; color: var(--sub); }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  /* 요약 타일 */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .tile .k { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .tile .v { font-size: 28px; font-weight: 700; letter-spacing: -.8px; margin: 6px 0 2px; }
+  .tile .v small { font-size: 13px; font-weight: 600; color: var(--sub); margin-left: 4px; letter-spacing: 0; }
+  .tile .s { font-size: 12px; color: var(--mute); }
+
+  /* 표 */
+  .scroll { overflow: auto; }
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; font-size: 13px; }
+  th { color: var(--sub); font-weight: 700; font-size: 12px; background: var(--soft); position: sticky; top: 0; }
+  th.l, td.l { text-align: left; }
+  tbody tr:hover td { background: #F7F9FC; }
+  td.zero { color: #C7C7CC; }
+  .cats td:first-child { font-weight: 600; }
+  .mt { margin-top: 16px; }
+
+  /* PSI 표 (월이 열) */
+  .psi th:first-child, .psi td:first-child { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; font-weight: 600; color: var(--ink); }
+  .psi th.fut, .psi td.fut { background: #FFF9F2; }
+  .psi tr.key td { font-weight: 700; }
+  .psi tr.sep td { border-top: 2px solid var(--line); }
+
+  /* 판정 배지 */
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .t-over { color: var(--over); background: var(--overBg); }
+  .t-under { color: var(--under); background: var(--underBg); }
+  .t-ok { color: var(--ok); background: var(--okBg); }
+  .t-none { color: var(--none); background: var(--noneBg); }
+  .c-over { color: var(--over); font-weight: 700; }
+  .c-under { color: var(--under); font-weight: 700; }
+  .c-ok { color: var(--ok); font-weight: 700; }
+
+  .chartbox { position: relative; height: 340px; }
+
+  /* SKU 점검 타일 버튼 + 펼침 목록 */
+  .chk { display: flex; gap: 8px; }
+  .chk button { flex: 1; border: 1px solid transparent; border-radius: 12px; padding: 6px 10px; text-align: left; font-size: 12px; font-weight: 700; line-height: 1.2; }
+  .chk button b { display: block; font-size: 24px; letter-spacing: -.6px; }
+  .chk .p-over { color: var(--over); background: var(--overBg); }
+  .chk .p-under { color: var(--under); background: var(--underBg); }
+  .chk button:hover { filter: brightness(.97); }
+  .chk button.on { border-color: currentColor; box-shadow: 0 0 0 2px rgba(0,0,0,.04); }
+  .chkpanel { margin-top: 14px; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: #fff; }
+  .chkpanel tbody tr { cursor: pointer; }
+  .chkpanel tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+
+  /* SKU 표 */
+  .tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .tools input[type=search] { width: 240px; }
+  .skus { max-height: 560px; }
+  .skus th { cursor: pointer; user-select: none; }
+  .skus th.sorted::after { content: ' ▾'; color: var(--blue); }
+  .skus th.sorted.asc::after { content: ' ▴'; }
+  .skus tbody tr { cursor: pointer; }
+  .more { margin-top: 10px; }
+
+  /* 에이징 */
+  .stack { display: flex; height: 38px; border-radius: 10px; overflow: hidden; background: #EDEDF0; }
+  .stack div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; min-width: 0; overflow: hidden; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--sub); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend b { color: var(--ink); margin-left: 4px; }
+
+  details.diag summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  .diag table td, .diag table th { text-align: left; white-space: normal; }
+  .note { font-size: 12px; color: var(--mute); margin: 10px 0 0; line-height: 1.6; }
+  .empty { color: var(--mute); padding: 28px 0; text-align: center; }
+
+  dialog { border: 0; border-radius: 22px; padding: 0; width: min(1100px, 96vw); max-height: 92vh; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .dlg { padding: 24px 26px; }
+  .dlg .x { float: right; border: 0; background: #EDEDF0; border-radius: 50%; width: 30px; height: 30px; padding: 0; font-size: 16px; }
+
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tabs button { border: 1px solid transparent; background: none; border-radius: 10px; padding: 8px 16px; font-weight: 700; color: var(--sub); font-size: 14px; cursor: pointer; transition: all .15s; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.on { background: #fff; color: var(--ink); border-color: var(--line); box-shadow: 0 1px 4px rgba(16,40,80,.1); }
+  :root { --net: #185FA5; --tot: #B5D4F4; }
+
+  /* 판매현황 기간 선택 */
+  .pick { position: relative; }
+  #slPickBtn { white-space: nowrap; }
+  .pickpanel { position: absolute; top: 112%; left: 0; z-index: 40; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 12px 34px rgba(0,0,0,.16); max-height: 320px; overflow: auto; min-width: 150px; }
+  .pickpanel label { display: flex; gap: 8px; align-items: center; padding: 5px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; border-radius: 8px; }
+  .pickpanel label:hover { background: #F2F4F8; }
+  .rangewrap { display: inline-flex; align-items: center; gap: 6px; }
+
+  .potools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pofld { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
+  .pofld input { min-width: 220px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .pobtn { border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; background: #EDEDF0; color: var(--ink); }
+  .pobtn.send { background: var(--ink); color: #fff; border-radius: 20px; }
+  .pobtn.send:hover { background: #000; }
+  .pobtn:disabled { opacity: .5; cursor: default; }
+  .posep { flex: 1 1 12px; }
+  @media (max-width: 600px) { .pofld, .pofld input { width: 100%; min-width: 0; } .posep { display: none; } }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal[hidden] { display: none; }
+  .modalbox { background: #fff; border-radius: 16px; max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modalhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 16px; }
+  .modalhead .x { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--mute); }
+  .mrow { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; color: var(--sub); }
+  .mrow.col { flex-direction: column; align-items: stretch; gap: 4px; }
+  .mrow input, .mrow textarea { flex: 1; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-family: inherit; }
+  .mrow textarea { resize: vertical; line-height: 1.5; }
+  .modalfoot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) {
+    .app-header, .menu-row-inner, .ctl, main { padding-left: 16px; padding-right: 16px; }
+    .page-title { font-size: 17px; } .logo { height: 30px; } .tabs { gap: 20px; }
+    .tiles { grid-template-columns: 1fr; }
+    .card { padding: 20px 16px; border-radius: 18px; }
+    .chartbox { height: 280px; }
+    .tools input[type=search] { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="app-header">
+    <div class="header-left">
+      <svg class="logo" viewBox="0 0 212 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GLOBAL SCM · Supply Chain Management">
+        <rect x="1" y="1" width="42" height="42" rx="10" fill="#E8EBF2" stroke="#BAC2CF" stroke-width="2"></rect>
+        <g fill="none" stroke="#1E3350" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="22" cy="19.5" r="10"></circle>
+          <path d="M19 14.5v9l7.2-3.2c-1.8-3-4.3-5-7.2-5.8z"></path>
+          <path d="M8.5 25.5c6.5 0 11.5-1.6 17.7-5.2"></path>
+          <path d="M26.2 20.3c-0.8 4.6-3 7.6-6.6 7.9"></path>
+          <path d="M20.5 33c3.5-2.8 7.5-4.6 14.5-4.6"></path>
+        </g>
+        <text x="54" y="19" font-family="Pretendard, Arial, sans-serif" font-size="18" fill="#1E3350" textLength="150" lengthAdjust="spacing">GLOBAL <tspan font-weight="800">SCM</tspan></text>
+        <line x1="54" y1="25.5" x2="204" y2="25.5" stroke="#1E3350" stroke-width="2" stroke-linecap="round"></line>
+        <text x="54" y="38" font-family="Pretendard, Arial, sans-serif" font-size="8.8" fill="#1E3350" textLength="150" lengthAdjust="spacing">SUPPLY CHAIN MANAGEMENT</text>
+      </svg>
+      <span class="page-title">법인 재고 · PSI</span>
+    </div>
+    <span class="brandmark" id="brandmark" hidden><img id="brandimg" alt=""></span><span id="brandtext" hidden></span>
+  </div>
+  <div class="menu-row"><div class="menu-row-inner">
+    <div class="tabs" id="tabs">
+      <button data-tab="inv" class="on">재고 · PSI</button>
+      <button data-tab="sales">판매현황</button>
+      <button data-tab="po">PO검증</button>
+      <button data-tab="npi">신제품</button>
+      <button data-tab="fob">FOB산출</button>
+      <button data-tab="sop">S&amp;OP</button>
+    </div>
+  </div></div>
+  <div class="ctlbar">
+    <div class="ctl" id="invCtl">
+      <select id="corp" aria-label="법인"></select>
+      <select id="file" aria-label="기준 수불부"><option>불러오는 중</option></select>
+      <select id="span" aria-label="기간">
+        <option value="6">최근 6개월</option><option value="12" selected>최근 12개월</option><option value="24">최근 24개월</option>
+      </select>
+      <button id="reload" title="드라이브 목록 다시 확인">새로고침</button>
+    </div>
+    <div class="ctl" id="salesCtl" hidden>
+      <div class="seg" id="slCountry"><button data-c="vn" class="on">베트남</button><button data-c="th">태국</button><button data-c="us">미국</button><button data-c="id">인니</button></div>
+      <span id="slSalesCtl" style="display:contents">
+      <div class="seg" id="slUnit"><button data-u="y">년</button><button data-u="m" class="on">월</button><button data-u="d">일</button></div>
+      <div class="seg" id="slMode"><button data-m="pick" class="on">선택</button><button data-m="range">구간</button></div>
+      <div class="pick" id="slPick">
+        <button id="slPickBtn" type="button">기간 선택 ▾</button>
+        <div class="pickpanel" id="slPickPanel" hidden></div>
+      </div>
+      <span id="slRange" class="rangewrap" hidden>
+        <select id="slFrom" aria-label="시작"></select><span style="color:var(--mute)">~</span><select id="slTo" aria-label="끝"></select>
+      </span>
+      <div class="seg" id="slScope" hidden><button data-v="1" class="on">렌탈+일시불</button><button data-v="0">전체유형</button></div>
+      <button id="slReload" title="새로고침 (태국은 Gmail 재확인)">새로고침</button>
+      </span>
+      <span id="slIdCtl" style="display:none;align-items:center;gap:8px">
+        <button id="slCsvBtn" class="primary" title="CCSM 대시보드에서 받은 account-status CSV 업로드">⬆ CCSM CSV 업로드</button>
+        <input type="file" id="slCsvFile" accept=".csv,text/csv" hidden>
+        <span class="note" id="slCsvName" style="margin:0;color:var(--mute)"></span>
+      </span>
+    </div>
+    <div class="ctl" id="poCtl" hidden>
+      <select id="poCorp" aria-label="국가"></select>
+      <select id="poSelect" aria-label="PO 메일"></select>
+      <input type="search" id="poQ" placeholder="자재코드 · 품명 검색">
+      <button id="poReload" title="Gmail에서 PO 메일 다시 확인">새로고침</button>
+      <button id="poUpload" title="PO 엑셀 파일을 직접 올려 검증(메일 없이)">⬆ 엑셀 첨부</button>
+      <input type="file" id="poFile" accept=".xlsx,.xls,.xlsm" hidden>
+    </div>
+    <div class="ctl" id="npiCtl" hidden>
+      <div class="seg" id="npView"><button data-v="board" class="on">단계 보드</button><button data-v="queue" id="npViewQ">확인 대기</button><button data-v="months">출시 순서</button></div>
+      <div class="seg" id="npCountry"></div>
+      <label><input type="checkbox" id="npShowDone"> 출시 완료·DROP</label>
+      <button id="npNew">새 과제</button>
+      <a id="npSheet" href="#" target="_blank" rel="noopener" style="font-size:13px;padding:8px 12px;border:1px solid #D2D2D7;border-radius:10px;background:#fff;color:var(--ink);text-decoration:none">데이터 시트</a>
+      <button id="npRefresh" class="primary" title="팀 시트와 메일을 지금 다시 읽기">메일 다시 읽기</button>
+    </div>
+    <div class="ctl" id="fobCtl" hidden>
+      <label style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px">적용 환율(KRW/USD) <input id="fobFx" type="number" step="any" min="0.01" value="1351" style="width:92px;padding:7px 9px;border:1px solid #D2D2D7;border-radius:8px"></label>
+      <span class="note" style="margin:0">본사 판관비 15.70% · 마진 8.00%</span>
+      <button id="fobHistReload" title="최근 산출 이력 다시 읽기">이력 새로고침</button>
+    </div>
+    <div class="ctl" id="sopCtl" hidden>
+      <a id="sopFolder2" href="#" target="_blank" rel="noopener" style="font-size:13px;padding:8px 12px;border:1px solid #D2D2D7;border-radius:10px;background:#fff;color:var(--ink);text-decoration:none">드라이브 폴더 열기 ↗</a>
+      <button id="sopReload" class="primary" title="폴더에서 파일 다시 읽기">새로고침</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<div id="panel-inv">
+  <div class="status" id="status"><span id="statusText">시작하는 중…</span></div>
+
+  <!-- 1. 요약 -->
+  <section class="summary">
+    <div class="head">
+      <div><div class="eyebrow">OVERVIEW</div><h2 id="ovTitle">재고 요약</h2><p class="desc" id="ovDesc">기준월 수불부 기준</p></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">총재고 금액 · 전체</div><div class="v num" id="tAmt">—</div><div class="s" id="tAmtS">&nbsp;</div></div>
+      <div class="tile"><div class="k">제품 재고 수량</div><div class="v num" id="tQty">—</div><div class="s" id="tQtyS">&nbsp;</div></div>
+      <div class="tile"><div class="k">제품 회전월</div><div class="v num" id="tTurn">—</div><div class="s" id="tTurnS">&nbsp;</div></div>
+      <div class="tile"><div class="k">제품 SKU 점검 · 눌러서 목록 보기</div><div class="v num chk" id="tChk">—</div><div class="s" id="tChkS">&nbsp;</div></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="chkpanel" id="chkPanel" hidden>
+      <div class="head" style="margin-bottom:10px">
+        <div><h3 id="chkTitle" style="font-size:16px;margin:0"></h3><p class="desc" id="chkDesc"></p></div>
+        <div class="ctl"><div class="seg" id="segChk"><button data-v="over">과다</button><button data-v="under">부족</button></div><button id="chkX">닫기</button></div>
+      </div>
+      <div class="scroll" style="max-height:420px"><table><thead id="chkHead"></thead><tbody id="chkRows"></tbody></table></div>
+    </div>
+    <div class="scroll mt"><table class="cats"><thead><tr>
+      <th class="l">구분</th><th>SKU</th><th>재고 수량<br><span style="font-weight:400">기말+Intransit</span></th><th>재고 금액</th><th>금액 비중</th><th>다음 3개월<br><span style="font-weight:400">판매계획 월평균</span></th><th>회전월</th>
+    </tr></thead><tbody id="catRows"></tbody></table></div>
+    <p class="note">수량을 제품군끼리 더하면 의미가 없어서(필터 1만 개 + 정수기 1천 대), 전체는 금액으로만 봐요. 금액은 원화 백만원이에요 (<span id="fxNote">환율 확인 중</span>).</p>
+  </section>
+
+  <!-- 2. PSI 추이 -->
+  <section class="card">
+    <div class="head">
+      <div><div class="eyebrow">PSI · 수량</div><h2>월별 재고 · 판매계획 · 판매실적</h2>
+        <p class="desc">모두 같은 SKU의 수량이고, 축 하나로 0부터 그려요. 판매가 계획보다 많으면 실적 선이 계획 선 위로 올라가요.</p></div>
+      <div class="seg" id="segCat"><button data-v="product" class="on">제품</button><button data-v="filter">필터</button><button data-v="part">부품</button></div>
+    </div>
+    <div class="chartbox"><canvas id="chart"></canvas></div>
+    <div class="scroll mt"><table class="psi" id="psiTable"></table></div>
+    <p class="note" id="psiNote"></p>
+  </section>
+
+  <!-- 3. SKU별 -->
+  <section class="card">
+    <div class="head">
+      <div><div class="eyebrow">SKU</div><h2>SKU별 재고 점검</h2>
+        <p class="desc">회전월 = 재고(기말+Intransit) ÷ 다음 3개월 판매계획 월평균. 계획이 없으면 최근 3개월 판매 평균으로 계산해요. 행을 누르면 그 SKU의 PSI가 열려요.</p></div>
+      <div class="seg" id="segSkuCat"><button data-v="product" class="on">제품</button><button data-v="filter">필터</button><button data-v="part">부품</button><button data-v="all">전체</button></div>
+    </div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="자재코드 · 품명 검색">
+      <div class="seg" id="segJudge"><button data-v="" class="on">전체</button><button data-v="over">과다</button><button data-v="under">부족</button><button data-v="none">판매없음</button><button data-v="ok">정상</button></div>
+      <span class="note" id="skuCount" style="margin:0"></span>
+    </div>
+    <div class="scroll skus"><table><thead id="skuHead"></thead><tbody id="skuRows"></tbody></table></div>
+    <button class="more" id="more" hidden>더 보기</button>
+  </section>
+
+  <!-- 4. 에이징 -->
+  <section class="card">
+    <div class="head">
+      <div><div class="eyebrow">AGING</div><h2>에이징 재고</h2><p class="desc" id="ageDesc">입고 후 경과 기간별 재고</p></div>
+      <div class="ctl">
+        <div class="seg" id="segAgeCat"><button data-v="all" class="on">전체</button><button data-v="product">제품</button><button data-v="filter">필터</button><button data-v="part">부품</button></div>
+        <div class="seg" id="segAgeUnit"><button data-v="amt" class="on">금액</button><button data-v="qty">수량</button></div>
+      </div>
+    </div>
+    <div id="ageBar"></div>
+    <h3 style="font-size:15px;margin:24px 0 8px">1년 넘은 재고가 많은 SKU</h3>
+    <div class="scroll" style="max-height:460px"><table id="ageTable"></table></div>
+  </section>
+
+  <!-- 5. 기준 · 진단 -->
+  <section class="card">
+    <details class="diag" id="diag"><summary>계산 기준 · 읽은 열 확인</summary><div id="diagBody" class="mt"></div></details>
+  </section>
+</div><!-- panel-inv -->
+
+<div id="panel-sales" hidden>
+  <div class="status" id="slStatus"><span id="slStatusText">불러오는 중…</span></div>
+  <div id="slSales">
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="slEyebrow">판매현황</div><h2 id="slTitle">—</h2>
+      <p class="desc">상단에서 국가(베트남/태국)와 기간(년·월·일, 복수·구간)을 고를 수 있어요.</p></div></div>
+    <div class="tiles" id="slTiles"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">TREND</div><h2 id="slTrendTitle">추이</h2>
+      <p class="desc">선택한 기간 단위로 본 추이예요.</p></div></div>
+    <div class="note" id="slLegend" style="margin:0 0 6px"></div>
+    <div class="chartbox"><canvas id="slChart" role="img" aria-label="판매현황 추이"></canvas></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">SKU</div><h2 id="slSkuTitle">SKU별</h2>
+      <p class="desc">국가별 판매·재고를 SKU 단위로 봐요.</p></div></div>
+    <div class="tools"><input type="search" id="slQ" placeholder="제품 · 모델 검색"><span class="note" id="slCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="slHead"></thead><tbody id="slRows"></tbody></table></div>
+  </section>
+  <section class="card"><details class="diag"><summary>판매현황 기준</summary>
+    <div class="mt note" id="slBasis" style="color:var(--ink);font-size:13px"></div>
+    <p class="note" style="margin-top:8px">데이터 출처: <a id="slSheetLink" target="_blank">누적 시트</a> · 태국은 Gmail "[태국법인] 일일 재고 현황" 메일.</p>
+  </details></section>
+  </div><!-- slSales -->
+
+  <div id="slCcsm" hidden>
+    <section class="summary">
+      <div class="head"><div><div class="eyebrow">INDONESIA · CCSM</div><h2 id="slIdTitle">계정 현황 (필터 리텐션)</h2>
+        <p class="desc" id="slIdDesc">대시보드(dashboard.coway.id → CCSM Account Status)에서 <b>CSV 다운로드</b> 후 위 <b>⬆ CCSM CSV 업로드</b>로 올리면, 리텐션 버킷·지점·제품별로 집계해 보여줘요.</p></div></div>
+      <div class="tiles" id="slIdTiles"></div>
+    </section>
+    <section class="card">
+      <div class="head"><div><div class="eyebrow">BRANCH</div><h2>지점별 (만료)</h2>
+        <p class="desc">Fresh + 1-3 + 4-6 + 7-12 + ≥13개월 만료 합계 기준 내림차순.</p></div></div>
+      <div class="tools"><input type="search" id="slIdQ" placeholder="지점 · 제품 검색"><span class="note" id="slIdCount" style="margin:0"></span></div>
+      <div class="scroll skus"><table><thead id="slIdBranchHead"></thead><tbody id="slIdBranchRows"></tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="head"><div><div class="eyebrow">PRODUCT</div><h2>제품별 (만료)</h2>
+        <p class="desc">제품(Product)별 만료 합계와 재계약(Renewed) 건수.</p></div></div>
+      <div class="scroll skus"><table><thead id="slIdProdHead"></thead><tbody id="slIdProdRows"></tbody></table></div>
+    </section>
+    <section class="card"><details class="diag"><summary>인니 CCSM 기준</summary>
+      <div class="mt note" id="slIdBasis" style="color:var(--ink);font-size:13px"></div>
+      <p class="note" style="margin-top:8px">출처: dashboard.coway.id → CCSM — Account Status → CSV 다운로드. 집계는 업로드한 파일 기준이며 브라우저 안에서만 처리돼요(서버 저장 없음). 로그인 세션이 필요한 사이트라 앱이 직접 가져오지는 못해, 받은 CSV를 올리는 방식이에요.</p>
+    </details></section>
+  </div><!-- slCcsm -->
+</div><!-- panel-sales -->
+
+<div id="panel-po" hidden>
+  <div class="status" id="poStatus"><span id="poStatusText">불러오는 중…</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="poEyebrow">PO검증 · 태국</div><h2>PO 적정성 (과다발주 점검)</h2>
+      <p class="desc">PO 메일 첨부를 읽어, PO 입고(2개월 뒤) 후 예상 회전월이 <b>2027 필달 목표</b>를 넘으면 과다로 봐요. <span id="poLedger" class="note"></span></p></div></div>
+    <div class="tiles" id="poTiles" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+  <section class="card" id="poExport">
+    <div class="potools">
+      <button id="poXlsx" class="pobtn" type="button">⬇ 엑셀 다운로드</button>
+      <span class="posep"></span>
+      <label class="pofld">받는사람 <input id="poTo" type="text" placeholder="보낸사람"></label>
+      <label class="pofld">참조 <input id="poCc" type="text" placeholder="여러 명은 쉼표로"></label>
+      <button id="poSend" class="pobtn send" type="button">✉ 메일 발송</button>
+    </div>
+    <p class="desc note" style="margin-top:8px">엑셀(비고에 판정 사유 포함)을 PO 보낸사람에게 발송해요. <b>받는사람·참조는 직접 추가·수정</b>할 수 있어요(여러 명은 쉼표로 구분).</p>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">SKU</div><h2>품목별 판정 · 재고 전개</h2>
+      <p class="desc">예상 회전월 = 다다음달(이번 PO 입고 후) 재고 ÷ 월판매. 목표 뒤 <b>*</b>는 기본값 적용.</p></div>
+      <span class="note" id="poCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="poHead"></thead><tbody id="poRows"></tbody></table></div>
+  </section>
+  <section class="card"><details class="diag"><summary>PO검증 기준</summary><div class="mt note" style="color:var(--ink);font-size:13px">
+    · <b>재고 전개</b> — 이번달 = 현재고(수불부 기말+인트랜짓) / 다음달 = −월판매 +운송중 / 다다음달 = −월판매 +펜딩PO +이번 PO.<br>
+    · <b>월판매</b> = 수불부 출고 6개월 평균. <b>PO 발행 → 2개월 뒤 입고</b>로 가정.<br>
+    · <b>예상 회전월</b> = 다다음달(이번 PO 입고 후) 재고 ÷ 월판매. <b>과다</b> = 목표 초과 / <b>부족</b> = 1.0 미만.<br>
+    · <b>목표</b> = 2027 <b>필달P</b> 재고회전개월(제품 / 부품·필터, 법인×그 달). 출처: 27년 재고계획(필달값복사).xlsx.<br>
+    · <b>운송중</b>(이미 선적·미도착) / <b>펜딩PO</b>(발행했으나 미선적) = 수출현황 앱 요약 시트(법인_운송중_요약 / 법인_펜딩PO_요약).<br>
+    · 데이터: 법인 PO 메일 첨부 + 재고·PSI 수불부 캐시(해당 법인을 한 번 열어야 함). <b>태국·인니</b>는 메일 자동, <b>베트남</b>은 메일 설정 후 활성.<br>
+    · <b>[⬆ 엑셀 첨부]</b> — PO 엑셀을 직접 올려 검증(메일 없이). <b>미국</b> 등 메일 미설정 법인·임시 PO 확인용. 수불부·필달 목표가 없으면 품목만 표시(목표는 기본값 *).
+  </div></details></section>
+  <div id="poModal" class="modal" hidden>
+    <div class="modalbox">
+      <div class="modalhead"><b>메일 미리보기 — 확인 후 발송</b><button id="poMX" class="x" type="button" aria-label="닫기">✕</button></div>
+      <label class="mrow">받는사람<input id="mTo" type="text"></label>
+      <label class="mrow">참&nbsp;&nbsp;&nbsp;조<input id="mCc" type="text" placeholder="여러 명은 쉼표로"></label>
+      <label class="mrow">제&nbsp;&nbsp;&nbsp;목<input id="mSub" type="text"></label>
+      <label class="mrow col">본문<textarea id="mBody" rows="9"></textarea></label>
+      <div class="mrow"><span class="note">첨부: <b id="mFile"></b> (비고에 판정 사유 포함)</span></div>
+      <div class="modalfoot"><button id="poCancel" class="pobtn" type="button">취소</button><button id="poConfirmSend" class="pobtn send" type="button">✉ 발송</button></div>
+    </div>
+  </div>
+</div><!-- panel-po -->
+
+<div id="panel-npi" hidden>
+  <div class="status" id="npStatus"><span id="npStatusText">불러오는 중…</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow">NPI · 신제품</div><h2>법인 신제품 개발 단계</h2>
+      <p class="desc">태국·인니·베트남·몽골·대만·말련·인도·미국(방판·시판·네코아) 신제품을 메일(2.6 신제품 라벨 · 제품개발시스템 · 분산 수집)과 팀 점검 시트로 매일 07·13·18시 갱신해요.</p></div></div>
+    <div class="tiles" id="npTiles"></div>
+  </section>
+
+  <div id="npBoard">
+    <section class="card">
+      <div class="scroll"><table class="np-board" id="npTable"></table></div>
+      <p class="note">● 끝난 단계(파랑) · 지금 단계(주황). 빨강 = 장납기 M-2(30일 전부터) · 양산인정 M-1(21일 전부터) 마감, 보라 = 확인 대기, 주황 = 30일 넘게 메일 없음. 행을 누르면 아래에 상세가 열려요.</p>
+    </section>
+    <section class="card" id="npDetail" hidden></section>
+  </div>
+  <section class="card" id="npQueue" hidden></section>
+  <section class="card" id="npMonths" hidden></section>
+</div>
+<!-- panel-npi -->
+
+<div id="panel-fob" hidden>
+  <style>
+    #panel-fob .fobtable{width:100%;border-collapse:collapse;font-size:13px}
+    #panel-fob .fobtable th,#panel-fob .fobtable td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+    #panel-fob .fobtable th{background:var(--soft,#F8FAFC);color:var(--mute);font-weight:600}
+    #panel-fob .fobtable td input,#panel-fob .fobtable td select{width:100%;min-width:72px;padding:6px 7px;border:1px solid #D2D2D7;border-radius:7px;font:inherit;background:#fff}
+    #panel-fob .fobtable td.usd{text-align:right;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+    #panel-fob .fobtable td.mcode input,#panel-fob .fobtable td.mname input{min-width:120px}
+    #panel-fob .fobacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+    #panel-fob .fobbtn{font-size:13px;padding:8px 13px;border:1px solid #D2D2D7;border-radius:10px;background:#fff;color:var(--ink);font-weight:600;cursor:pointer}
+    #panel-fob .fobbtn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+    #panel-fob .fobbtn:disabled{opacity:.5;cursor:default}
+    #panel-fob .fobbtn.del{border-color:#F0C9C9;color:#D70015;padding:5px 9px}
+    #panel-fob textarea{width:100%;resize:vertical;line-height:1.55;padding:11px;border:1px solid #D2D2D7;border-radius:10px;font:inherit}
+  </style>
+  <div class="status" id="fobStatus"><span id="fobStatusText">국가·원가(KRW)를 입력하면 FOB(USD)가 자동 계산돼요.</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow">FOB · 법인 공급가</div><h2>법인 FOB 산출</h2>
+      <p class="desc">원가(USD) = 원가(KRW) ÷ 환율 · <b>FOB(USD) = 원가(USD) ÷ (1−판관비−대당영업이익)</b> (태국·인니·베트남·미국 15.7%+8% ÷0.763, <b>말련 15.7%+12.5% ÷0.718</b>). 저장하면 통합 자재마스터 파일의 <b>FOB_산출이력</b> 시트에 누적돼요.</p></div></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">입력</div><h2>산출 조건 및 품목</h2>
+      <p class="desc">환율은 상단에서 조정(기본 1351, '27 사업계획). 국가·자재코드·자재명·원가(KRW)는 필수.</p></div>
+      <span class="note" id="fobCount" style="margin:0"></span></div>
+    <div class="scroll"><table class="fobtable"><thead><tr>
+      <th>국가</th><th>제품코드</th><th>제품명</th><th>자재코드</th><th>자재명</th><th>영문 자재명</th><th>구분</th><th>원가(KRW)</th><th>원가(USD)</th><th>FOB(USD)</th><th></th>
+    </tr></thead><tbody id="fobItems"></tbody></table></div>
+    <div class="fobacts">
+      <button id="fobAdd" class="fobbtn" type="button">＋ 품목 추가</button>
+      <button id="fobSave" class="fobbtn primary" type="button">산출 이력 저장</button>
+      <button id="fobRegister" class="fobbtn" type="button" disabled>통합 자재마스터 등록</button>
+      <button id="fobExcel" class="fobbtn" type="button">⬇ 엑셀 다운로드</button>
+    </div>
+  </section>
+  <section class="card" id="fobSapCard">
+    <div class="head"><div><div class="eyebrow">자재마스터 보강</div><h2>SAP 자재마스터 업로드</h2>
+      <p class="desc">SAP 자재 다운로드(.XLS·탭구분)를 올리면 <b>자재코드로 매칭</b>해 통합 자재마스터의 품명(ENG)·대/중/소분류·생산처·상태·규격을 보강해요(매칭되는 칸은 <b>최신 SAP 값으로 덮어씀</b>, 빈 SAP 값은 기존 보존). 마스터에 없는 자재코드는 선택한 국가 기준으로 새로 추가돼요. ※ 이 SAP 양식엔 HS코드가 없어 HS는 제외.</p></div></div>
+    <div class="fobacts" style="align-items:center;flex-wrap:wrap;gap:8px">
+      <label class="note">국가/법인
+        <select id="fobSapCountry" style="margin-left:6px;padding:7px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit">
+          <option value="TH">태국</option><option value="ID" selected>인니</option><option value="VN">베트남</option>
+          <option value="USB">미국(방판)</option><option value="USC">미국(시판)</option><option value="USN">미국(네코아)</option><option value="MY">말련</option>
+        </select></label>
+      <input id="fobSapFile" type="file" accept=".xls,.xlsx,.txt,.csv" style="font:inherit">
+      <button id="fobSapRead" class="fobbtn" type="button">파일 읽기</button>
+      <button id="fobSapApply" class="fobbtn primary" type="button" disabled>자재마스터 반영</button>
+    </div>
+    <div class="note" id="fobSapMsg" style="margin-top:8px;color:var(--mute)">SAP 파일을 선택하고 [파일 읽기]를 누르세요.</div>
+    <div id="fobSapPrev" style="margin-top:6px;font-size:12px;color:var(--mute);white-space:pre-wrap"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">기안</div><h2>기안 본문 (복사용)</h2>
+      <p class="desc">진행 배경을 적고 [본문 생성]을 누르면, 산출 내역·요약이 포함된 기안 원문이 만들어져요. 복사해 기안 화면에 붙여넣으세요.</p></div></div>
+    <label class="note" style="display:block">진행 배경<textarea id="fobReason" rows="2" placeholder="이번 산정의 배경을 입력하세요" style="margin-top:6px"></textarea></label>
+    <div class="fobacts"><button id="fobDraft" class="fobbtn" type="button">본문 생성</button><button id="fobCopy" class="fobbtn" type="button">본문 복사</button></div>
+    <textarea id="fobBody" rows="13" aria-label="기안 본문" style="margin-top:10px"></textarea>
+  </section>
+  <section class="card" id="fobMailCard">
+    <div class="head"><div><div class="eyebrow">메일</div><h2>확정 통보 · 법인 통보</h2>
+      <p class="desc">저장·등록 후, 요청자에게 FOB 확정을 통보하고 해당 법인에 <b>통합 기준으로 재생성한 자재마스터</b>를 첨부해 보냅니다. 발송 전 받는사람·본문을 직접 수정할 수 있어요. (태국·베트남·미국=한글 / 인니=영어)</p></div></div>
+    <div class="note" id="fobSender" style="margin:0 0 4px;color:var(--mute)">메일 발신 계정: 확인 중…</div>
+
+    <div class="eyebrow" style="margin-top:4px">① 요청자 확정 통보</div>
+    <label class="note" style="display:block;margin-top:6px">요청자 이메일<input id="fobReqEmail" type="email" placeholder="requester@coway.com" style="margin-top:6px;width:100%;max-width:360px;padding:8px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit"></label>
+    <div class="fobacts">
+      <button id="fobReqGen" class="fobbtn" type="button">확정 통보 메일 작성</button>
+      <button id="fobReqSend" class="fobbtn primary" type="button" disabled>발송</button>
+    </div>
+    <label class="note" style="display:block;margin-top:8px">제목<input id="fobReqSubject" style="margin-top:6px;width:100%;padding:8px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit"></label>
+    <textarea id="fobReqBody" rows="10" aria-label="확정 통보 본문" style="margin-top:8px"></textarea>
+
+    <div class="eyebrow" style="margin-top:18px">② 법인 통보 (자재마스터 첨부)</div>
+    <div class="fobacts" style="margin-top:6px">
+      <label class="note" style="margin:0">국가
+        <select id="fobSubCountry" style="margin-left:6px;padding:7px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit">
+          <option value="TH">태국 (한글)</option><option value="ID">인니 (영어)</option><option value="VN">베트남 (한글)</option><option value="USB">미국 방판 (한글)</option><option value="USC">미국 시판 (한글)</option><option value="USN">네코아 (한글)</option>
+        </select></label>
+      <button id="fobSubGen" class="fobbtn" type="button" disabled>법인 통보 메일 작성 + 첨부 생성</button>
+      <button id="fobSubPreview" class="fobbtn" type="button" disabled>⬇ 첨부 미리보기</button>
+      <button id="fobSubSend" class="fobbtn primary" type="button" disabled>발송</button>
+    </div>
+    <label class="note" style="display:block;margin-top:8px">받는사람<input id="fobSubTo" style="margin-top:6px;width:100%;padding:8px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit"></label>
+    <label class="note" style="display:block;margin-top:8px">제목<input id="fobSubSubject" style="margin-top:6px;width:100%;padding:8px 9px;border:1px solid #D2D2D7;border-radius:8px;font:inherit"></label>
+    <textarea id="fobSubBody" rows="10" aria-label="법인 통보 본문" style="margin-top:8px"></textarea>
+    <div class="note" id="fobSubAttach" style="margin-top:8px;color:var(--mute)">첨부: 아직 생성 전</div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">이력</div><h2>최근 산출 이력</h2>
+      <p class="desc">통합 자재마스터 파일의 FOB_산출이력 시트(최신 100건). <b>행을 클릭하면</b> 그 산출건을 입력표에 불러와 등록·기안·메일을 이어서 진행할 수 있어요. <a id="fobSheet" href="https://docs.google.com/spreadsheets/d/1AWWayYG0zh5ThxlKSjV4yD2nm_MdsCC6hWMCguFVsRg/edit" target="_blank" rel="noopener">스프레드시트 열기</a></p></div></div>
+    <div class="scroll"><table class="fobtable"><thead><tr><th>산출일</th><th>국가</th><th>자재코드</th><th>자재명</th><th>원가(KRW)</th><th>FOB(USD)</th><th>마스터 등록일</th></tr></thead><tbody id="fobRecords"></tbody></table></div>
+  </section>
+</div>
+<!-- panel-fob -->
+
+<div id="panel-sop" hidden>
+  <style>
+    #panel-sop .sop-hero { padding: 8px 0 10px; }
+    #panel-sop .sop-eyebrow { font-size: 13px; font-weight: 800; color: var(--blue); letter-spacing: .2px; }
+    #panel-sop .sop-h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -1.2px; line-height: 1.08; margin: 10px 0 8px; }
+    #panel-sop .sop-sub { color: var(--sub); font-size: 15px; }
+    #panel-sop .sop-folder { float: right; color: var(--blue); font-weight: 700; text-decoration: none; font-size: 14px; }
+    #panel-sop .sop-cards { display: flex; gap: 14px; overflow-x: auto; padding: 8px 2px 14px; }
+    #panel-sop .sop-cards::-webkit-scrollbar { height: 7px; }
+    #panel-sop .sop-card { flex: none; width: 190px; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; background: var(--card); cursor: pointer; text-align: left; transition: all .14s; }
+    #panel-sop .sop-card:hover { border-color: #C9D3E0; box-shadow: 0 4px 16px rgba(16,40,80,.08); }
+    #panel-sop .sop-card.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+    #panel-sop .sop-card .big { font-size: 30px; font-weight: 800; letter-spacing: -.8px; }
+    #panel-sop .sop-card .nm { font-size: 12.5px; color: var(--sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #panel-sop .sop-card.on .nm { color: #C9D3E0; }
+    #panel-sop .sop-card .badge { display: inline-block; margin-top: 10px; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #EEF1F5; color: var(--sub); }
+    #panel-sop .sop-card.on .badge { background: rgba(255,255,255,.18); color: #fff; }
+    #panel-sop .sop-card .badge.latest { background: #E7F0FB; color: var(--blue); }
+    #panel-sop .sop-viewer { margin-top: 6px; }
+    #panel-sop .sop-vhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    #panel-sop .sop-vhead h2 { margin: 0; font-size: 20px; }
+    #panel-sop .sop-vhead .meta { color: var(--mute); font-size: 13px; }
+    #panel-sop .sop-vacts { margin-left: auto; display: flex; gap: 8px; }
+    #panel-sop .sop-btn { font-size: 13px; padding: 7px 13px; border: 1px solid #D2D2D7; border-radius: 10px; background: #fff; color: var(--ink); font-weight: 700; cursor: pointer; text-decoration: none; }
+    #panel-sop .sop-btn.go { background: var(--blue); border-color: var(--blue); color: #fff; }
+    #panel-sop .sop-frame-wrap { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #0B1A2E; }
+    #panel-sop .sop-frame-wrap.full { position: fixed; inset: 0; z-index: 200; border-radius: 0; }
+    #panel-sop iframe { width: 100%; height: 72vh; border: 0; display: block; background: #fff; }
+    #panel-sop .sop-frame-wrap.full iframe { height: 100vh; }
+    #panel-sop .sop-empty { text-align: center; color: var(--mute); padding: 48px 0; }
+  </style>
+  <div class="status" id="sopStatus"><span id="sopStatusText">S&amp;OP 자료를 불러오는 중…</span></div>
+  <section class="sop-hero">
+    <a id="sopFolder" class="sop-folder" href="#" target="_blank" rel="noopener">드라이브 폴더 열기 ↗</a>
+    <div class="sop-eyebrow">글로벌 SCM · S&amp;OP</div>
+    <div class="sop-h1">S&amp;OP,<br>한 화면에.</div>
+    <div class="sop-sub" id="sopSub">—</div>
+  </section>
+  <div class="sop-cards" id="sopCards"></div>
+  <section class="card sop-viewer" id="sopViewer" hidden>
+    <div class="sop-vhead">
+      <h2 id="sopVTitle">—</h2><span class="meta" id="sopVMeta"></span>
+      <div class="sop-vacts">
+        <button class="sop-btn" id="sopFull" type="button">전체 화면</button>
+        <a class="sop-btn go" id="sopOpen" href="#" target="_blank" rel="noopener">새 창으로 보기 ↗</a>
+      </div>
+    </div>
+    <div class="sop-frame-wrap" id="sopFrameWrap"><iframe id="sopFrame" src="about:blank" referrerpolicy="no-referrer"></iframe></div>
+  </section>
+  <section class="card" id="sopEmpty" hidden>
+    <div class="sop-empty">
+      <p style="font-size:15px;color:var(--sub)">폴더에 S&amp;OP 파일이 아직 없어요.</p>
+      <p class="note">구글시트(또는 엑셀·HTML·PDF)를 드라이브 폴더에 올린 뒤 [새로고침]을 누르면 여기에 카드로 나와요.</p>
+    </div>
+  </section>
+</div>
+<!-- panel-sop -->
+</main>
+
+<dialog id="dlg"><div class="dlg">
+  <button class="x" id="dlgX" aria-label="닫기">✕</button>
+  <div class="eyebrow">SKU PSI · 수량</div><h2 id="dlgTitle" style="margin:0 0 4px"></h2><p class="desc" id="dlgDesc"></p>
+  <div class="chartbox mt" style="height:300px"><canvas id="dlgChart"></canvas></div>
+  <div class="scroll mt"><table class="psi" id="dlgTable"></table></div>
+</div></dialog>
+
+<?!= include('Parse'); ?>
+<?!= include('App'); ?>
+<?!= include('SalesApp'); ?>
+<?!= include('PoApp'); ?>
+<?!= include('NpiApp'); ?>
+<?!= include('FobApp'); ?>
+<?!= include('SopApp'); ?>
+</body>
+</html>

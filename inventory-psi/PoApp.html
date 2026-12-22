@@ -1,0 +1,318 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var P = { corp: '태국', loaded: false, seq: 0, data: null, uploadName: '' };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+  function f1(n) { return n == null ? '—' : (Math.round(n * 10) / 10).toFixed(1); }
+
+  function loadXlsx() {
+    return window.XLSX ? Promise.resolve() : new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = ok; s.onerror = function () { no(new Error('SheetJS 로드 실패')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* 탭 전환 — PO검증 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-po').hidden = tab !== 'po';
+    $('poCtl').hidden = tab !== 'po';
+    if (tab === 'po' && !P.loaded) { P.loaded = true; firstOpen(); }
+  });
+
+  function firstOpen() {
+    rpc('getPoCountries').then(function (list) {
+      list = list || [];
+      if ($('poCorp')) {
+        $('poCorp').innerHTML = list.map(function (x) {
+          return '<option value="' + esc(x.corp) + '"' + (x.corp === P.corp ? ' selected' : '') + '>' + esc(x.corp + (x.configured ? '' : ' (설정 필요)')) + '</option>';
+        }).join('');
+      }
+      initPo();
+    }).catch(function () { initPo(); });
+  }
+
+  $('poReload').onclick = initPo;
+  if ($('poCorp')) $('poCorp').onchange = function () { P.corp = $('poCorp').value; P.filledFor = null; P.data = null; P.uploadName = ''; initPo(); };
+  $('poSelect').onchange = loadPo;
+  if ($('poUpload')) $('poUpload').onclick = function () { if ($('poFile')) $('poFile').click(); };
+  if ($('poFile')) $('poFile').onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadPo(f); e.target.value = ''; };
+  $('poQ').addEventListener('input', renderTable);
+  if ($('poXlsx')) $('poXlsx').onclick = downloadXlsx;
+  if ($('poSend')) $('poSend').onclick = openSendModal;
+  if ($('poCancel')) $('poCancel').onclick = closeSendModal;
+  if ($('poMX')) $('poMX').onclick = closeSendModal;
+  if ($('poConfirmSend')) $('poConfirmSend').onclick = doSend;
+  if ($('poModal')) $('poModal').addEventListener('click', function (e) { if (e.target === $('poModal')) closeSendModal(); });
+
+  function initPo() {
+    if ($('poEyebrow')) $('poEyebrow').textContent = 'PO검증 · ' + P.corp;
+    $('poStatus').classList.remove('err');
+    $('poStatusText').textContent = 'Gmail에서 PO 메일을 찾는 중…';
+    rpc('getPoInit', P.corp).then(function (d) {
+      if (d && d.error) { $('poStatus').classList.add('err'); $('poStatusText').textContent = d.error; $('poSelect').innerHTML = ''; $('poTiles').innerHTML = ''; $('poRows').innerHTML = ''; return; }
+      var pos = (d && d.pos) || [];
+      if (!pos.length) { $('poStatusText').textContent = 'PO 메일을 찾지 못했어요. 보낸사람·제목을 확인하거나 편집기에서 checkPo 를 실행해 주세요.'; $('poSelect').innerHTML = ''; return; }
+      $('poSelect').innerHTML = pos.map(function (p) {
+        return '<option value="' + esc(p.id) + '">' + esc(p.date + ' · ' + p.files.join(', ')) + '</option>';
+      }).join('');
+      loadPo();
+    }).catch(function (e) { $('poStatus').classList.add('err'); $('poStatusText').textContent = 'PO 목록 실패: ' + e.message + ' — Gmail 권한 승인이 필요할 수 있어요(편집기 checkPo).'; });
+  }
+
+  /* 엑셀 파일 직접 업로드 → 메일 없이 검증 (미국 등 메일 미설정 법인·임시 PO 확인용) */
+  function readFileB64(file) {
+    return new Promise(function (ok, no) {
+      var fr = new FileReader();
+      fr.onload = function () { var s = String(fr.result || ''); var i = s.indexOf(','); ok(i >= 0 ? s.slice(i + 1) : s); };
+      fr.onerror = function () { no(new Error('파일 읽기 실패')); };
+      fr.readAsDataURL(file);
+    });
+  }
+  function uploadPo(file) {
+    if (!file) return;
+    var seq = ++P.seq;
+    P.filledFor = null; P.uploadName = file.name;
+    $('poStatus').classList.remove('err');
+    $('poStatusText').textContent = '첨부 "' + file.name + '" 읽는 중…';
+    Promise.all([readFileB64(file), loadXlsx()]).then(function (res) {
+      if (seq !== P.seq) return;
+      var agg = {};
+      try { parsebook(res[0], agg); } catch (e) {}
+      var rows = Object.keys(agg).map(function (k) { return agg[k]; });
+      if (!rows.length) { $('poStatus').classList.add('err'); $('poStatusText').textContent = 'PO 품목을 읽지 못했어요(양식 확인 필요) · 첨부 ' + file.name; return; }
+      $('poStatusText').textContent = '판정 중… (' + rows.length + '품목)';
+      rpc('getPoJudge', P.corp, rows).then(function (d) {
+        if (seq !== P.seq) return; render(d);
+      }).catch(function (e) { if (seq !== P.seq) return; $('poStatus').classList.add('err'); $('poStatusText').textContent = '판정 실패: ' + e.message; });
+    }).catch(function (e) { if (seq !== P.seq) return; $('poStatus').classList.add('err'); $('poStatusText').textContent = '첨부 읽기 실패: ' + e.message; });
+  }
+
+  function loadPo() {
+    var id = $('poSelect').value; if (!id) return;
+    var seq = ++P.seq;
+    P.uploadName = '';
+    $('poStatus').classList.remove('err');
+    $('poStatusText').textContent = 'PO 첨부를 읽는 중…';
+    Promise.all([rpc('getPoAttach', P.corp, id), loadXlsx()]).then(function (res) {
+      if (seq !== P.seq) return;
+      var atts = res[0] || [];
+      if (!atts.length) { $('poStatusText').textContent = '엑셀 첨부를 찾지 못했어요.'; return; }
+      var agg = {};   // code → {code, desc, qty}
+      atts.forEach(function (a) {
+        try { parsebook(a.b64, agg); } catch (e) {}
+      });
+      var rows = Object.keys(agg).map(function (k) { return agg[k]; });
+      if (!rows.length) { $('poStatusText').textContent = 'PO 품목을 읽지 못했어요(양식 확인 필요). 첨부: ' + atts.map(function (a) { return a.name; }).join(', '); return; }
+      $('poStatusText').textContent = '판정 중… (' + rows.length + '품목)';
+      rpc('getPoJudge', P.corp, rows).then(function (d) {
+        if (seq !== P.seq) return; render(d);
+        if (P.filledFor !== id) { P.filledFor = id; prefillRecipients(id); }
+      }).catch(function (e) { if (seq !== P.seq) return; $('poStatus').classList.add('err'); $('poStatusText').textContent = '판정 실패: ' + e.message; });
+    }).catch(function (e) { if (seq !== P.seq) return; $('poStatus').classList.add('err'); $('poStatusText').textContent = '첨부 읽기 실패: ' + e.message; });
+  }
+
+  /* 섹션 구분행 판별: 제품/필터/부품/소모품 */
+  function poSection(s) {
+    s = String(s || '').trim().toLowerCase();
+    if (!s) return '';
+    if (/^product\b|^제품/.test(s)) return 'product';
+    if (/^filter|^필터/.test(s)) return 'filter';
+    if (/^parts?\b|^부품|^spare\s*part/.test(s)) return 'part';   // 베트남 'Spare Part'
+    if (/^accessor|^소모품|^악세/.test(s)) return 'accessory';
+    return '';
+  }
+
+  /* 헤더 칸 찾기 — 정확 일치 또는 접두 일치(예: 'Quantity (EA)'→'quantity'). keys 는 구체적인 것 먼저. */
+  function poCol(row, keys) {
+    for (var k = 0; k < keys.length; k++)
+      for (var c = 0; c < row.length; c++)
+        if (row[c] === keys[k] || row[c].indexOf(keys[k]) === 0) return c;
+    return -1;
+  }
+
+  /* xlsx(base64) → PO 품목 agg 에 누적 */
+  function parsebook(b64, agg) {
+    var wb = XLSX.read(b64, { type: 'base64' });
+    wb.SheetNames.forEach(function (sn) {
+      var ws = wb.Sheets[sn]; if (!ws) return;
+      if (/forecast|fcst|f\/cst|예측/i.test(sn)) return;   // 베트남 파일의 'Forecast 3 Month' 시트는 PO 아님 — 제외
+      var A = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      // 헤더 행: 'Item Code' + 'Quantity' 포함
+      var hr = -1, ci = {};
+      for (var r = 0; r < A.length && r < 60; r++) {
+        var row = A[r].map(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase(); });
+        // 머리글: 'Item Code/Quantity'(구양식)·'Code/Qty'(인니 PO_2xx)·'Item Code/Quantity (EA)'(베트남) 모두 허용.
+        // 접두 일치라 'Quantity (EA)'·'Quantity(EA)' 같은 접미사가 붙어도 잡혀요.
+        var iCode = poCol(row, ['item code', 'material code', '자재코드', 'code']);
+        var iQty = poCol(row, ['quantity', 'qty', '수량']);
+        if (iCode >= 0 && iQty >= 0) {
+          hr = r; ci.code = iCode; ci.qty = iQty;
+          ci.desc = poCol(row, ['description', '품명', 'item', '내역']);
+          break;
+        }
+      }
+      if (hr < 0) return;
+      var sec = 'product';   // 섹션 추적: product / filter / part(부품) / accessory
+      for (var i = hr + 1; i < A.length; i++) {
+        var R = A[i];
+        var code = String(R[ci.code] == null ? '' : R[ci.code]).trim();
+        var desc = ci.desc >= 0 ? String(R[ci.desc] == null ? '' : R[ci.desc]).trim() : '';
+        // 섹션 구분행: Item Code 칸, 또는 (코드 비었고) Description 칸이 섹션명으로 시작
+        var sc = poSection(code) || (!code ? poSection(desc) : '');
+        if (sc) { sec = sc; continue; }
+        if (!code) continue;
+        var qv = R[ci.qty], qty = (typeof qv === 'number') ? qv : parseFloat(String(qv).replace(/[^0-9.]/g, '')) || 0;
+        if (!qty) continue;
+        var key = code.toUpperCase();
+        if (agg[key]) agg[key].qty += qty;
+        else agg[key] = { code: code, desc: desc, qty: qty, cat: sec };
+      }
+    });
+  }
+
+  function render(d) {
+    P.data = d;
+    if (!d || d.error) { $('poStatus').classList.add('err'); $('poStatusText').textContent = (d && d.error) || '데이터 없음'; return; }
+    $('poStatus').classList.remove('err');
+    var s = d.summary || {};
+    var led = d.ledger || {};
+    var mn = d.months || {};
+    var mtxt = mn.m0 ? (mn.m0 + '월→' + mn.m1 + '월→' + mn.m2 + '월') : '';
+    var base = P.uploadName ? ('첨부 ' + P.uploadName) : (led.ym ? (led.ym + ' 수불부 기준') : '수불부 없음');
+    $('poStatusText').textContent = (d.warn ? '⚠ ' + d.warn + '  ·  ' : '') + base + ' · PO ' + fmt(s.items) + '품목 · 과다 ' + fmt(s.over) + '건' + (mtxt ? ' · 전개 ' + mtxt : '');
+    if ($('poLedger')) $('poLedger').textContent = led.name ? ('재고 기준: ' + led.name + ' (' + led.ym + ')' + (d.flowAsOf ? ' · 운송중·펜딩 ' + d.flowAsOf : '')) : '';
+    $('poTiles').innerHTML =
+      tile('PO 품목', fmt(s.items), 'PO 수량 ' + fmt(s.qty) + 'EA') +
+      tile('과다발주', fmt(s.over), '예상 회전월 > 필달 목표', 'over') +
+      tile('부족', fmt(s.under), '예상 회전월 < 1.0', 'under') +
+      tile('운송중 · 펜딩PO', fmt(s.intransit) + ' · ' + fmt(s.pending), '입고 예정 대수(운송중/펜딩)');
+    renderTable();
+  }
+  function tile(k, v, s, color) {
+    var col = { over: 'var(--over)', under: 'var(--under)' };
+    var st = color && col[color] ? ' style="color:' + col[color] + '"' : '';
+    return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v num"' + st + '>' + v + '</div><div class="s">' + esc(s) + '</div></div>';
+  }
+
+  function renderTable() {
+    var d = P.data; if (!d || !d.rows) return;
+    var mn = d.months || {};
+    var q = ($('poQ').value || '').trim().toLowerCase();
+    var rows = d.rows.filter(function (r) { return !q || String(r.code + ' ' + r.desc + ' ' + r.name).toLowerCase().indexOf(q) >= 0; });
+    $('poHead').innerHTML = '<tr><th>자재코드</th><th class="l">품명</th><th>PO수량</th><th>월판매</th><th>운송중</th><th>펜딩PO</th>' +
+      '<th>' + (mn.m0 || '') + '월<br>재고</th><th>' + (mn.m1 || '') + '월<br>재고</th><th>' + (mn.m2 || '') + '월<br>재고</th>' +
+      '<th>예상<br>회전월</th><th>목표</th><th>판정</th></tr>';
+    var vclass = { '과다': 't-over', '부족': 't-under', '적정': 't-ok', '판매없음': 't-none', '수불부없음': 't-none' };
+    $('poRows').innerHTML = rows.map(function (r) {
+      var over = r.verdict === '과다';
+      var tgt = r.target + (/기본값/.test(r.targetSrc || '') ? '*' : '');
+      return '<tr>' +
+        '<td>' + esc(r.code) + '</td>' +
+        '<td class="l">' + esc(r.desc || r.name) + '</td>' +
+        '<td class="num">' + fmt(r.qty) + '</td>' +
+        '<td class="num">' + f1(r.monthly) + '</td>' +
+        '<td class="num">' + (r.intransit ? fmt(r.intransit) : '—') + '</td>' +
+        '<td class="num">' + (r.pending ? fmt(r.pending) : '—') + '</td>' +
+        '<td class="num">' + fmt(r.s0) + '</td>' +
+        '<td class="num">' + fmt(r.s1) + '</td>' +
+        '<td class="num"' + (over ? ' style="color:var(--over);font-weight:700"' : '') + '>' + fmt(r.s2) + '</td>' +
+        '<td class="num"' + (over ? ' style="color:var(--over);font-weight:700"' : '') + '>' + f1(r.proj) + '</td>' +
+        '<td class="num" title="' + esc(r.targetSrc || '기본값') + '">' + tgt + '</td>' +
+        '<td><span class="tag ' + (vclass[r.verdict] || 't-none') + '" title="' + esc(r.reason || '') + '">' + esc(r.verdict) + '</span></td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="12">자료 없음</td></tr>';
+    $('poCount').textContent = rows.length + ' 품목';
+  }
+
+  /* ───────── 엑셀 다운로드 · 메일 발송 ───────── */
+  function prefillRecipients(id) {
+    rpc('getPoRecipients', P.corp, id).then(function (r) {
+      if (!r) return;
+      if ($('poTo')) { $('poTo').value = r.to || ''; $('poTo').placeholder = r.to || '보낸사람'; }
+      if ($('poCc')) $('poCc').value = r.cc || '';
+    }).catch(function () {});
+  }
+  function poFilename() {
+    var ym = (P.data && P.data.ledger && P.data.ledger.ym) || '';
+    return 'PO적정성_' + P.corp + (ym ? '_' + ym : '') + '.xlsx';
+  }
+  function buildAoa() {
+    var d = P.data; if (!d || !d.rows || !d.rows.length) return null;
+    var mn = d.months || {};
+    var aoa = [['자재코드', '품명', 'PO수량', '월판매', '운송중', '펜딩PO',
+      (mn.m0 || '') + '월재고', (mn.m1 || '') + '월재고', (mn.m2 || '') + '월재고', '예상 회전월', '목표', '판정', '비고(사유)']];
+    d.rows.forEach(function (r) {
+      aoa.push([r.code, r.desc || r.name || '', num(r.qty), num(r.monthly), num(r.intransit), num(r.pending),
+        num(r.s0), num(r.s1), num(r.s2), num(r.proj), r.target + (/기본값/.test(r.targetSrc || '') ? '*' : ''), r.verdict, r.reason || '']);
+    });
+    return aoa;
+  }
+  function num(v) { return (v == null || v === '') ? '' : Number(v); }
+  function workbookB64() {
+    var aoa = buildAoa(); if (!aoa) return null;
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 10 }, { wch: 18 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 7 }, { wch: 8 }, { wch: 62 }];
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'PO적정성');
+    return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+  }
+  function downloadXlsx() {
+    if (!P.data || !P.data.rows) { alert('먼저 PO를 불러와 주세요.'); return; }
+    loadXlsx().then(function () {
+      var b64 = workbookB64(); if (!b64) { alert('내보낼 품목이 없어요.'); return; }
+      var bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = poFilename();
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }).catch(function (e) { alert('엑셀 생성 실패: ' + e.message); });
+  }
+  function mailBody() {
+    var d = P.data, s = d.summary || {}, ym = (d.ledger && d.ledger.ym) || '';
+    var mn = d.months || {};
+    var over = (d.rows || []).filter(function (r) { return r.verdict === '과다'; }).map(function (r) {
+      return '• ' + r.code + ' ' + (r.desc || r.name) + ' : PO ' + fmt(r.qty) + '대, 입고 후 예상 회전월 ' + f1(r.proj) + '개월 (필달 목표 ' + r.target + ')';
+    });
+    return ym + ' 수불부 기준 PO 적정성 점검 결과입니다. (PO 발행 → 2개월 뒤 입고 가정, 목표=2027 필달)\n'
+      + '· PO 품목 ' + fmt(s.items) + '건 / 수량 ' + fmt(s.qty) + '대\n'
+      + '· 과다 ' + fmt(s.over) + '건 · 부족 ' + fmt(s.under) + '건 · 운송중 ' + fmt(s.intransit) + '대 · 펜딩PO ' + fmt(s.pending) + '대\n'
+      + (over.length ? '\n[과다발주 품목]\n' + over.join('\n') + '\n' : '')
+      + '\n상세는 첨부 엑셀(월별 재고 전개 + 비고에 판정 사유)을 참고해 주세요.';
+  }
+  /* 발송 전 미리보기 창 — 수신·참조·제목·본문·첨부 확인/수정 후 [발송] 눌러야 실제 전송 */
+  function openSendModal() {
+    var d = P.data; if (!d || !d.rows) { alert('먼저 PO를 불러와 주세요.'); return; }
+    var to = ($('poTo').value || '').trim() || ($('poTo').placeholder || '');
+    var cc = ($('poCc').value || '').trim();
+    if (!/@/.test(to)) { alert('받는사람 이메일을 입력해 주세요.'); return; }
+    var ym = (d.ledger && d.ledger.ym) || '', s = d.summary || {};
+    if ($('mTo')) $('mTo').value = to;
+    if ($('mCc')) $('mCc').value = cc;
+    if ($('mSub')) $('mSub').value = '[PO 적정성 점검] ' + P.corp + ' ' + ym + ' 정기 PO — 과다 ' + (s.over || 0) + '건';
+    if ($('mBody')) $('mBody').value = mailBody();
+    if ($('mFile')) $('mFile').textContent = poFilename();
+    if ($('poModal')) $('poModal').hidden = false;
+  }
+  function closeSendModal() { if ($('poModal')) $('poModal').hidden = true; }
+  function doSend() {
+    var to = ($('mTo').value || '').trim(), cc = ($('mCc').value || '').trim();
+    var subject = ($('mSub').value || '').trim(), body = $('mBody').value || '';
+    if (!/@/.test(to)) { alert('받는사람 이메일을 확인해 주세요.'); return; }
+    var btn = $('poConfirmSend'), old = btn.textContent; btn.disabled = true; btn.textContent = '발송 중…';
+    loadXlsx().then(function () {
+      return rpc('sendPoMail', P.corp, to, cc, subject, body, poFilename(), workbookB64());
+    }).then(function (r) {
+      btn.disabled = false; btn.textContent = old;
+      if (r && r.error) { alert('발송 실패: ' + r.error); return; }
+      closeSendModal();
+      alert('발송 완료 ✅\n받는사람: ' + (r && r.to) + '\n참조: ' + ((r && r.cc) || '(없음)'));
+    }).catch(function (e) { btn.disabled = false; btn.textContent = old; alert('발송 실패: ' + e.message + '\n(메일 발송 권한 승인이 필요할 수 있어요 — 편집기에서 checkPo 재실행 또는 재배포 후 1회 승인)'); });
+  }
+})();
+</script>

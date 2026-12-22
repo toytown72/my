@@ -1,0 +1,252 @@
+<script>
+/* ═══════════════════════════════════════════════════════════════
+ * 수불부 엑셀 → SKU 요약 · 제품군 합계
+ *   - 재고·판매·계획 모두 "상세 재고수불부" 시트의 같은 SKU 행에서 수량으로 집계
+ *     (GPT 버전처럼 판매는 다른 시트, 재고는 상세 시트에서 따로 가져오지 않음)
+ *   - 금액도 같은 행의 금액 열 (현지 통화)
+ *   - 열은 머리글 낱말로 찾음: 태국(한글) · 인니(영문) · 베트남(한영) 양식 공통 (po-check 파서 기반)
+ * ═══════════════════════════════════════════════════════════════ */
+var P = (function () {
+  var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var DETAIL_SHEET = /상세\s*(?:재고\s*)?수불|inventory\s*report\s*detail|stock\s*details/i;
+  var GOAL_SHEET = /판매\s*계획\s*점검|sales\s*planning\s*review/i;
+  var STOCK_SHEET = /재고\s*현황|stock\s*status/i;
+  var CODE_RE = /^\d{5,18}(?:_[A-Z0-9]+)?$/i;
+
+  function num(v) { if (v == null) return 0; if (typeof v === 'number') return isFinite(v) ? v : 0; var s = String(v).replace(/[,\s%]/g, ''); if (s === '' || s === '-') return 0; var n = +s; return isNaN(n) ? 0 : n; }
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function ym(y, m) { return y + '-' + ('0' + m).slice(-2); }
+  function addM(s, k) { var y = +s.slice(0, 4), m = +s.slice(5, 7) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return ym(y, m + 1); }
+  /** 글자 안 월 표기 전부 → ['2026-08', …]  (26년 9월 · 2026년 7월 · 8월-26 · Jan'26 · Aug-26 · 엑셀 날짜) */
+  function mons(s) {
+    if (typeof s === 'number' && s > 30000 && s < 90000 && window.XLSX) { var d = XLSX.SSF.parse_date_code(s); return [ym(d.y, d.m)]; }
+    s = norm(s); var out = [], m, re = /(\d{4}|\d{2})년\s*(\d{1,2})월|(\d{1,2})월\s*-\s*(\d{2})\b|\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s*['\-]?\s*(\d{2,4})\b/gi;
+    while ((m = re.exec(s))) {
+      if (m[1]) out.push(ym(m[1].length === 2 ? 2000 + +m[1] : +m[1], +m[2]));
+      else if (m[3]) out.push(ym(2000 + +m[4], +m[3]));
+      else out.push(ym(m[6].length === 2 ? 2000 + +m[6] : +m[6], MON.indexOf(m[5].toUpperCase().slice(0, 3)) + 1));
+    }
+    return out;
+  }
+  function lastMon(s) { var a = mons(s); return a.length ? a[a.length - 1] : null; }
+  /** 열 j 의 r0~r1 행 글자(숫자 제외)를 이어 붙임 — 여러 줄 머리글 대응 */
+  function colText(A, j, r0, r1) { var t = []; for (var i = r0; i < r1; i++) { var v = A[i] && A[i][j]; if (typeof v === 'number' && v > 30000 && v < 90000) { var mm = mons(v); if (mm.length) { t.push(mm[0]); continue; } } v = norm(v); if (v && !/^[\d,.\s%-]+$/.test(v)) t.push(v); } return t.join(' '); }
+  function aoa(ws) { if (ws['!ref']) ws['!ref'] = 'A1:' + ws['!ref'].split(':').pop(); return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); }
+
+  /** 에이징 구간: 제목 칸(예: "Aging 재고 (수량)") 오른쪽으로 구간 이름이 있는 열들 */
+  function findAging(A, first, w, re) {
+    for (var i = 0; i < first; i++) for (var j = 0; j < w; j++) {
+      if (!re.test(norm(A[i][j]))) continue;
+      var cols = [], labels = [];
+      for (var k = j; k < Math.min(w, j + 8); k++) {
+        if (k > j && norm(A[i][k])) break;                         // 다음 제목 시작
+        var lab = colText(A, k, i + 1, first);
+        if (!/개월|년|month|year|\bM\b|\bY\b|~|>|over/i.test(lab)) { if (cols.length) break; else continue; }
+        cols.push(k); labels.push(lab);
+      }
+      if (cols.length) return { cols: cols, labels: labels, title: norm(A[i][j]) };
+    }
+    return null;
+  }
+  /** 에이징 구간 이름 → 개월 (장기 재고 판정용). 6개월→6, 1년→12, 4년 초과→49 */
+  function ageMonths(lab) {
+    var s = norm(lab), m;
+    if ((m = s.match(/(\d+)\s*(?:년|years?|y)\s*(?:초과|over|이상|\+)/i)) || (m = s.match(/>\s*(\d+)\s*(?:년|year|y)/i))) return +m[1] * 12 + 1;
+    var all = [], re = /(\d+)\s*(개월|month|m\b|년|year|y\b)/gi;
+    while ((m = re.exec(s))) all.push(/개월|month|m/i.test(m[2]) ? +m[1] : +m[1] * 12);
+    return all.length ? Math.max.apply(null, all) : null;
+  }
+
+  function category(g, f) {
+    var s = g + ' ' + f;
+    if (/필터|filter/i.test(s)) return 'filter';
+    if (/부품|part|service|소모/i.test(s)) return 'part';
+    if (/제품|product|상품|goods|merchandise/i.test(s)) return 'product';
+    return 'etc';
+  }
+
+  /** 상세 재고수불부 시트 → { ym, outM, planM, skus, cols, ... } */
+  function parseDetail(A, corp, channel) {
+    var top = Math.min(A.length, 25), w = 0, i, j, r, first = -1;
+    for (i = 0; i < top; i++) w = Math.max(w, A[i].length);
+    var code = -1;
+    for (j = 0; j < w && code < 0; j++) { var t0 = colText(A, j, 0, top); if (/자재\s*코드|Item\s*Code|(^|\s)Code(\s|$)/i.test(t0) && !/병합/.test(t0)) code = j; }
+    if (code < 0) throw new Error('자재코드(Item Code) 열을 찾지 못했어요.');
+    for (r = 0; r < A.length && r < 50; r++) if (CODE_RE.test(norm(A[r][code]))) { first = r; break; }
+    if (first < 0) throw new Error('자재 행을 찾지 못했어요.');
+    var hdr = []; for (j = 0; j < w; j++) hdr.push(colText(A, j, 0, first));
+    var find = function (re, from) { for (var k = from || 0; k < w; k++) if (re.test(hdr[k]) && !/병합/.test(hdr[k])) return k; return -1; };
+    // 영문 신양식: 'Received (Qty)' 밑에 Purchase/Others/Total 처럼 그룹 머리글이 분리된 경우 → 그 그룹의 Total(합계) 하위열을 반환
+    var subTotal = function (parentRe) {
+      var p = find(parentRe); if (p < 0) return -1;
+      for (var k = p; k < Math.min(p + 6, w); k++) { var h = hdr[k].replace(/^(?:수식|입력)\s+/i, '').trim(); if (/^(?:Total|합계)$/i.test(h)) return k; }
+      return p;   // Total 하위열이 없으면 부모열 자체
+    };
+
+    var c = {
+      code: code,
+      gubun: find(/구분|(^|\s)Cat(\s|$)|(^|\s)Type(\s|$)/i), grp: find(/제품군|(^|\s)Group(\s|$)|Category/i),
+      name: find(/자재\s*품명|Model\s*Name|Descr?iption/i), grade: find(/재고\s*등급|Availability|(^|\s)Grade(\s|$)/i),
+      beg: find(/기초재고\s*\(\s*수량|Opening\s*(?:Stock\s*)?\(\s*Qty|Beginning\s*Stock(?!\s*\(\s*Amt)/i),   // 'Beginning Stock'(수량·접미사 없음)도 허용, 'Beginning Stock (Amt)'는 제외
+      inq: find(/(^|[\s)])입고\s*(?:합계\s*)?\(\s*수량|(?:Receipt|Receiving|Stock\s*In|Inbound|GR)\s*(?:Total\s*)?\(\s*Qty/i),
+      end: find(/기말재고\s*\(\s*수량\s*\)|Ending\s*Stock\s*\(\s*Qty\s*\)|Closing\s*\(\s*QTY\s*\)/i),
+      amt: find(/총재고\s*\(\s*금액|Total\s*Inventory\s*\(\s*Amt|총재고\s*[-–]\s*실제원가/i),
+      endAmt: find(/기말재고\s*\(\s*금액|Ending\s*Stock\s*\(\s*Amt|Closing\s*\(\s*AMT/i),
+      plan: find(/판매계획\s*\(\s*수량|Sales\s*Plan\s*\(\s*Qty|GI\s*Plan/i),
+      out: find(/고객\s*\/\s*주문\s*출고\s*\(\s*수량|Sales\s*Progress|GI\s*Result/i),
+      ch: find(/방판\s*\/\s*시판/)
+    };
+    // 영문 신양식 입고: 단일 '입고(수량)' 열이 없고 'Received (Qty)' 밑에 Purchase/Others/Total 로 쪼개진 경우 Total 열을 입고로
+    if (c.inq < 0) c.inq = subTotal(/Received\s*\(\s*Qty|(^|[\s)])입고(?!\s*\/)/i);
+    c.it = c.end < 0 ? -1 : find(/In-?\s*Transit/i, c.end + 1);
+    if (c.end < 0) throw new Error('기말재고(수량) 열을 찾지 못했어요.');
+    if (channel && c.ch < 0) throw new Error('방판/시판 구분 열을 찾지 못했어요.');
+    var amtCol = c.amt >= 0 ? c.amt : c.endAmt, amtIncIt = c.amt >= 0;
+
+    var outC = c.out < 0 ? [] : [0, 1, 2, 3, 4, 5].map(function (k) { return c.out + k; }).filter(function (k) { return k < w; });
+    var outM = outC.map(function (k) { return lastMon(hdr[k]); });
+    var planC = c.plan < 0 ? [] : [0, 1, 2].map(function (k) { return c.plan + k; }).filter(function (k) { return k < w; });
+    var planM = planC.map(function (k) { return lastMon(hdr[k]); });
+    // 월 표기가 일부만 있으면 앞뒤로 채움
+    var fill = function (M) { for (var k = 0; k < M.length; k++) if (!M[k]) { for (var z = 0; z < M.length; z++) if (M[z]) { M[k] = addM(M[z], k - z); break; } } };
+    fill(outM); fill(planM);
+
+    var dataYm = null;
+    for (j = 0; j < w && !dataYm; j++) { var mt = hdr[j].match(/((?:\d{4}|\d{2})년\s*\d{1,2}월)[^▣]*?재고\s*수불/); if (mt) dataYm = lastMon(mt[1]); }
+    if (!dataYm) dataYm = outM[outM.length - 1] || null;
+
+    var ageQ = findAging(A, first, w, /aging\s*재고\s*\(\s*수량|inventory\s*aging\s*\(\s*qty|aging\s*\(\s*qty/i);
+    var ageA = findAging(A, first, w, /aging\s*재고\s*\(\s*금액|inventory\s*aging\s*\(\s*amt|aging\s*\(\s*amt/i);
+
+    var by = {}, rows = 0, val = function (R, k) { return k < 0 ? 0 : num(R[k]); };
+    for (r = first; r < A.length; r++) {
+      var R = A[r], raw = norm(R[code]);
+      if (!CODE_RE.test(raw)) continue;
+      if (channel && norm(R[c.ch]) !== channel) continue;
+      rows++;
+      var base = raw.replace(/_.*$/, ''), suf = (raw.match(/_(.+)$/) || [])[1] || '';
+      var grade = (c.grade >= 0 ? norm(R[c.grade]) : '') || suf || 'A';
+      grade = grade.toUpperCase();
+      var x = by[base];
+      if (!x) {
+        x = by[base] = { c: base, n: '', g: c.gubun < 0 ? '' : norm(R[c.gubun]), f: c.grp < 0 ? '' : norm(R[c.grp]), gr: {},
+          b: 0, i: 0, e: 0, t: 0, a: amtCol < 0 ? null : 0, o: outC.map(function () { return 0; }), p: planC.map(function () { return 0; }), pA: false,
+          q: ageQ ? ageQ.cols.map(function () { return 0; }) : [], m: ageA ? ageA.cols.map(function () { return 0; }) : [] };
+      }
+      if (!x.n && c.name >= 0) x.n = norm(R[c.name]);
+      var e = val(R, c.end), t = val(R, c.it);
+      x.b += val(R, c.beg); x.i += val(R, c.inq); x.e += e; x.t += t;
+      if (amtCol >= 0) x.a += val(R, amtCol);
+      x.gr[grade] = (x.gr[grade] || 0) + e + t;
+      outC.forEach(function (k, z) { x.o[z] += val(R, k); });
+      if (ageQ) ageQ.cols.forEach(function (k, z) { x.q[z] += val(R, k); });
+      if (ageA) ageA.cols.forEach(function (k, z) { x.m[z] += val(R, k); });
+      // 판매계획은 등급별 행에 같은 값이 반복될 수 있어 더하지 않음: A등급 행 우선, 없으면 큰 값
+      var pv = planC.map(function (k) { return val(R, k); });
+      if (grade === 'A') { x.p = pv; x.pA = true; }
+      else if (!x.pA) x.p = x.p.map(function (v, z) { return Math.max(v, pv[z]); });
+    }
+    var skus = Object.keys(by).map(function (k) {
+      var x = by[k]; delete x.pA;
+      x.cat = category(x.g, x.f);
+      x.gr = Object.keys(x.gr).sort().map(function (g) { return g + ':' + Math.round(x.gr[g]); }).join(' ');
+      return x;
+    });
+    var label = function (k) { return k < 0 ? '' : hdr[k]; };
+    return {
+      ym: dataYm, outM: outM, planM: planM, skus: skus, rows: rows,
+      ageL: ageQ ? ageQ.labels : (ageA ? ageA.labels : []), ageAL: ageA ? ageA.labels : [],
+      ageMon: (ageQ ? ageQ.labels : (ageA ? ageA.labels : [])).map(ageMonths),
+      amtIncIt: amtIncIt,
+      cols: { '자재코드': label(c.code), '구분': label(c.gubun), '제품군': label(c.grp), '품명': label(c.name), '등급': label(c.grade),
+        '기초재고': label(c.beg), '입고': label(c.inq), '기말재고': label(c.end), 'Intransit': label(c.it),
+        '재고금액': label(amtCol) + (amtCol >= 0 && !amtIncIt ? ' (Intransit 제외)' : ''),
+        '판매실적(6개월)': c.out < 0 ? '' : label(c.out) + ' → ' + outM.join(', '),
+        '판매계획(3개월)': c.plan < 0 ? '' : label(c.plan) + ' → ' + planM.join(', '),
+        '에이징(수량)': ageQ ? ageQ.title + ' → ' + ageQ.labels.join(' / ') : '', '에이징(금액)': ageA ? ageA.title + ' → ' + ageA.labels.join(' / ') : '',
+        '방판/시판': channel ? label(c.ch) + ' = ' + channel : '' }
+    };
+  }
+
+  /** 판매계획점검 시트의 "경영계획" 행 (제품 합계, 수량) → [{ym, n}] — 없으면 [] */
+  function parseGoals(wb) {
+    var sn = wb.SheetNames.find(function (n) { return GOAL_SHEET.test(n); });
+    if (!sn) return [];
+    var a = aoa(wb.Sheets[sn]), out = [];
+    for (var i = 0; i < a.length; i++) {
+      var t = (a[i] || []).map(norm).join(' '),
+          m = t.match(/(?:^|\D)(20\d{2}|\d{2})\s*년.*(?:판매실적|판매\s*계획).*수량/) || t.match(/(?:^|\D)(20\d{2})\s+sales\s+performance/i);
+      if (!m) continue;
+      var year = +(m[1].length === 2 ? '20' + m[1] : m[1]), head = a[i + 1] || [], row = null;
+      for (var k = i + 2; k < Math.min(i + 8, a.length); k++) if ((a[k] || []).some(function (x) { return /경영\s*계획|^sales\s*plan$|^target$/i.test(norm(x)); })) { row = a[k]; break; }
+      if (!row) continue;
+      head.forEach(function (v, j) {
+        var s = norm(v), mm = s.match(/^(\d{1,2})\s*월$/), mi = mm ? +mm[1] : MON.indexOf(s.toUpperCase().slice(0, 3)) + 1;
+        var x = row[j];
+        if (mi < 1 || mi > 12 || x === '' || x == null || x === '-') return;
+        out.push({ ym: ym(year, mi), n: num(x) });
+      });
+    }
+    return out;
+  }
+
+  /** 재고현황 시트의 원화 총재고 (단위: 백만원) → 숫자 또는 null. 환율 역산용 */
+  function parseKrwTotal(wb) {
+    var sn = wb.SheetNames.find(function (n) { return STOCK_SHEET.test(n); });
+    if (!sn) return null;
+    var a = aoa(wb.Sheets[sn]);
+    for (var i = 0; i < a.length; i++) {
+      if (!(a[i] || []).some(function (v) { return /단위\s*[:：]?\s*백만\s*원|unit\s*[:：]?\s*m(?:il(?:lion)?)?\s*(?:won|krw)|million\s*(?:won|krw)/i.test(norm(v)); })) continue;
+      var hi = -1, col = -1;
+      for (var k = i; k < Math.min(i + 6, a.length) && col < 0; k++) { col = (a[k] || []).findIndex(function (x) { return /당월\s*총\s*재고|current\s*month\s*(?:total\s*)?stock/i.test(norm(x)); }); if (col >= 0) hi = k; }
+      if (col < 0) continue;
+      for (var r = hi + 1; r < Math.min(hi + 50, a.length); r++) {
+        var row = a[r] || [];
+        if (row.slice(0, Math.min(col, 5)).some(function (x) { return /^(계|합계|총계|total|grand\s*total)$/i.test(norm(x)); })) { var n = num(row[col]); return n > 0 ? n : null; }
+      }
+    }
+    return null;
+  }
+
+  /** 제품군별 합계 (그래프·요약용) */
+  function aggregate(L) {
+    var cats = {};
+    ['all', 'product', 'filter', 'part', 'etc'].forEach(function (k) {
+      cats[k] = { n: 0, b: 0, i: 0, e: 0, t: 0, inv: 0, a: L.skus.some(function (s) { return s.a != null; }) ? 0 : null,
+        outs: {}, plans: {}, q: L.ageL.map(function () { return 0; }), m: L.ageAL.map(function () { return 0; }) };
+    });
+    L.skus.forEach(function (s) {
+      ['all', s.cat].forEach(function (k) {
+        var x = cats[k];
+        x.n++; x.b += s.b; x.i += s.i; x.e += s.e; x.t += s.t; x.inv += s.e + s.t;
+        if (x.a != null && s.a != null) x.a += s.a;
+        L.outM.forEach(function (mm, z) { if (mm) x.outs[mm] = (x.outs[mm] || 0) + (s.o[z] || 0); });
+        L.planM.forEach(function (mm, z) { if (mm) x.plans[mm] = (x.plans[mm] || 0) + (s.p[z] || 0); });
+        s.q.forEach(function (v, z) { x.q[z] += v; });
+        s.m.forEach(function (v, z) { x.m[z] += v; });
+      });
+    });
+    return cats;
+  }
+
+  /** 엑셀 base64 → { agg, skusJson } */
+  function parseFile(file, corpName, channel) {
+    var book = XLSX.read(file.b64, { type: 'base64', bookSheets: true });
+    var detail = book.SheetNames.find(function (n) { return DETAIL_SHEET.test(n); });
+    if (!detail) throw new Error('상세 재고수불부 시트가 없어요 (시트: ' + book.SheetNames.join(', ') + ')');
+    var extra = book.SheetNames.filter(function (n) { return n !== detail && (GOAL_SHEET.test(n) || STOCK_SHEET.test(n)); });
+    var wb = XLSX.read(file.b64, { type: 'base64', sheets: [detail].concat(extra) });
+    var L = parseDetail(aoa(wb.Sheets[detail]), corpName, channel);
+    if (!L.ym) L.ym = file.folderYm;
+    var goals = [], krw = null;
+    try { goals = parseGoals(wb); } catch (e) {}
+    try { if (!channel) krw = parseKrwTotal(wb); } catch (e) {}          // 미국 방판은 재고현황 시트가 방판+시판 합계라 쓰지 않음
+    var agg = { ym: L.ym, folderYm: file.folderYm, sheet: detail, rows: L.rows, outM: L.outM, planM: L.planM,
+      ageL: L.ageL, ageAL: L.ageAL, ageMon: L.ageMon, amtIncIt: L.amtIncIt, cols: L.cols, goals: goals, krwTotal: krw, cats: aggregate(L) };
+    var store = { ym: L.ym, outM: L.outM, planM: L.planM, ageL: L.ageL, ageAL: L.ageAL, ageMon: L.ageMon, skus: L.skus };
+    return { agg: agg, skusJson: JSON.stringify(store) };
+  }
+
+  return { parseFile: parseFile, addM: addM, ageMonths: ageMonths };
+})();
+</script>

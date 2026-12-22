@@ -1,0 +1,555 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { cfg: null, corp: '', cur: '', ledgers: [], byId: {}, sel: null, span: 12, cat: 'product', skuCat: 'product', judge: '', q: '',
+            sort: { k: 'inv', asc: false }, limit: 150, ageCat: 'all', ageUnit: 'amt', skus: null, skuCache: {}, errs: {}, token: 0, chart: null, dlgChart: null };
+  var CATS = { all: '전체', product: '제품', filter: '필터', part: '부품', etc: '기타' };
+
+  /* ── 공통 ── */
+  function rpc(name) { var args = [].slice.call(arguments, 1); return new Promise(function (ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no); r[name].apply(r, args); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('ko-KR'); }
+  /** 현지통화 금액 → 원화 백만원 글자 (S.fx.r = 현지통화 1단위당 원) */
+  function fmtM(n) { if (n == null || !isFinite(n) || !S.fx || S.fx.r == null) return '—'; var v = n * S.fx.r / 1e6; return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('ko-KR') : v.toLocaleString('ko-KR', { maximumFractionDigits: 1 }); }
+  function fmtT(n) { return n == null ? '—' : !isFinite(n) ? '∞' : n.toFixed(1); }
+  function avg(a) { a = a.filter(function (v) { return v != null && isFinite(v); }); return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  function addM(s, k) { return P.addM(s, k); }
+  function short(ym) { return ym ? ym.slice(2, 4) + '.' + ym.slice(5, 7) : ''; }
+  function setStatus(t, pct, err) {
+    var el = $('status'); el.className = 'status' + (err ? ' err' : '');
+    el.innerHTML = (pct != null ? '<span class="pbar"><i style="width:' + Math.round(pct * 100) + '%"></i></span>' : '') + '<span>' + esc(t) + '</span>';
+  }
+  /* 현재 법인·기준월의 회전월 기준(적정/상한/하한). 2027 현업P 월별 목표가 있으면 그걸로, 없으면 기본값(2.2). */
+  function curTurn() {
+    var p = S.cfg && S.cfg.plan2027;
+    var ym = (S.sel && S.sel.agg && S.sel.agg.ym) || (S.sel && S.sel.folderYm) || '';
+    var mi = ym ? (parseInt(ym.slice(5, 7), 10) - 1) : -1;
+    if (p && p.turn && p.turn[S.corp] && mi >= 0 && p.turn[S.corp][mi] != null) {
+      var t = p.turn[S.corp][mi], hi = (p.band && p.band.hi) || 1.3, lo = (p.band && p.band.lo) || 0.7;
+      return { target: t, high: Math.round(t * hi * 10) / 10, low: Math.round(t * lo * 10) / 10, plan: true, ym: ym };
+    }
+    return S.cfg.turn;
+  }
+  /* 특정 월(ym)의 목표 회전월 — 월별 그래프의 적정재고 계산용 */
+  function planTarget(ym) {
+    var p = S.cfg && S.cfg.plan2027, mi = ym ? (parseInt(ym.slice(5, 7), 10) - 1) : -1;
+    if (p && p.turn && p.turn[S.corp] && mi >= 0 && p.turn[S.corp][mi] != null) return p.turn[S.corp][mi];
+    return S.cfg.turn ? S.cfg.turn.target : null;
+  }
+  /* 그 달의 2027 현업P 총재고 금액 목표(원화 백만원) */
+  function planStock(ym) {
+    var p = S.cfg && S.cfg.plan2027, mi = ym ? (parseInt(ym.slice(5, 7), 10) - 1) : -1;
+    if (p && p.stock && p.stock[S.corp] && mi >= 0 && p.stock[S.corp][mi] != null) return p.stock[S.corp][mi];
+    return null;
+  }
+  function judge(turn) {
+    var T = curTurn();
+    if (turn == null) return null;
+    if (!isFinite(turn)) return 'none';
+    return turn > T.high ? 'over' : turn < T.low ? 'under' : 'ok';
+  }
+  var JUDGE = { over: ['과다', 't-over'], under: ['부족', 't-under'], ok: ['정상', 't-ok'], none: ['판매없음', 't-none'] };
+  function turnCls(t) { var j = judge(t); return j === 'over' || j === 'none' ? 'c-over' : j === 'under' ? 'c-under' : j === 'ok' ? 'c-ok' : ''; }
+  function seg(id, key, cb) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      [].forEach.call($(id).children, function (x) { x.classList.toggle('on', x === b); });
+      S[key] = b.dataset.v; cb();
+    });
+  }
+  function lib() {
+    return window.XLSX ? Promise.resolve() : new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = ok; s.onerror = function () { no(new Error('엑셀 라이브러리(cdnjs)를 불러오지 못했어요. 사내망 차단 여부를 확인해 주세요.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ── 시작 ── */
+  rpc('getConfig').then(function (cfg) {
+    S.cfg = cfg;
+    $('corp').innerHTML = cfg.corps.map(function (c) { return '<option>' + esc(c.name) + '</option>'; }).join('');
+    loadCorp(false);
+  }).catch(function (e) { setStatus('설정을 불러오지 못했어요: ' + e.message, null, true); });
+  rpc('getAppLogo').then(function (b) { if (!b) return; var img = $('brandimg'); img.onload = function () { $('brandmark').hidden = false; $('brandtext').hidden = true; }; img.src = 'data:image/png;base64,' + b; }).catch(function () {});
+
+  $('corp').onchange = function () { loadCorp(false); };
+  $('reload').onclick = function () { loadCorp(true); };
+  $('file').onchange = function () { S.sel = S.byId[$('file').value]; prepare(); };
+  $('span').onchange = function () { S.span = +$('span').value; prepare(); };
+  seg('segCat', 'cat', renderTrend);
+  seg('segSkuCat', 'skuCat', function () { S.limit = 150; renderSkus(); });
+  seg('segJudge', 'judge', function () { S.limit = 150; renderSkus(); });
+  seg('segAgeCat', 'ageCat', renderAging);
+  seg('segAgeUnit', 'ageUnit', renderAging);
+  $('q').oninput = function () { S.q = $('q').value.trim().toLowerCase(); S.limit = 150; renderSkus(); };
+  $('more').onclick = function () { S.limit += 300; renderSkus(); };
+  $('dlgX').onclick = function () { $('dlg').close(); };
+  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg')) $('dlg').close(); });
+
+  function loadCorp(force) {
+    var tk = ++S.token; S.corp = $('corp').value; S.skus = null; S.skuCache = {}; S.errs = {};
+    setStatus('드라이브에서 ' + S.corp + ' 수불부 목록을 찾고 있어요…');
+    $('file').innerHTML = '<option>불러오는 중</option>';
+    rpc('getInit', S.corp, !!force).then(function (r) {
+      if (tk !== S.token) return;
+      S.cur = r.cur; S.ledgers = r.ledgers; S.byId = {}; S.cacheUrl = r.cacheUrl; S.rootUrl = r.rootUrl;
+      r.ledgers.forEach(function (x) { S.byId[x.id] = x; });
+      if (!r.ledgers.length) { $('file').innerHTML = '<option>수불부 없음</option>'; setStatus(S.corp + ' 수불부를 찾지 못했어요.', null, true); clearAll(); return; }
+      $('file').innerHTML = r.ledgers.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.folderYm.replace('-', '년 ') + '월 폴더 · ' + x.name) + '</option>'; }).join('');
+      S.sel = r.ledgers[0];
+      prepare();
+    }).catch(function (e) { if (tk === S.token) setStatus('목록 조회 실패: ' + e.message, null, true); });
+  }
+
+  /** 기간 안 파일 중 캐시 없는 것만 읽어서 저장 → 화면 */
+  function prepare() {
+    var tk = ++S.token, sel = S.sel; if (!sel) return;
+    S.skus = null;
+    var from = addM(sel.folderYm, -S.span);                       // 폴더 월과 데이터 월이 1개월 어긋날 수 있어 1개월 더
+    var pick = {};
+    S.ledgers.forEach(function (x) {                               // 같은 폴더 월에 파일이 여러 개면: 고른 파일 > 최근 수정 파일
+      if (x.folderYm < from || x.folderYm > sel.folderYm) return;
+      var cur = pick[x.folderYm];
+      if (!cur || (cur.id !== sel.id && (x.id === sel.id || x.mod > cur.mod))) pick[x.folderYm] = x;
+    });
+    S.win = Object.keys(pick).sort().map(function (k) { return pick[k]; });
+    var todo = [sel].concat(S.win.filter(function (x) { return x !== sel; })).filter(function (x) { return !x.agg && !S.errs[x.id]; });
+    if (!todo.length) return show(tk);
+    var done = 0, n = todo.length, cursor = 0;
+    setStatus('수불부 ' + n + '개를 처음 읽고 있어요. 다음부터는 저장된 요약으로 바로 떠요.', 0);
+    lib().then(function () {
+      function worker() {
+        if (tk !== S.token || cursor >= todo.length) return Promise.resolve();
+        var x = todo[cursor++];
+        return rpc('getFile', S.corp, x.id).then(function (f) {
+          var corpCfg = S.cfg.corps.filter(function (c) { return c.name === S.corp; })[0];
+          var r = P.parseFile(f, S.corp, corpCfg && corpCfg.channel);
+          x.agg = r.agg;
+          return rpc('saveMonth', S.corp, { id: x.id, mod: x.mod, name: x.name }, r.agg, r.skusJson).then(function () { S.skuCache[x.id] = JSON.parse(r.skusJson); });
+        }).catch(function (e) { S.errs[x.id] = e.message || String(e); })
+          .then(function () { done++; if (tk === S.token) setStatus('수불부 읽는 중 ' + done + ' / ' + n + ' · ' + x.folderYm + ' ' + x.name, done / n); return worker(); });
+      }
+      return Promise.all([worker(), worker()]);
+    }).then(function () { if (tk === S.token) show(tk); })
+      .catch(function (e) { if (tk === S.token) setStatus(e.message, null, true); });
+  }
+
+  /** 그 달 환율: 재고현황 시트 원화 총액 ÷ 현지통화 총액 → 설정 환율과 30% 넘게 다르면 설정 환율 */
+  function fxOf(agg) {
+    var c = S.cfg.corps.filter(function (x) { return x.name === S.corp; })[0] || {}, conf = c.fx, loc = agg.cats.all.a;
+    if (agg.krwTotal && loc > 0) {
+      var r = agg.krwTotal * 1e6 / loc;
+      if (!conf || (r > conf * .7 && r < conf * 1.3)) return { r: r, src: '재고현황 시트 원화 총재고 ' + fmt(agg.krwTotal) + '백만원 ÷ 상세 수불부 ' + Math.round(loc).toLocaleString('ko-KR') + ' ' + S.cur };
+      return { r: conf, src: 'Code.gs 설정 환율 — 재고현황 시트로 역산한 ' + r.toPrecision(4) + '원이 설정값과 30% 넘게 달라 쓰지 않았어요 (범위 차이 확인 필요)' };
+    }
+    return conf ? { r: conf, src: 'Code.gs 설정 환율 (재고현황 시트 원화 총액을 찾지 못함)' } : { r: null, src: '환율 없음 — Code.gs 에 fx 를 넣어 주세요' };
+  }
+
+  function show(tk) {
+    var sel = S.sel;
+    if (sel.agg) S.fx = fxOf(sel.agg);
+    if (!sel.agg) { setStatus('기준 수불부를 읽지 못했어요: ' + (S.errs[sel.id] || '원인 미상') + ' — 아래 "읽은 열 확인"을 열어 보세요.', null, true); clearAll(); renderDiag(); return; }
+    var bad = S.win.filter(function (x) { return S.errs[x.id]; });
+    setStatus(S.corp + ' · 데이터 ' + sel.agg.ym + ' 기준 · ' + S.win.filter(function (x) { return x.agg; }).length + '개월 표시' +
+      (bad.length ? ' · 읽기 실패 ' + bad.map(function (x) { return x.folderYm; }).join(', ') + ' (아래 "읽은 열 확인")' : ''), null, !!bad.length);
+    renderOverview(); renderTrend(); renderAging(); renderDiag();
+    $('skuRows').innerHTML = '<tr><td colspan="12" class="empty">SKU 불러오는 중…</td></tr>';
+    var got = S.skuCache[sel.id] ? Promise.resolve(S.skuCache[sel.id]) : rpc('getMonth', S.corp, sel.id).then(function (j) { return (S.skuCache[sel.id] = JSON.parse(j)); });
+    got.then(function (d) { if (tk !== S.token) return; S.skus = d; renderOverview(); renderSkus(); renderAging(); })
+       .catch(function (e) { $('skuRows').innerHTML = '<tr><td colspan="12" class="empty">SKU를 불러오지 못했어요: ' + esc(e.message) + '</td></tr>'; });
+    // 태국: 월중판매 설치완료(차감) + 수출현황 운송중(가산) → 현재재고 = 수불부 − 판매 + 운송중
+    S.thAdj = null; S.thIn = null;
+    if (S.corp === '태국') {
+      rpc('getThStockAdj', sel.agg.ym).then(function (adj) {
+        if (tk !== S.token) return;
+        S.thAdj = (adj && !adj.error) ? adj : null;
+        renderOverview(); renderSkus();
+      }).catch(function () {});
+    }
+    rpc('getThIntransit', S.corp).then(function (it) {
+      if (tk !== S.token) return;
+      S.thIn = (it && !it.error && it.total) ? it : null;
+      renderOverview(); renderSkus();
+    }).catch(function () {});
+  }
+  /* 운송중 차감(가산)량: SKU 1개의 모델을 수출현황 운송중 요약과 매칭 */
+  function thInFor(sku) {
+    if (!S.thIn || !S.thIn.lookup) return 0;
+    function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    var lu = S.thIn.lookup, k1 = norm(sku.n), k2 = norm(sku.c);
+    return (k1 && lu[k1]) || (k2 && lu[k2]) || 0;
+  }
+  function ymShort(ym) { var s = String(ym || '').replace(/[^0-9]/g, ''); return s.length >= 6 ? s.slice(2, 4) + '.' + s.slice(4, 6) : (ym || ''); }
+  /** 판매 반영 차감량: SKU 1개의 모델을 월중판매 집계와 매칭 (품명/자재코드 정규화) */
+  function thAdjFor(sku) {
+    if (!S.thAdj || !S.thAdj.byModel) return 0;
+    function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    var bm = S.thAdj.byModel, k1 = norm(sku.n), k2 = norm(sku.c);
+    if (k1 && bm[k1]) return bm[k1].dec;
+    if (k2 && bm[k2]) return bm[k2].dec;
+    return 0;
+  }
+  /* 요약의 Intransit 클릭 → SKU 표를 Intransit 많은 순으로 정렬하고 표로 이동 (태·인·베 모두, 수불부 Intransit) */
+  function showIntransit() {
+    S.skuCat = 'all';
+    if ($('segSkuCat')) [].forEach.call($('segSkuCat').children, function (x) { x.classList.toggle('on', x.dataset.v === 'all'); });
+    S.judge = '';
+    if ($('segJudge')) [].forEach.call($('segJudge').children, function (x) { x.classList.toggle('on', x.dataset.v === ''); });
+    S.q = ''; if ($('q')) $('q').value = '';
+    S.sort = { k: 't', asc: false };
+    renderSkus();
+    var card = $('skuRows').closest('.card'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function clearAll() {
+    ['tAmt', 'tQty', 'tTurn', 'tChk'].forEach(function (k) { $(k).textContent = '—'; });
+    $('chkPanel').hidden = true;
+    $('catRows').innerHTML = ''; $('psiTable').innerHTML = ''; $('skuRows').innerHTML = ''; $('ageBar').innerHTML = ''; $('ageTable').innerHTML = '';
+    if (S.chart) { S.chart.destroy(); S.chart = null; }
+  }
+
+  /* ── 계산 ── */
+  /** 카테고리 노드(또는 SKU 노드)의 회전월: 재고 ÷ 다음 3개월 계획 월평균 (없으면 최근 3개월 판매) */
+  function turnOf(inv, plans, outs) {
+    var p = avg(plans), s = avg(outs.slice(-3));
+    var base = p > 0 ? p : s > 0 ? s : 0;
+    if (base > 0) return inv / base;
+    return inv > 0 ? Infinity : null;
+  }
+  function vals(obj, keys) { return keys.map(function (k) { return obj[k]; }); }
+
+  /** 월별 PSI 행 만들기. nodes = [{ym, inv, e, t, b, i, outs:{ym:n}, plans:{ym:n}}] (데이터 월 오름차순) */
+  function buildPsi(nodes, endYm, span) {
+    var byYm = {}; nodes.forEach(function (n) { if (n.ym) byYm[n.ym] = n; });
+    var months = []; for (var k = span - 1; k >= 0; k--) months.push(addM(endYm, -k));
+    var end = byYm[endYm];
+    var future = end ? Object.keys(end.plans).filter(function (m) { return m > endYm; }).sort().slice(0, 3) : [];
+    function actual(m) {
+      if (byYm[m] && byYm[m].outs[m] != null) return byYm[m].outs[m];
+      for (var z = 1; z <= 6; z++) { var n = byYm[addM(m, z)]; if (n && n.outs[m] != null) return n.outs[m]; }   // 다음 달 수불부의 6개월 이력으로 보충
+      return null;
+    }
+    function plan(m) { for (var z = 1; z <= 3; z++) { var n = byYm[addM(m, -z)]; if (n && n.plans[m] != null) return n.plans[m]; } return null; }   // 가장 가까운 이전 달에 세운 계획
+    var rows = months.map(function (m) {
+      var n = byYm[m], a = actual(m), p = plan(m);
+      var outsArr = n ? Object.keys(n.outs).sort().map(function (k) { return n.outs[k]; }) : [];
+      var futP = n ? Object.keys(n.plans).filter(function (k) { return k > m; }).sort().map(function (k) { return n.plans[k]; }) : [];
+      return { ym: m, fut: false, inv: n ? n.inv : null, e: n ? n.e : null, t: n ? n.t : null, b: n ? n.b : null, i: n ? n.i : null,
+               act: a, plan: p, rate: a != null && p ? a / p : null, turn: n ? turnOf(n.inv, futP, outsArr) : null };
+    });
+    while (rows.length > 1 && rows[0].inv == null && rows[0].act == null && rows[0].plan == null) rows.shift();   // 자료 없는 앞쪽 달은 빼기
+    future.forEach(function (m) { rows.push({ ym: m, fut: true, inv: null, act: null, plan: end.plans[m], rate: null, turn: null }); });
+    return rows;
+  }
+  function catNodes(cat) {
+    return S.win.filter(function (x) { return x.agg; }).map(function (x) {
+      var c = x.agg.cats[cat]; return { ym: x.agg.ym, inv: c.inv, e: c.e, t: c.t, b: c.b, i: c.i, outs: c.outs, plans: c.plans };
+    });
+  }
+
+  /* ── 1. 요약 ── */
+  function renderOverview() {
+    var a = S.sel.agg, C = a.cats, all = C.all, pr = C.product;
+    $('ovTitle').textContent = S.corp + ' 재고 요약';
+    $('ovDesc').textContent = '데이터 ' + a.ym + ' · ' + S.sel.name + (a.ym !== S.sel.folderYm ? ' (' + S.sel.folderYm + ' 폴더)' : '');
+    var unit = '백만원';
+    if (all.a != null) {
+      $('tAmt').innerHTML = fmtM(all.a) + '<small>' + unit + '</small>';
+      var pstock = planStock(a.ym), actM = (S.fx && S.fx.r != null) ? all.a * S.fx.r / 1e6 : null;
+      var stockTag = '';
+      if (pstock != null) {
+        var cls = (actM != null) ? (actM > pstock * 1.05 ? 'c-over' : actM < pstock * 0.95 ? 'c-under' : 'c-ok') : '';
+        stockTag = ' · <b class="' + cls + '">27년 목표 ' + fmt(pstock) + '백만</b>';
+      }
+      $('tAmtS').innerHTML = ['product', 'filter', 'part'].map(function (k) { return CATS[k] + ' ' + (all.a ? Math.round(C[k].a / all.a * 100) : 0) + '%'; }).join(' · ') + (a.amtIncIt ? '' : ' · Intransit 제외') + stockTag;
+    } else { $('tAmt').textContent = '금액 열 없음'; $('tAmtS').textContent = '아래 "읽은 열 확인" 참고'; }
+    $('tQty').innerHTML = fmt(pr.inv) + '<small>개</small>';
+    var prodDec = 0, prodIntr = 0;
+    if (S.skus) skuRows('product').forEach(function (r) { prodDec += r.adj || 0; prodIntr += r.intr || 0; });
+    var hasLive = !!(S.thAdj || S.thIn);
+    var liveAsOf = String((S.thAdj && S.thAdj.asOf) || (S.thIn && S.thIn.asOf) || '').replace(/[^0-9]/g, '').slice(0, 6);
+    $('tQtyS').innerHTML = '기말 ' + fmt(pr.e) + ' + <a href="#" id="itLink" title="Intransit(입고예정) 항목 보기" style="color:var(--blue);text-decoration:underline;cursor:pointer">Intransit ' + fmt(pr.t) + ' ▸</a>' +
+      (hasLive ? ' · <b>현재 재고 ' + fmt(pr.inv - prodDec + prodIntr) + '</b> (수불부 ' + fmt(pr.inv) + ' − 설치 ' + fmt(prodDec) + ' + 운송중 ' + fmt(prodIntr) + (liveAsOf ? ' · ~' + ymShort(liveAsOf) : '') + ')' : '');
+    if ($('itLink')) $('itLink').onclick = function (e) { e.preventDefault(); showIntransit(); };
+    var fut = Object.keys(pr.plans).filter(function (m) { return m > a.ym; }).sort().map(function (m) { return pr.plans[m]; });
+    var outs = Object.keys(pr.outs).sort().map(function (m) { return pr.outs[m]; });
+    var t = turnOf(pr.inv, fut, outs);
+    $('tTurn').innerHTML = '<span class="' + turnCls(t) + '">' + fmtT(t) + '</span><small>개월</small>';
+    var TT = curTurn();
+    $('tTurnS').textContent = (TT.plan ? '27년 현업P 목표 ' : '목표 ') + fmtT(TT.target) + ' · 상한 ' + fmtT(TT.high) + ' · 하한 ' + fmtT(TT.low) + (TT.plan ? ' · ' + a.ym.slice(2) + ' 기준' : ' (다음 3개월 계획 기준)');
+    if (S.skus) {
+      var cnt = { over: 0, under: 0, none: 0, ok: 0 };
+      skuRows('product').forEach(function (r) { if (r.j) cnt[r.j]++; });
+      $('tChk').innerHTML = '<button class="p-over' + (S.chk === 'over' ? ' on' : '') + '" data-v="over">과다<b>' + cnt.over + '</b></button>' +
+                            '<button class="p-under' + (S.chk === 'under' ? ' on' : '') + '" data-v="under">부족<b>' + cnt.under + '</b></button>';
+      $('tChkS').textContent = '판매없음 ' + cnt.none + ' · 정상 ' + cnt.ok + ' (재고 있는 SKU)';
+      renderChk();
+    } else { $('tChk').textContent = '…'; $('tChkS').textContent = 'SKU 불러오는 중'; }
+    $('fxNote').textContent = S.fx && S.fx.r != null ? '1 ' + S.cur + ' = ' + S.fx.r.toLocaleString('ko-KR', { maximumSignificantDigits: 4 }) + '원 · ' + (/재고현황/.test(S.fx.src) && !/설정/.test(S.fx.src) ? '재고현황 시트로 역산' : '설정 환율') : '환율 없음';
+    $('catRows').innerHTML = ['product', 'filter', 'part', 'etc', 'all'].filter(function (k) { return k === 'all' || C[k].n; }).map(function (k) {
+      var c = C[k], f = Object.keys(c.plans).filter(function (m) { return m > a.ym; }).sort().map(function (m) { return c.plans[m]; });
+      var tt = k === 'all' ? null : turnOf(c.inv, f, Object.keys(c.outs).sort().map(function (m) { return c.outs[m]; }));
+      return '<tr' + (k === 'all' ? ' style="background:#FAFAFC"' : '') + '><td class="l">' + CATS[k] + '</td><td>' + fmt(c.n) + '</td>' +
+        '<td>' + (k === 'all' ? '<span class="note">합산 안 함</span>' : fmt(c.inv)) + '</td>' +
+        '<td>' + (c.a == null ? '—' : fmtM(c.a) + ' <span class="note">' + unit + '</span>') + '</td>' +
+        '<td>' + (all.a ? Math.round(c.a / all.a * 100) + '%' : '—') + '</td>' +
+        '<td>' + (k === 'all' ? '' : fmt(avg(f))) + '</td><td class="' + turnCls(tt) + '">' + (k === 'all' ? '' : fmtT(tt)) + '</td></tr>';
+    }).join('');
+  }
+
+  /* ── 1-1. 과다 · 부족 목록 (요약 타일 버튼을 누르면 아래에 펼침) ── */
+  $('tChk').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.chk = S.chk === b.dataset.v ? '' : b.dataset.v;           // 같은 버튼 다시 누르면 닫기
+    renderOverview();
+    if (S.chk) $('chkPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('segChk').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.chk = b.dataset.v; renderOverview(); } });
+  $('chkX').onclick = function () { S.chk = ''; renderOverview(); };
+  $('chkRows').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-code]'); if (tr) openSku(tr.dataset.code); });
+
+  function renderChk() {
+    var p = $('chkPanel');
+    if (!S.chk || !S.skus) { p.hidden = true; return; }
+    p.hidden = false;
+    [].forEach.call($('segChk').children, function (x) { x.classList.toggle('on', x.dataset.v === S.chk); });
+    var T = curTurn(), over = S.chk === 'over', incIt = S.sel.agg.amtIncIt;
+    var list = skuRows('product').filter(function (r) { return r.j === S.chk; }).map(function (r) {
+      var base = r.p3 > 0 ? r.p3 : r.s3, goal = T.target * base, gap = over ? r.inv - goal : goal - r.inv;
+      var unitCost = r.a != null ? r.a / ((incIt ? r.inv : r.e) || 1) : null;
+      return { r: r, goal: goal, gap: gap, gapA: unitCost == null ? null : gap * unitCost };
+    }).sort(function (x, y) { return (y.gapA != null && x.gapA != null ? y.gapA - x.gapA : y.gap - x.gap); });
+    $('chkTitle').innerHTML = '<span class="tag ' + JUDGE[S.chk][1] + '">' + JUDGE[S.chk][0] + '</span> 제품 ' + list.length + '개 SKU';
+    $('chkDesc').textContent = over
+      ? '회전월 ' + T.high.toFixed(1) + '개월 초과. 초과 수량 = 재고 − 적정재고(월 판매계획 × ' + T.target + '개월). 금액이 큰 순서예요.'
+      : '회전월 ' + T.low.toFixed(1) + '개월 미만. 부족 수량 = 적정재고(월 판매계획 × ' + T.target + '개월) − 재고. 금액이 큰 순서예요.';
+    $('chkHead').innerHTML = '<tr><th class="l">자재코드</th><th class="l">품명</th><th>재고</th><th>최근 3개월 판매<br>월평균</th><th>다음 3개월 계획<br>월평균</th>' +
+      '<th>회전월</th><th>적정재고<br>' + T.target + '개월</th><th>' + (over ? '초과' : '부족') + ' 수량</th><th>' + (over ? '초과' : '부족') + ' 금액<br>백만원</th></tr>';
+    var sum = { inv: 0, goal: 0, gap: 0, gapA: 0 };
+    $('chkRows').innerHTML = list.map(function (x) {
+      var r = x.r; sum.inv += r.inv; sum.goal += x.goal; sum.gap += x.gap; sum.gapA += x.gapA || 0;
+      return '<tr data-code="' + esc(r.code) + '"><td class="l num">' + esc(r.code) + '</td><td class="l">' + esc(r.name) + '</td>' +
+        '<td class="num"><b>' + fmt(r.inv) + '</b></td><td class="num">' + fmt(r.s3) + '</td><td class="num">' + fmt(r.p3) + '</td>' +
+        '<td class="num ' + turnCls(r.turn) + '">' + fmtT(r.turn) + '</td><td class="num">' + fmt(x.goal) + '</td>' +
+        '<td class="num ' + (over ? 'c-over' : 'c-under') + '">' + fmt(x.gap) + '</td><td class="num">' + fmtM(x.gapA) + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty">' + JUDGE[S.chk][0] + ' SKU가 없어요.</td></tr>';
+    if (list.length) $('chkRows').innerHTML += '<tr style="cursor:default;background:#FAFAFC"><td class="l" colspan="2"><b>합계</b></td><td class="num"><b>' + fmt(sum.inv) + '</b></td><td></td><td></td><td></td>' +
+      '<td class="num"><b>' + fmt(sum.goal) + '</b></td><td class="num ' + (over ? 'c-over' : 'c-under') + '"><b>' + fmt(sum.gap) + '</b></td><td class="num"><b>' + fmtM(sum.gapA) + '</b></td></tr>';
+  }
+
+  /* ── 2. PSI 추이 ── */
+  function renderTrend() {
+    if (!S.sel || !S.sel.agg) return;
+    var a = S.sel.agg, rows = buildPsi(catNodes(S.cat), a.ym, S.span);
+    var goals = {}; if (S.cat === 'product') (a.goals || []).forEach(function (g) { goals[g.ym] = g.n; });
+    var hasGoal = rows.some(function (r) { return goals[r.ym] != null; });
+    drawChart('chart', 'chart', rows, hasGoal ? goals : null);
+    $('psiTable').innerHTML = psiTable(rows, hasGoal ? goals : null);
+    var miss = rows.filter(function (r) { return !r.fut && r.inv == null; }).map(function (r) { return short(r.ym); });
+    $('psiNote').innerHTML = '판매계획 = 그 달 직전에 세운 계획(전월 수불부의 3개월 계획 중 해당 월). 판매실적 = 고객/주문출고 수량. 주황 칸은 기준월 수불부의 향후 3개월 계획.' +
+      (hasGoal ? ' 경영계획은 판매계획점검 시트 값(제품 합계)이라 SKU 범위가 다를 수 있어요.' : '') +
+      (miss.length ? '<br>수불부가 없는 달: ' + miss.join(', ') : '');
+  }
+
+  function drawChart(canvasId, key, rows, goals) {
+    var labels = rows.map(function (r) { return short(r.ym); });
+    var lastAct = -1; rows.forEach(function (r, i) { if (!r.fut && r.act != null) lastAct = i; });
+    var fut = rows.map(function (r, i) { return r.fut ? r.plan : (i === lastAct && rows.some(function (x) { return x.fut; }) ? r.act : null); });
+    var ds = [
+      { type: 'bar', label: '재고 (기말+Intransit)', data: rows.map(function (r) { return r.inv; }), backgroundColor: 'rgba(0,113,227,.16)', borderColor: 'rgba(0,113,227,.55)', borderWidth: 1, borderRadius: 6, order: 9 },
+      { type: 'line', label: '판매계획', data: rows.map(function (r) { return r.fut ? null : r.plan; }), borderColor: '#8E8E93', backgroundColor: '#8E8E93', borderDash: [6, 4], borderWidth: 2, pointRadius: 3, tension: .25, spanGaps: false, order: 2 },
+      { type: 'line', label: '판매실적', data: rows.map(function (r) { return r.act; }), borderColor: '#1A8F4C', backgroundColor: '#1A8F4C', borderWidth: 3, pointRadius: 3.5, tension: .25, order: 1 },
+      { type: 'line', label: '향후 판매계획', data: fut, borderColor: '#E8730C', backgroundColor: '#E8730C', borderDash: [3, 4], borderWidth: 2.5, pointRadius: 3.5, tension: .25, order: 1 }
+    ];
+    if (goals) ds.push({ type: 'line', label: '경영계획', data: rows.map(function (r) { return goals[r.ym] != null ? goals[r.ym] : null; }), borderColor: '#C7C7CC', backgroundColor: '#C7C7CC', borderWidth: 1.5, pointRadius: 0, tension: .25, order: 3 });
+    // 목표 재고(적정) = 재고 × (그 달 2027 목표회전월 / 실제 회전월). 실제=목표면 재고선과 일치, 재고가 위면 과다.
+    var goalInv = rows.map(function (r) {
+      if (r.fut || r.inv == null || r.turn == null || !isFinite(r.turn) || r.turn <= 0) return null;
+      var tg = planTarget(r.ym); return tg == null ? null : Math.round(r.inv * (tg / r.turn));
+    });
+    if (goalInv.some(function (v) { return v != null; }))
+      ds.push({ type: 'line', label: '목표 재고(적정)', data: goalInv, borderColor: '#D70015', backgroundColor: '#D70015', borderDash: [2, 3], borderWidth: 2, pointRadius: 0, tension: .25, order: 0 });
+    if (S[key]) S[key].destroy();
+    if (!window.Chart) { $(canvasId).parentNode.innerHTML = '<p class="empty">그래프 라이브러리(cdnjs)를 불러오지 못했어요.</p>'; return; }
+    S[key] = new Chart($(canvasId), {
+      data: { labels: labels, datasets: ds },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#86868B' } },
+          y: { beginAtZero: true, grid: { color: '#EFEFF2' }, border: { display: false }, ticks: { color: '#86868B', callback: function (v) { return v >= 1e4 ? (v / 1e3).toLocaleString('ko-KR') + 'K' : v.toLocaleString('ko-KR'); } } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, color: '#1D1D1F', padding: 16 } },
+          tooltip: { callbacks: {
+            title: function (it) { var r = rows[it[0].dataIndex]; return r.ym + (r.fut ? ' (계획)' : ''); },
+            label: function (c) { return c.raw == null ? null : ' ' + c.dataset.label + ': ' + fmt(c.raw); },
+            footer: function (it) { var r = rows[it[0].dataIndex]; var out = []; if (r.rate != null) out.push('계획 대비 판매 ' + Math.round(r.rate * 100) + '%'); if (r.turn != null) { var tg = planTarget(r.ym); out.push('회전월 ' + fmtT(r.turn) + (tg != null ? ' · 목표 ' + fmtT(tg) : '')); } return out.join('\n'); }
+          } }
+        }
+      }
+    });
+  }
+
+  function psiTable(rows, goals) {
+    var hasB = rows.some(function (r) { return r.b; }), hasI = rows.some(function (r) { return r.i; });
+    var head = '<thead><tr><th>수량</th>' + rows.map(function (r) { return '<th class="' + (r.fut ? 'fut' : '') + '">' + short(r.ym) + '</th>'; }).join('') + '</tr></thead>';
+    function line(label, f, cls) {
+      return '<tr class="' + (cls || '') + '"><td>' + label + '</td>' + rows.map(function (r) {
+        var v = f(r); return '<td class="num ' + (r.fut ? 'fut ' : '') + (v && v.c ? v.c : '') + '">' + (v && v.t != null ? v.t : v == null ? '' : v) + '</td>';
+      }).join('') + '</tr>';
+    }
+    var html = head + '<tbody>';
+    if (hasB) html += line('기초재고', function (r) { return r.fut ? '' : fmt(r.b); });
+    if (hasI) html += line('입고 (P)', function (r) { return r.fut ? '' : fmt(r.i); });
+    html += line('판매계획', function (r) { return fmt(r.plan); }, 'sep');
+    if (goals) html += line('경영계획', function (r) { return goals[r.ym] == null ? '' : fmt(goals[r.ym]); });
+    html += line('판매실적 (S)', function (r) { return r.fut ? '' : fmt(r.act); }, 'key');
+    html += line('계획 대비', function (r) { return r.rate == null ? '' : { t: Math.round(r.rate * 100) + '%', c: r.rate >= 1 ? 'c-ok' : r.rate < .8 ? 'c-under' : '' }; });
+    html += line('기말재고', function (r) { return r.fut ? '' : fmt(r.e); }, 'sep');
+    html += line('Intransit', function (r) { return r.fut ? '' : fmt(r.t); });
+    html += line('재고 (I)', function (r) { return r.fut ? '' : fmt(r.inv); }, 'key');
+    html += line('회전월 (실제)', function (r) { return r.fut || r.turn == null ? '' : { t: fmtT(r.turn), c: turnCls(r.turn) }; }, 'key');
+    html += line('목표 회전월', function (r) { var tg = planTarget(r.ym); return tg == null ? '' : { t: fmtT(tg), c: '' }; });
+    return html + '</tbody>';
+  }
+
+  /* ── 3. SKU ── */
+  function skuRows(cat) {
+    var d = S.skus; if (!d) return [];
+    var ym = d.ym, futIdx = d.planM.map(function (m, i) { return m > ym ? i : -1; }).filter(function (i) { return i >= 0; });
+    return d.skus.filter(function (s) { return cat === 'all' || s.cat === cat; }).map(function (s) {
+      var inv = s.e + s.t, s3 = avg(s.o.slice(-3)), p3 = avg(futIdx.length ? futIdx.map(function (i) { return s.p[i]; }) : s.p);
+      var t = turnOf(inv, futIdx.length ? futIdx.map(function (i) { return s.p[i]; }) : s.p, s.o);
+      var dec = thAdjFor(s), inTr = thInFor(s);   // 설치완료 차감 / 운송중 가산 (모델 매칭, 태국만)
+      return { s: s, code: s.c, name: s.n, gr: s.gr, e: s.e, t: s.t, inv: inv, adj: dec, intr: inTr, adjInv: inv - dec + inTr, s3: s3, p3: p3, turn: t, j: inv > 0 ? judge(t) : null, a: s.a };
+    });
+  }
+  var SKU_COLS = [['code', '자재코드', 'l'], ['name', '품명', 'l'], ['gr', '등급별 재고', 'l'], ['e', '기말'], ['t', 'Intransit'], ['inv', '재고'],
+                  ['s3', '최근 3개월 판매<br>월평균'], ['p3', '다음 3개월 계획<br>월평균'], ['turn', '회전월'], ['j', '판정'], ['a', '재고 금액']];
+  function renderSkus() {
+    if (!S.skus) return;
+    var cols = SKU_COLS.slice(), hasLive = !!(S.thAdj || S.thIn);
+    if (hasLive) { for (var ci = 0; ci < cols.length; ci++) if (cols[ci][0] === 'inv') { cols.splice(ci + 1, 0, ['adjInv', '현재재고<br><span style="font-weight:400">−설치+운송중</span>']); break; } }
+    $('skuHead').innerHTML = '<tr>' + cols.map(function (c) {
+      return '<th data-k="' + c[0] + '" class="' + (c[2] || '') + (S.sort.k === c[0] ? ' sorted' + (S.sort.asc ? ' asc' : '') : '') + '">' + c[1] + (c[0] === 'a' ? '<br><span style="font-weight:400">백만원</span>' : '') + '</th>';
+    }).join('') + '</tr>';
+    var rows = skuRows(S.skuCat).filter(function (r) { return r.inv > 0 || r.p3 > 0 || r.s3 > 0; });
+    if (S.q) rows = rows.filter(function (r) { return (r.code + ' ' + r.name).toLowerCase().indexOf(S.q) >= 0; });
+    if (S.judge) rows = rows.filter(function (r) { return r.j === S.judge; });
+    var k = S.sort.k, dir = S.sort.asc ? 1 : -1, ord = { none: 4, over: 3, under: 2, ok: 1 };
+    rows.sort(function (x, y) {
+      var a = k === 'j' ? ord[x.j] || 0 : x[k], b = k === 'j' ? ord[y.j] || 0 : y[k];
+      if (typeof a === 'string' || typeof b === 'string') return String(a || '').localeCompare(String(b || '')) * dir;
+      a = a == null ? -1 : a; b = b == null ? -1 : b; return (a - b) * dir;
+    });
+    $('skuCount').textContent = rows.length.toLocaleString('ko-KR') + '개 SKU';
+    $('skuRows').innerHTML = rows.slice(0, S.limit).map(function (r) {
+      var J = r.j && JUDGE[r.j];
+      return '<tr data-code="' + esc(r.code) + '"><td class="l num">' + esc(r.code) + '</td><td class="l">' + esc(r.name) + '</td><td class="l note" style="margin:0">' + esc(r.gr) + '</td>' +
+        '<td class="num' + (r.e ? '' : ' zero') + '">' + fmt(r.e) + '</td><td class="num' + (r.t ? '' : ' zero') + '">' + fmt(r.t) + '</td><td class="num"><b>' + fmt(r.inv) + '</b></td>' +
+        (hasLive ? '<td class="num' + ((r.adj || r.intr) ? '' : ' zero') + '"' + ((r.adj || r.intr) ? ' style="color:var(--blue);font-weight:600"' : '') + '>' + fmt(r.adjInv) + ((r.adj || r.intr) ? ' <span class="note" style="margin:0;color:var(--blue)">' + (r.adj ? '−' + fmt(r.adj) : '') + (r.intr ? '+' + fmt(r.intr) : '') + '</span>' : '') + '</td>' : '') +
+        '<td class="num">' + fmt(r.s3) + '</td><td class="num">' + fmt(r.p3) + '</td><td class="num ' + turnCls(r.turn) + '">' + fmtT(r.turn) + '</td>' +
+        '<td>' + (J ? '<span class="tag ' + J[1] + '">' + J[0] + '</span>' : '') + '</td><td class="num">' + (r.a == null ? '—' : fmtM(r.a)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (hasLive ? 12 : 11) + '" class="empty">조건에 맞는 SKU가 없어요.</td></tr>';
+    $('more').hidden = rows.length <= S.limit;
+  }
+  $('skuHead').addEventListener('click', function (e) {
+    var th = e.target.closest('th'); if (!th) return;
+    var k = th.dataset.k; S.sort = { k: k, asc: S.sort.k === k ? !S.sort.asc : (k === 'code' || k === 'name') }; renderSkus();
+  });
+  $('skuRows').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-code]'); if (tr) openSku(tr.dataset.code); });
+
+  function openSku(code) {
+    var s = S.skus.skus.filter(function (x) { return x.c === code; })[0];
+    $('dlgTitle').textContent = code + ' · ' + (s ? s.n : '');
+    $('dlgDesc').textContent = '불러오는 중…'; $('dlgTable').innerHTML = '';
+    if (S.dlgChart) { S.dlgChart.destroy(); S.dlgChart = null; }
+    $('dlg').showModal();
+    var files = S.win.filter(function (x) { return x.agg; });
+    rpc('getSkuTrend', S.corp, code, files.map(function (x) { return x.id; })).then(function (res) {
+      var nodes = [];
+      res.forEach(function (r, i) {
+        var a = files[i].agg, k = r.sku; if (!k) return;
+        var outs = {}, plans = {};
+        a.outM.forEach(function (m, z) { if (m) outs[m] = k.o[z] || 0; });
+        a.planM.forEach(function (m, z) { if (m) plans[m] = k.p[z] || 0; });
+        nodes.push({ ym: a.ym, inv: k.e + k.t, e: k.e, t: k.t, b: k.b, i: k.i, outs: outs, plans: plans });
+      });
+      var rows = buildPsi(nodes, S.sel.agg.ym, S.span);
+      $('dlgDesc').textContent = (s ? CATS[s.cat] + ' · ' + (s.g || '') + (s.f ? ' / ' + s.f : '') + ' · 등급별 ' + s.gr : '') + ' · ' + nodes.length + '개월 자료';
+      drawChart('dlgChart', 'dlgChart', rows, null);
+      $('dlgTable').innerHTML = psiTable(rows, null);
+    }).catch(function (e) { $('dlgDesc').textContent = '불러오지 못했어요: ' + e.message; });
+  }
+
+  /* ── 4. 에이징 ── */
+  var AGE_COLORS = ['#7FB8F0', '#4C97E0', '#F2B33D', '#EF8A2E', '#E0582B', '#B8231B', '#7D0F0F', '#4A0808'];
+  function renderAging() {
+    if (!S.sel || !S.sel.agg) return;
+    var a = S.sel.agg, c = a.cats[S.ageCat], hasAmt = a.ageAL.length > 0, hasQty = a.ageL.length > 0;
+    var unit = S.ageUnit === 'amt' && hasAmt ? 'amt' : hasQty ? 'qty' : null;
+    if (!unit) { $('ageBar').innerHTML = '<p class="empty">수불부에서 에이징 열을 찾지 못했어요.</p>'; $('ageTable').innerHTML = ''; return; }
+    if (S.ageUnit === 'amt' && !hasAmt) $('ageDesc').textContent = '에이징 금액 열이 없어서 수량으로 보여드려요.';
+    else $('ageDesc').textContent = unit === 'amt' ? '금액 기준 (백만원) · 손실 위험 크기' : '수량 기준' + (S.ageCat === 'all' ? ' · 전체는 제품군 수량이 섞여 있어요' : '');
+    var labels = unit === 'amt' ? a.ageAL : a.ageL, v = unit === 'amt' ? c.m : c.q, tot = v.reduce(function (x, y) { return x + y; }, 0);
+    var f = unit === 'amt' ? fmtM : fmt;
+    $('ageBar').innerHTML = tot ? '<div class="stack">' + v.map(function (x, i) {
+      var p = x / tot * 100; return '<div style="width:' + p + '%;background:' + AGE_COLORS[i] + '" title="' + esc(labels[i]) + ' ' + f(x) + '">' + (p >= 7 ? Math.round(p) + '%' : '') + '</div>';
+    }).join('') + '</div><div class="legend">' + v.map(function (x, i) {
+      return '<span><i style="background:' + AGE_COLORS[i] + '"></i>' + esc(labels[i]) + '<b class="num">' + f(x) + '</b></span>';
+    }).join('') + '<span>합계<b class="num">' + f(tot) + (unit === 'amt' ? ' 백만원' : '') + '</b></span></div>' : '<p class="empty">에이징 재고가 없어요.</p>';
+
+    if (!S.skus) { $('ageTable').innerHTML = '<tr><td class="empty">SKU 불러오는 중…</td></tr>'; return; }
+    var mon = (unit === 'amt' ? a.ageAL : a.ageL).map(P.ageMonths), old = mon.map(function (m, i) { return m != null ? m > 12 : i >= 2; });
+    var list = S.skus.skus.filter(function (s) { return S.ageCat === 'all' || s.cat === S.ageCat; }).map(function (s) {
+      var arr = unit === 'amt' ? s.m : s.q, o = arr.reduce(function (x, y, i) { return x + (old[i] ? y : 0); }, 0), t = arr.reduce(function (x, y) { return x + y; }, 0);
+      return { s: s, arr: arr, old: o, tot: t };
+    }).filter(function (r) { return r.old > 0; }).sort(function (x, y) { return y.old - x.old; }).slice(0, 40);
+    var max = labels.map(function (_, i) { return Math.max.apply(null, list.map(function (r) { return r.arr[i] || 0; }).concat([1])); });
+    $('ageTable').innerHTML = '<thead><tr><th class="l">자재코드</th><th class="l">품명</th><th class="l">구분</th>' + labels.map(function (l, i) { return '<th>' + esc(l) + '</th>'; }).join('') +
+      '<th>1년 초과</th><th>비중</th></tr></thead><tbody>' + (list.map(function (r) {
+        return '<tr data-code="' + esc(r.s.c) + '" style="cursor:pointer"><td class="l num">' + esc(r.s.c) + '</td><td class="l">' + esc(r.s.n) + '</td><td class="l">' + CATS[r.s.cat] + '</td>' +
+          r.arr.map(function (x, i) {
+            var al = x ? .08 + .5 * x / max[i] : 0, col = old[i] ? '215,0,21' : '0,113,227';
+            return '<td class="num' + (x ? '' : ' zero') + '" style="' + (x ? 'background:rgba(' + col + ',' + al.toFixed(2) + ')' : '') + '">' + (x ? f(x) : '·') + '</td>';
+          }).join('') + '<td class="num"><b>' + f(r.old) + '</b></td><td class="num">' + (r.tot ? Math.round(r.old / r.tot * 100) + '%' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="' + (labels.length + 5) + '" class="empty">1년 넘은 재고가 없어요.</td></tr>') + '</tbody>';
+  }
+  $('ageTable').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-code]'); if (tr && S.skus) openSku(tr.dataset.code); });
+
+  /* ── 5. 기준 · 진단 ── */
+  function renderDiag() {
+    var a = S.sel && S.sel.agg, T = curTurn();
+    var html = '<p class="note" style="color:var(--ink);font-size:13px">' +
+      '· <b>재고</b> = 기말재고 + Intransit (수량). 같은 자재코드의 등급별 행은 더해요(등급별 재고는 SKU 표에 따로 표시).<br>' +
+      '· <b>판매실적</b> = 상세 수불부 "고객/주문출고(수량)" 6개월 중 해당 월. 그 달 수불부가 없으면 다음 달 수불부의 이력으로 채워요.<br>' +
+      '· <b>판매계획</b> = 해당 월 직전 수불부의 "판매계획(수량)" 3개월 중 그 월. 등급별 행에 같은 계획이 반복되면 한 번만 세요.<br>' +
+      '· <b>회전월</b> = 재고 ÷ 다음 3개월 판매계획 월평균 (계획이 0이면 최근 3개월 판매 평균). 목표 ' + (T.plan ? '(27년 현업P·' + (a ? a.ym.slice(2) : '') + ') ' : '') + T.target + ' · ' + T.high + ' 초과 과다 · ' + T.low + ' 미만 부족.<br>' +
+      '· <b>금액</b> = 원화 백만원. 환율: ' + esc(S.fx ? S.fx.src : '—') + (S.fx && S.fx.r != null ? ' → 1 ' + esc(S.cur) + ' = ' + S.fx.r.toLocaleString('ko-KR', { maximumSignificantDigits: 4 }) + '원' : '') + '<br>' +
+      '· <b>과다·부족 수량</b> = 재고 − 적정재고(월 판매계획 × ' + T.target + '개월). 금액은 SKU 재고 단가(재고 금액 ÷ 수량)로 환산.<br>' +
+      '· <b>제품군</b> =수불부의 구분/제품군 글자로 나눠요 (필터 → 부품/서비스 → 제품 순서로 판정, 나머지는 기타).<br>' +
+      '· 엑셀은 처음 한 번만 읽어 <a href="' + esc(S.cacheUrl || '#') + '" target="_blank">캐시 시트</a>에 SKU 요약을 저장해요. 파일이 수정되면 그 파일만 다시 읽어요.</p>';
+    if (a) {
+      html += '<h3 style="font-size:14px;margin:18px 0 6px">기준 수불부에서 읽은 열 — ' + esc(S.sel.name) + '</h3>' +
+        '<p class="note" style="margin:0 0 8px">시트 "' + esc(a.sheet) + '" · SKU 행 ' + fmt(a.rows) + '개 · 데이터 월 ' + esc(a.ym) + ' (폴더 ' + esc(S.sel.folderYm) + ') · <a href="' + esc(S.sel.url) + '" target="_blank">원본 열기</a></p>' +
+        '<table><tbody>' + Object.keys(a.cols).map(function (k) {
+          var v = a.cols[k]; return '<tr><th style="width:150px">' + esc(k) + '</th><td>' + (v ? esc(v) : '<span class="c-under">못 찾음</span>') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+    var errs = (S.win || []).filter(function (x) { return S.errs[x.id]; });
+    if (errs.length) html += '<h3 style="font-size:14px;margin:18px 0 6px" class="c-over">읽기 실패</h3><table><tbody>' + errs.map(function (x) {
+      return '<tr><th style="width:150px">' + esc(x.folderYm) + '</th><td>' + esc(x.name) + '<br><span class="c-over">' + esc(S.errs[x.id]) + '</span></td></tr>';
+    }).join('') + '</tbody></table>';
+    html += '<p class="mt"><button id="clearCache">이 법인 캐시 지우고 다시 읽기</button></p>';
+    $('diagBody').innerHTML = html;
+    $('clearCache').onclick = function () {
+      if (!confirm(S.corp + ' 요약 캐시를 지우고 수불부를 다시 읽을까요? (드라이브 원본은 그대로예요)')) return;
+      setStatus('캐시 지우는 중…');
+      rpc('clearCache', S.corp).then(function () { loadCorp(true); }).catch(function (e) { setStatus(e.message, null, true); });
+    };
+  }
+})();
+</script>

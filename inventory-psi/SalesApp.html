@@ -1,0 +1,350 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { country: 'vn', unit: 'm', mode: 'pick', periods: { years: [], months: [], days: [] }, picked: {}, from: '', to: '', scope: 1, chart: null, loaded: false, data: null, thSynced: false, seq: 0, model: '' };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+
+  /* 한글 날짜 */
+  function koLabel(unit, key) {
+    if (!key) return '';
+    var p = String(key).split('-');
+    if (unit === 'y') return p[0] + '년';
+    if (unit === 'm') return p[0] + '년 ' + (+p[1]) + '월';
+    return p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일';
+  }
+  function koShort(unit, key) {
+    var p = String(key).split('-');
+    if (unit === 'y') return p[0];
+    if (unit === 'm') return (+p[1]) + '월';
+    return (+p[1]) + '.' + (+p[2]);
+  }
+  function availKeys() { return S.unit === 'y' ? S.periods.years.map(String) : S.unit === 'm' ? S.periods.months : S.periods.days; }
+  function unitArr(u) { return u === 'y' ? (S.periods.years || []) : u === 'm' ? (S.periods.months || []) : (S.periods.days || []); }
+  /* 단위(년/월/일) 중 데이터 있는 것만 활성화 — 미국·태국은 월간 집계라 '일' 없음, 베트남만 일별 지원 */
+  function applyUnitAvail() {
+    var label = { y: '년', m: '월', d: '일' };
+    [].forEach.call($('slUnit').children, function (x) {
+      var has = unitArr(x.dataset.u).length > 0;
+      x.disabled = !has;
+      x.style.opacity = has ? '' : '.4';
+      x.style.cursor = has ? '' : 'not-allowed';
+      x.title = has ? '' : '이 법인은 ' + label[x.dataset.u] + '별 데이터가 없어요';
+    });
+    if (!unitArr(S.unit).length) {                    // 현재 단위에 데이터가 없으면 지원되는 단위로 전환(월>년>일)
+      var order = ['m', 'y', 'd'];
+      for (var i = 0; i < order.length; i++) if (unitArr(order[i]).length) { S.unit = order[i]; break; }
+    }
+    [].forEach.call($('slUnit').children, function (x) { x.classList.toggle('on', x.dataset.u === S.unit); });
+  }
+
+  /* 상단 탭 전환 — 재고·PSI / 판매현황 두 탭 전부 관리 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    $('panel-inv').hidden = tab !== 'inv';
+    $('panel-sales').hidden = tab !== 'sales';
+    $('invCtl').hidden = tab !== 'inv';
+    $('salesCtl').hidden = tab !== 'sales';
+    if (tab === 'sales' && !S.loaded) { S.loaded = true; initCountry('vn'); }
+  });
+
+  /* 국가 */
+  $('slCountry').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.dataset.c === S.country) return;
+    [].forEach.call($('slCountry').children, function (x) { x.classList.toggle('on', x === b); });
+    initCountry(b.dataset.c);
+  });
+  /* 단위 */
+  $('slUnit').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled || b.dataset.u === S.unit) return;
+    S.unit = b.dataset.u;
+    [].forEach.call($('slUnit').children, function (x) { x.classList.toggle('on', x === b); });
+    resetPick(); buildPicker(); fillRange(); load();
+  });
+  /* 모드 */
+  $('slMode').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.dataset.m === S.mode) return;
+    S.mode = b.dataset.m;
+    [].forEach.call($('slMode').children, function (x) { x.classList.toggle('on', x === b); });
+    $('slPick').hidden = S.mode !== 'pick'; $('slRange').hidden = S.mode !== 'range';
+    load();
+  });
+  /* 판매유형(베트남) */
+  $('slScope').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; S.scope = +b.dataset.v;
+    [].forEach.call($('slScope').children, function (x) { x.classList.toggle('on', x === b); }); load();
+  });
+  /* 기간 선택 팝오버 */
+  $('slPickBtn').onclick = function (e) { e.stopPropagation(); $('slPickPanel').hidden = !$('slPickPanel').hidden; };
+  document.addEventListener('click', function (e) { if (!$('slPick').contains(e.target)) $('slPickPanel').hidden = true; });
+  $('slFrom').onchange = function () { S.from = $('slFrom').value; load(); };
+  $('slTo').onchange = function () { S.to = $('slTo').value; load(); };
+  $('slReload').onclick = function () { S.thSynced = false; initCountry(S.country); };
+  $('slQ').addEventListener('input', renderTable);
+  /* 제품(SKU) 행 클릭 → 그 제품만 추이로 (다시 누르면 전체로) */
+  $('slRows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr'); if (!tr || !tr.dataset.model) return;
+    S.model = (S.model === tr.dataset.model) ? '' : tr.dataset.model;
+    load();
+  });
+
+  /* ── 인니 CCSM CSV 업로드 ───────────────────────────── */
+  $('slCsvBtn').onclick = function () { $('slCsvFile').click(); };
+  $('slCsvFile').onchange = function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    $('slCsvName').textContent = f.name;
+    $('slStatus').classList.remove('err');
+    $('slStatusText').textContent = '파싱 중… (' + f.name + ')';
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        S.ccsm = parseCcsm(String(rd.result || '')); S.ccsmName = f.name;
+        $('slStatusText').textContent = '적용됨 · ' + f.name + ' · ' + fmt(S.ccsm.total) + '계정' + (S.ccsm.asOf ? ' · as of ' + S.ccsm.asOf : '');
+        renderCcsm();
+      } catch (e) {
+        $('slStatus').classList.add('err'); $('slStatusText').textContent = 'CSV 파싱 실패: ' + (e && e.message || e);
+      }
+    };
+    rd.onerror = function () { $('slStatus').classList.add('err'); $('slStatusText').textContent = '파일을 읽지 못했어요.'; };
+    rd.readAsText(f, 'UTF-8');
+  };
+  if ($('slIdQ')) $('slIdQ').addEventListener('input', renderIdTables);
+
+  function initCcsm() {
+    $('slStatus').classList.remove('err');
+    if (S.ccsm) { $('slStatusText').textContent = '적용됨 · ' + (S.ccsmName || '') + ' · ' + fmt(S.ccsm.total) + '계정'; renderCcsm(); }
+    else $('slStatusText').textContent = 'CCSM account-status CSV를 업로드해 주세요 — 대시보드(dashboard.coway.id → CCSM Account Status)에서 다운로드한 파일.';
+  }
+
+  /* CSV 파싱(따옴표·\r\n 처리) */
+  function parseCsvRows(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);   // BOM 제거
+    var rows = [], row = [], cur = '', q = false, i = 0, n = text.length;
+    for (; i < n; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (ch === '\r') { /* skip */ }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  }
+
+  var CCSM_ORDER = ['Before Exp', 'Fresh Expired', '1-3 Months', '4-6 Months', '7-12 Months', '≥ 13 Months'];
+  function parseCcsm(text) {
+    var rows = parseCsvRows(text);
+    if (!rows.length) throw new Error('빈 파일이에요.');
+    var H = rows[0].map(function (s) { return String(s).replace(/\s+/g, ' ').trim().toLowerCase(); });
+    function idx(keys) {
+      for (var k = 0; k < keys.length; k++) { var j = H.indexOf(keys[k]); if (j >= 0) return j; for (var c = 0; c < H.length; c++) if (H[c].indexOf(keys[k]) === 0) return c; }
+      return -1;
+    }
+    var iBucket = idx(['bucket']), iRenew = idx(['renewed']), iBranch = idx(['branch']), iProd = idx(['product']), iAsof = idx(['as of', 'asof']);
+    if (iBucket < 0) throw new Error('헤더에 Bucket 열이 없어요 — CCSM account-status CSV가 맞는지 확인해 주세요.');
+    var bk = {}, branch = {}, prod = {}, total = 0, renewedTotal = 0, asOf = '';
+    for (var r = 1; r < rows.length; r++) {
+      var row = rows[r]; if (!row || (row.length === 1 && row[0] === '')) continue;
+      var b = String(row[iBucket] || '').trim(); if (!b) continue;
+      total++;
+      if (!asOf && iAsof >= 0) asOf = String(row[iAsof] || '').trim();
+      bk[b] = (bk[b] || 0) + 1;
+      var expired = b !== 'Before Exp';
+      var isRen = iRenew >= 0 && String(row[iRenew] || '').trim().toUpperCase() === 'Y';
+      if (isRen) renewedTotal++;
+      if (iBranch >= 0) { var bn = String(row[iBranch] || '').trim() || '(미지정)'; (branch[bn] = branch[bn] || { expired: 0, total: 0 }); branch[bn].total++; if (expired) branch[bn].expired++; }
+      if (iProd >= 0) { var pn = String(row[iProd] || '').trim() || '(미지정)'; (prod[pn] = prod[pn] || { expired: 0, renewed: 0, total: 0 }); prod[pn].total++; if (expired) prod[pn].expired++; if (isRen) prod[pn].renewed++; }
+    }
+    var buckets = CCSM_ORDER.filter(function (k) { return bk[k] != null; }).map(function (k) { return { label: k, count: bk[k] }; });
+    Object.keys(bk).forEach(function (k) { if (CCSM_ORDER.indexOf(k) < 0) buckets.push({ label: k, count: bk[k] }); });
+    var branchArr = Object.keys(branch).map(function (k) { return { name: k, expired: branch[k].expired, total: branch[k].total }; }).sort(function (a, b) { return b.expired - a.expired; });
+    var prodArr = Object.keys(prod).map(function (k) { return { name: k, expired: prod[k].expired, renewed: prod[k].renewed, total: prod[k].total }; }).sort(function (a, b) { return b.expired - a.expired; });
+    return { total: total, asOf: asOf, buckets: buckets, branch: branchArr, product: prodArr, renewedTotal: renewedTotal };
+  }
+
+  function idTile(k, v, s) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v num">' + fmt(v) + '</div><div class="s">' + esc(s || '') + '</div></div>'; }
+  function renderCcsm() {
+    var d = S.ccsm; if (!d) return;
+    $('slIdTitle').textContent = '계정 현황 (필터 리텐션)' + (d.asOf ? ' · as of ' + d.asOf : '');
+    var expiredTotal = d.buckets.reduce(function (s, b) { return s + (b.label !== 'Before Exp' ? b.count : 0); }, 0);
+    var t = [idTile('전체 계정', d.total, ''), idTile('만료 합계', expiredTotal, 'Before Exp 제외')];
+    d.buckets.forEach(function (b) { t.push(idTile(b.label, b.count, '')); });
+    t.push(idTile('재계약(Renewed)', d.renewedTotal, ''));
+    var tl = $('slIdTiles');
+    tl.style.gridTemplateColumns = 'repeat(' + Math.max(1, Math.min(5, t.length)) + ',1fr)';
+    tl.innerHTML = t.join('');
+    renderIdTables();
+  }
+  function renderIdTables() {
+    var d = S.ccsm; if (!d) return;
+    var q = ($('slIdQ') && $('slIdQ').value || '').trim().toLowerCase();
+    var br = d.branch, pr = d.product;
+    if (q) { br = br.filter(function (x) { return x.name.toLowerCase().indexOf(q) >= 0; }); pr = pr.filter(function (x) { return x.name.toLowerCase().indexOf(q) >= 0; }); }
+    $('slIdBranchHead').innerHTML = '<tr><th class="l">지점(Branch)</th><th>만료</th><th>전체</th></tr>';
+    $('slIdBranchRows').innerHTML = br.map(function (x) {
+      return '<tr><td class="l"><b>' + esc(x.name) + '</b></td><td class="num c-over">' + fmt(x.expired) + '</td><td class="num" style="color:var(--mute)">' + fmt(x.total) + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="3">자료 없음</td></tr>';
+    $('slIdProdHead').innerHTML = '<tr><th class="l">제품(Product)</th><th>만료</th><th>재계약</th><th>전체</th></tr>';
+    $('slIdProdRows').innerHTML = pr.map(function (x) {
+      return '<tr><td class="l"><b>' + esc(x.name) + '</b></td><td class="num c-over">' + fmt(x.expired) + '</td><td class="num">' + fmt(x.renewed) + '</td><td class="num" style="color:var(--mute)">' + fmt(x.total) + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="4">자료 없음</td></tr>';
+    if ($('slIdCount')) $('slIdCount').textContent = br.length + '개 지점 · ' + pr.length + '개 제품';
+    if ($('slIdBasis')) $('slIdBasis').innerHTML = '파일 <b>' + esc(S.ccsmName || '') + '</b> 기준 · 총 ' + fmt(d.total) + '계정 · 만료 ' + fmt(d.buckets.reduce(function (s, b) { return s + (b.label !== 'Before Exp' ? b.count : 0); }, 0)) + '건 · 재계약 ' + fmt(d.renewedTotal) + '건.';
+  }
+
+  /* 모든 국가가 공통 판매현황 뷰(설치/주문 집계)를 사용 — 인니도 설치 수량(Complete) 뷰로.
+     (CCSM 리텐션 업로드 UI는 쓰지 않음: 항상 판매 뷰를 보이고 CCSM 패널은 숨김) */
+  function applyCountryUI(country) {
+    $('slSalesCtl').style.display = 'contents';
+    if ($('slIdCtl')) $('slIdCtl').style.display = 'none';
+    $('slSales').hidden = false;
+    if ($('slCcsm')) $('slCcsm').hidden = true;
+  }
+
+  function initCountry(country) {
+    var seq = ++S.seq;                       // 이 전환 이후 도착하는 옛 응답은 무시
+    S.country = country; S.model = '';
+    applyCountryUI(country);
+    $('slScope').hidden = country !== 'vn';
+    S.unit = 'm';
+    [].forEach.call($('slUnit').children, function (x) { x.classList.toggle('on', x.dataset.u === S.unit); });
+    $('slStatus').classList.remove('err');
+    var go = function () {
+      $('slStatusText').textContent = '기간 목록을 불러오는 중…';
+      rpc('getSalesInit', country).then(function (p) {
+        if (seq !== S.seq) return;
+        if (!p) { $('slStatus').classList.add('err'); $('slStatusText').textContent = '응답이 비었어요 — Sales.gs가 끝까지(마지막 줄 getSalesInit/getSales) 붙여넣어졌는지 확인하고 새 버전으로 배포해 주세요.'; return; }
+        if (p.error) { $('slStatus').classList.add('err'); $('slStatusText').textContent = p.error; return; }
+        if ($('slSheetLink') && p.sheetUrl) $('slSheetLink').href = p.sheetUrl;
+        S.periods = { years: p.years || [], months: p.months || [], days: p.days || [] };
+        applyUnitAvail(); resetPick(); buildPicker(); fillRange(); load();
+      }).catch(function (e) { if (seq !== S.seq) return; $('slStatus').classList.add('err'); $('slStatusText').textContent = '불러오기 실패: ' + e.message; });
+    };
+    go();
+  }
+
+  function resetPick() { S.picked = {}; var a = availKeys(); if (a.length) S.picked[a[a.length - 1]] = 1; }   // 기본 최신 1개
+
+  function buildPicker() {
+    var a = availKeys();
+    var html = a.slice().reverse().map(function (k) {
+      return '<label><input type="checkbox" value="' + esc(k) + '"' + (S.picked[k] ? ' checked' : '') + '>' + esc(koLabel(S.unit, k)) + '</label>';
+    }).join('') || '<div class="note" style="margin:0">기간 없음</div>';
+    $('slPickPanel').innerHTML = html;
+    [].forEach.call($('slPickPanel').querySelectorAll('input'), function (c) {
+      c.onchange = function () { if (c.checked) S.picked[c.value] = 1; else delete S.picked[c.value]; updatePickBtn(); load(); };
+    });
+    updatePickBtn();
+  }
+  function updatePickBtn() {
+    var ks = Object.keys(S.picked).sort();
+    $('slPickBtn').textContent = (ks.length ? (ks.length === 1 ? koLabel(S.unit, ks[0]) : ks.length + '개 선택') : '기간 선택') + ' ▾';
+  }
+  function fillRange() {
+    var a = availKeys(), opt = a.map(function (k) { return '<option value="' + esc(k) + '">' + esc(koLabel(S.unit, k)) + '</option>'; }).join('');
+    $('slFrom').innerHTML = opt; $('slTo').innerHTML = opt;
+    if (a.length) { S.from = a[Math.max(0, a.length - 3)]; S.to = a[a.length - 1]; $('slFrom').value = S.from; $('slTo').value = S.to; }
+  }
+  function filter() {
+    return { unit: S.unit, mode: S.mode, values: Object.keys(S.picked), from: S.from, to: S.to, salesOnly: S.scope === 1, model: S.model };
+  }
+
+  function load() {
+    var seq = ++S.seq;                       // 최신 요청만 반영 (느린 옛 응답이 덮어쓰지 않도록)
+    $('slStatusText').textContent = '집계 중…';
+    rpc('getSales', S.country, filter()).then(function (d) {
+      if (seq !== S.seq) return;
+      render(d);
+    }).catch(function (e) { if (seq !== S.seq) return; $('slStatus').classList.add('err'); $('slStatusText').textContent = '집계 실패: ' + e.message; });
+  }
+
+  function render(d) {
+    S.data = d;
+    if (!d || d.error) { $('slStatus').classList.add('err'); $('slStatusText').textContent = (d && d.error) || '데이터 없음'; return; }
+    $('slStatus').classList.remove('err');
+    var nm = { th: '태국', vn: '베트남', us: '미국', id: '인니' }[d.country] || '베트남';
+    $('slEyebrow').textContent = '판매현황 · ' + nm;
+    $('slTitle').textContent = nm + ' ' + (d.periodLabel || '');
+    $('slStatusText').textContent = nm + ' · ' + (d.periodLabel || '') + ' · ' + fmt(d.rows) + '건';
+    if ($('slSheetLink') && d.sheetUrl) $('slSheetLink').href = d.sheetUrl;
+    if ($('slBasis')) $('slBasis').innerHTML = d.basis || '';
+    renderKpi(d.kpi || []);
+    renderTrend(d.trend || { labels: [], series: [] });
+    renderTable();
+    $('slTrendTitle').textContent = S.model ? '추이 · ' + S.model + ' (제품 다시 누르면 전체)' : '추이';
+    $('slSkuTitle').textContent = nm + ' SKU별' + (S.model ? ' · 선택: ' + S.model : '');
+  }
+
+  function renderKpi(kpi) {
+    var col = { over: 'var(--over)', under: 'var(--under)', mute: 'var(--mute)' };
+    $('slTiles').style.gridTemplateColumns = 'repeat(' + Math.max(1, Math.min(5, kpi.length)) + ',1fr)';
+    $('slTiles').innerHTML = kpi.map(function (t) {
+      var style = t.color && col[t.color] ? ' style="color:' + col[t.color] + '"' : '';
+      return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v num"' + style + '>' + fmt(t.v) + '</div><div class="s">' + esc(t.s || '') + '</div></div>';
+    }).join('') || '<div class="note">자료 없음</div>';
+  }
+
+  function renderTrend(tr) {
+    var labels = (tr.labels || []).map(function (k) { return koShort(S.unit, k); });
+    var dual = (tr.series || []).some(function (s) { return s.axis === 'y1'; });
+    $('slLegend').innerHTML = (tr.series || []).map(function (s) {
+      return '<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + s.color + ';vertical-align:-1px;margin:0 4px"></span>' + esc(s.name);
+    }).join('　');
+    if (S.chart) S.chart.destroy();
+    if (!labels.length || !window.Chart) { var cv = $('slChart'); if (cv && cv.getContext) cv.getContext('2d').clearRect(0, 0, 3000, 600); return; }
+    var ds = (tr.series || []).map(function (s) {
+      var base = { label: s.name, data: s.data, yAxisID: s.axis || 'y' };
+      if (s.type === 'line') return Object.assign(base, { type: 'line', borderColor: s.color, backgroundColor: s.color, borderWidth: 2.5, pointRadius: 2, pointBackgroundColor: s.color, tension: .25, fill: false });
+      return Object.assign(base, { type: 'bar', backgroundColor: s.color, borderRadius: 4, categoryPercentage: .7, barPercentage: .9 });
+    });
+    // 막대(판매)와 선(총재고)이 각자 축 꼭대기까지 차 겹치지 않도록 축 최댓값을 분리:
+    //   판매(y)축 max=판매최대×4 → 막대는 하단 약 1/4 에만, 총재고(y1)축 max=재고최대×1.08 → 선은 상단에.
+    var yMax = 0, y1Max = 0;
+    (tr.series || []).forEach(function (s) {
+      var m = (s.data || []).reduce(function (a, v) { return Math.max(a, +v || 0); }, 0);
+      if ((s.axis || 'y') === 'y1') y1Max = Math.max(y1Max, m); else yMax = Math.max(yMax, m);
+    });
+    var scales = { x: { ticks: { autoSkip: true, maxRotation: 0, color: '#86868B' }, grid: { display: false } },
+      y: { position: 'left', beginAtZero: true, max: dual && yMax > 0 ? Math.ceil(yMax * 4) : undefined,
+           ticks: { color: '#185FA5', precision: 0, callback: function (v) { return fmt(v); } }, grid: { color: '#EFEFF2' } } };
+    if (dual) scales.y1 = { position: 'right', beginAtZero: true, min: 0, max: y1Max > 0 ? Math.ceil(y1Max * 1.08) : undefined,
+      grid: { display: false }, border: { display: false }, ticks: { display: false } };   // 오른쪽 총재고 수량 숨김
+    S.chart = new Chart($('slChart'), {
+      data: { labels: labels, datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.raw); } } } },
+        scales: scales }
+    });
+  }
+
+  function renderTable() {
+    var d = S.data; if (!d || !d.table) return;
+    var cols = d.table.cols || [], rows = d.table.rows || [];
+    var q = ($('slQ').value || '').trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) { return String(r.name || '').toLowerCase().indexOf(q) >= 0; });
+    $('slHead').innerHTML = '<tr>' + cols.map(function (c) { return '<th' + (c.align === 'left' ? ' class="l"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr>';
+    $('slRows').innerHTML = rows.map(function (r) {
+      var sel = S.model && r.name === S.model;
+      return '<tr data-model="' + esc(r.name) + '"' + (sel ? ' style="background:#EAF2FF"' : '') + '>' + cols.map(function (c) {
+        var v = r[c.key], left = c.align === 'left';
+        var cls = left ? 'l' : 'num';
+        var txt;
+        if (v == null) { txt = '—'; cls += ' zero'; }
+        else if (left) txt = c.em ? '<b>' + esc(v) + '</b>' + (r.section === 'long' ? ' <span class="note" style="margin:0">·롱테일</span>' : '') : esc(v);
+        else txt = fmt(v);
+        var style = '';
+        if (c.mute) style = ' style="color:var(--mute)"';
+        if (c.warn && v > 0) { cls = 'num c-over'; }
+        return '<td class="' + cls + '"' + style + '>' + txt + '</td>';
+      }).join('') + '</tr>';
+    }).join('') || '<tr><td class="empty" colspan="' + (cols.length || 1) + '">자료 없음</td></tr>';
+    $('slCount').textContent = rows.length + ' SKU';
+  }
+})();
+</script>
