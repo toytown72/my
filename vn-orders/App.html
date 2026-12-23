@@ -1,0 +1,80 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { scope: '1', chart: null, years: [] };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function fmt(n) { return n == null ? '—' : Number(n).toLocaleString('ko-KR'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  rpc('getConfig').then(function (c) { $('sheetLink').href = c.sheetUrl; }).catch(function () {});
+
+  $('segScope').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.scope = b.dataset.v; [].forEach.call($('segScope').children, function (x) { x.classList.toggle('on', x === b); }); load(); });
+  $('go').onclick = load;
+  $('year').onchange = function () { fillMonths(); load(); };
+  $('month').onchange = load;
+
+  function fillMonths() {
+    var m = $('month'), cur = m.value;
+    m.innerHTML = '<option value="0">월 전체</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (i) { return '<option value="' + i + '">' + i + '월</option>'; }).join('');
+    m.value = cur;
+  }
+
+  function first() {
+    rpc('getAgg', 0, 0, true).then(function (d) {
+      S.years = d.years;
+      $('year').innerHTML = (d.years.length ? d.years : [new Date().getFullYear()]).slice().reverse().map(function (y) { return '<option value="' + y + '">' + y + '년</option>'; }).join('');
+      fillMonths();
+      // 기본: 가장 최근 연도 + 당월
+      if (d.years.length) { $('year').value = d.years[d.years.length - 1]; var now = new Date(); if (+$('year').value === now.getFullYear()) $('month').value = now.getMonth() + 1; }
+      render(d.rowsEmpty ? d : null);
+      load();
+    }).catch(function (e) { $('status').textContent = '불러오기 실패: ' + e.message + ' — 먼저 북마클릿으로 데이터를 한 번 올려 주세요.'; });
+  }
+
+  function load() {
+    var y = +$('year').value || 0, m = +$('month').value || 0;
+    $('status').textContent = '집계 중…';
+    rpc('getAgg', y, m, S.scope === '1').then(render).catch(function (e) { $('status').textContent = '집계 실패: ' + e.message; });
+  }
+
+  function render(d) {
+    if (!d) return;
+    var y = d.scope.year, m = d.scope.month;
+    var period = (y ? y + '년 ' : '전체 ') + (m ? m + '월' : (y ? '전체 월' : ''));
+    $('status').textContent = period + ' · ' + (d.scope.salesOnly ? '렌탈+일시불' : '전체유형') + ' · 누적 ' + fmt(d.scope.rows) + '행';
+    $('t1').textContent = fmt(d.totOrd); $('t2').textContent = fmt(d.netInst); $('t3').textContent = d.rate + '%'; $('t4').textContent = fmt(d.scope.rows);
+    $('t1s').textContent = period; $('t2s').textContent = m ? '설치월 기준(이월 포함)' : '설치 기준';
+    var unit = m && y ? '일별' : y ? '월별' : '연도별';
+    $('chTitle').textContent = period + ' ' + unit + ' 추이';
+    $('chDesc').textContent = '총주문은 오더일, 순주문은 설치일(COM) 기준으로 센 ' + unit + ' 건수예요.';
+    $('chNote').textContent = m && y ? '최근 일자는 총주문이 많고 순주문이 적을 수 있어요. 아직 설치 전이라서예요.' : '';
+    drawChart(d.buckets, unit);
+    tbl('appRows', d.byApp, 2); tbl('prodRows', d.byProduct, 2);
+    $('skuRows').innerHTML = d.bySku.length ? d.bySku.map(function (x) { return '<tr><td class="l">' + esc(x.sku) + '</td><td class="num">' + fmt(x.n) + '</td></tr>'; }).join('') : '<tr><td colspan="2" class="empty">자료 없음</td></tr>';
+  }
+
+  function tbl(id, obj, cols) {
+    var keys = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; });
+    $(id).innerHTML = keys.length ? keys.map(function (k) { return '<tr><td class="l">' + esc(k) + '</td><td class="num">' + fmt(obj[k]) + '</td></tr>'; }).join('') : '<tr><td colspan="' + cols + '" class="empty">자료 없음</td></tr>';
+  }
+
+  function drawChart(buckets, unit) {
+    var labels = buckets.map(function (b) { return b.label; }), tot = buckets.map(function (b) { return b.tot; }), net = buckets.map(function (b) { return b.net; });
+    if (S.chart) S.chart.destroy();
+    if (!labels.length) { $('chart').parentNode.querySelector('canvas').getContext('2d').clearRect(0,0,2000,600); return; }
+    S.chart = new Chart($('chart'), {
+      type: 'bar',
+      data: { labels: labels, datasets: [
+        { label: '총주문', data: tot, backgroundColor: '#B5D4F4', borderRadius: 4, categoryPercentage: 0.7, barPercentage: 0.9 },
+        { label: '순주문', data: net, backgroundColor: '#185FA5', borderRadius: 4, categoryPercentage: 0.7, barPercentage: 0.9 }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.raw); } } } },
+        scales: { x: { ticks: { autoSkip: false, maxRotation: 45, color: '#86868B' }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: '#86868B' }, grid: { color: '#EFEFF2' } } } }
+    });
+  }
+
+  first();
+})();
+</script>
