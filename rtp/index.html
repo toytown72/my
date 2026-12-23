@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTP 스케줄 작성</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="rtp-core.js"></script>
+<style>
+ :root{--blue:#0B4DA2;--blue-dk:#08356F;--navy:#1F3A5F;--gold:#FFC000;--gold-bg:#FFF4CC;--line:#D6DEE8;--gray:#7C8A9A;--bg:#F5F7FA;--sub:#EEF3FA;--red:#D32F2F}
+ *{box-sizing:border-box}
+ body{font-family:'netmarble','Malgun Gothic','맑은 고딕',sans-serif;font-size:13px;margin:0;color:#222;background:var(--bg)}
+ .hdr{background:#fff;border-bottom:1px solid #E3E8EF;padding:0 16px;height:60px;display:flex;align-items:center;gap:32px}
+ .hdr .brand{font-size:18px;font-weight:900;color:var(--blue)} .hdr .title{font-size:19px;font-weight:bold}
+ .wrap{max-width:1300px;margin:0 auto;padding:20px 16px 40px}
+ .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:14px}
+ h2{font-size:16px;margin:0 0 12px;color:var(--navy);padding-left:10px;border-left:4px solid var(--blue)}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+ .slot{border:1px dashed #AFC0D6;border-radius:8px;padding:12px;background:var(--sub)}
+ .slot b{color:var(--blue);display:block;margin-bottom:4px} .slot small{color:var(--gray);display:block;margin-bottom:8px;line-height:1.5}
+ .slot input[type=file]{width:100%;font-family:inherit;font-size:12px}
+ .slot select{margin-top:3px;width:100%}
+ .sl{display:block;margin-top:8px;font-weight:bold;color:var(--navy);font-size:12px} .sl span{font-weight:normal;color:var(--gray)}
+ .slot .st{font-size:12px;margin-top:6px;color:var(--navy);word-break:break-all} .slot .st.err{color:var(--red)}
+ select,input[type=text]{font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+ .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+ button{font-family:inherit;font-size:14px;padding:7px 18px;border:0;border-radius:6px;background:var(--blue);color:#fff;cursor:pointer}
+ button:hover{background:var(--blue-dk)} button:disabled{opacity:.45;cursor:default}
+ button.go{background:var(--gold);color:#222} button.go:hover{background:#E6AD00}
+ #msg{color:var(--gray)} #msg.err{color:var(--red);font-weight:bold}
+ .tw{overflow-x:auto}
+ table{border-collapse:collapse;min-width:100%}
+ th,td{border:1px solid var(--line);padding:4px 8px;white-space:nowrap}
+ th{background:var(--blue);color:#fff;font-weight:bold;border-color:#3A6DB5}
+ td.n{text-align:right} td.c{text-align:center}
+ tr.dup td{background:#FDECEC;color:#999}
+ .src{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px;white-space:nowrap}
+ .src.master{background:#EAF7EF;color:#1B7A3D} .src.alias,.src.history{background:var(--gold-bg);color:#8A6500} .src.pjt{background:#FFE2C2;color:#A64B00} .src.none{background:var(--red);color:#fff}
+ td input.need{border-color:var(--red);background:#FFF5F5}
+ td input[type=text]{width:120px;padding:2px 6px}
+ .tag{font-size:11px;padding:1px 6px;border-radius:8px;background:var(--red);color:#fff}
+ .none{color:var(--gray)}
+ ol.how{margin:0;padding-left:18px;line-height:1.8;color:#444}
+</style></head>
+<body>
+<header class="hdr"><span class="brand">COWAY</span><span class="title">RTP Production &amp; Shipping schedule 작성</span></header>
+<div class="wrap">
+  <div class="card">
+    <h2>1. 파일 첨부</h2>
+    <div class="grid">
+      <div class="slot"><b>① SAP ZMMR2110 파일 (@RAW)</b><small>@RAW 파일 하나만 넣으면 시트 이름의 날짜가 가장 최근인 시트 = 이번 주, 그 전 날짜 시트 = 직전 주로 자동 선택됩니다.</small>
+        <input type="file" id="fRaw" accept=".xlsx,.xls">
+        <div id="selBox" hidden>
+          <label class="sl">이번 주<select id="sCur"></select></label>
+          <label class="sl">직전 주 <span>(여기 없는 SO만 New)</span><select id="sPrev"></select></label>
+        </div><div class="st" id="tRaw"></div></div>
+      <div class="slot"><b>② 기준 파일</b><small>중국공장 업데이트 주: <b style="display:inline">_GPT.xlsx</b><br>그 외: 지난주 <b style="display:inline">_SCM.xlsx</b> · 이 파일 Product 맨 아래에 신규 행 추가</small>
+        <input type="file" id="fBase" accept=".xlsx"><div class="st" id="tBase"></div></div>
+    </div>
+    <div class="bar"><b>출력 파일 날짜</b><input type="text" id="ymd" size="8" placeholder="YYMMDD">
+      <button id="bPrev" disabled>신규 행 미리보기</button><span id="msg"></span></div>
+  </div>
+
+  <div class="card" id="cPrev" hidden>
+    <h2>2. 신규 행 확인</h2>
+    <p class="none" style="margin:0 0 8px">체크한 행만 추가됩니다. 기준 파일에 같은 SO·자재가 이미 있는 행은 빨간색으로 표시되고 체크가 해제돼 있습니다. 생산처 옆 표시: <b>마스터</b>=업체자재마스터에서 찾음(수식으로 기록) · <b>공급처명 추정 / 기존 행 / 같은 PJT 추정</b>=마스터에 없어 대신 찾은 값(확인 후 그대로 쓰거나 수정) · <b>입력 필요</b>=못 찾음. 마스터 외 값은 엑셀에 값으로 들어가 #N/A가 나지 않습니다.</p>
+    <div class="tw"><table id="tbl"></table></div>
+    <div class="bar"><button class="go" id="bBuild">엑셀 만들기</button><span id="msg2"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>사용 방법</h2>
+    <ol class="how">
+      <li>SAP ZMMR2110 데이터를 @RAW 파일에 날짜 이름의 시트(예: Sheet1_20261022_확정)로 붙여넣고 저장한 뒤 ①에 넣습니다. 가장 최근 날짜 = 이번 주, 그 전 날짜 = 직전 주로 자동 선택되며 목록에서 바꿀 수 있습니다.</li>
+      <li>②에는 중국공장 업데이트가 있는 주는 GPT 파일을, 없는 주는 지난주 SCM 파일을 넣습니다.</li>
+      <li>미리보기에서 신규 행을 확인한 뒤 [엑셀 만들기]를 누르면 <code>RTP Production &amp; Shipping schedule_YYMMDD_SCM.xlsx</code>가 저장됩니다.</li>
+      <li>파일은 이 PC의 브라우저 안에서만 처리되며 외부로 전송되지 않습니다.</li>
+    </ol>
+  </div>
+</div>
+<script>
+var F = { raw: null, base: null }, ITEMS = [];
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function msg(t, err, id){ var m = $(id || 'msg'); m.textContent = t || ''; m.className = err ? 'err' : ''; }
+function today(){ var d = new Date(); return String(d.getFullYear()).slice(2) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+$('ymd').value = today();
+
+function readBuf(file){ return new Promise(function(ok, no){ var r = new FileReader(); r.onload = function(){ ok(r.result); }; r.onerror = no; r.readAsArrayBuffer(file); }); }
+function ready(){ $('bPrev').disabled = !(F.raw && F.base); }
+
+// @RAW 파일: 시트 목록만 먼저 읽고, 고른 두 시트는 미리보기 때 읽음
+$('fRaw').onchange = async function(){
+  var f = this.files[0]; F.raw = null; ready(); $('selBox').hidden = true;
+  if (!f) return;
+  $('tRaw').className = 'st'; $('tRaw').textContent = '읽는 중...';
+  try {
+    var buf = await readBuf(f), names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    if (names.length < 2) throw new Error('시트가 2개 이상(이번 주 / 직전 주) 있어야 합니다.');
+    var g = RTP.guessSheets(names), opts = RTP.sheetOptions(names);
+    function fill(id, def){ $(id).innerHTML = opts.map(function(o){ return '<option value="' + esc(o.name) + '"' + (o.name === def ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join(''); }
+    fill('sCur', g.cur); fill('sPrev', g.prev || opts[1].name);
+    $('selBox').hidden = false;
+    F.raw = { buf: buf, name: f.name };
+    $('tRaw').textContent = f.name + ' · 시트 ' + names.length + '개';
+  } catch (e) { $('tRaw').className = 'st err'; $('tRaw').textContent = '읽기 실패: ' + e.message; }
+  ready();
+};
+$('fBase').onchange = async function(){
+  var f = this.files[0]; F.base = null; ready(); if (!f) return;
+  $('tBase').className = 'st'; $('tBase').textContent = '읽는 중...';
+  try {
+    var buf = await readBuf(f), names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    if (names.indexOf('Product') < 0) throw new Error('Product 시트가 없습니다.');
+    F.base = { buf: buf, name: f.name };
+    $('tBase').textContent = f.name + (/GPT/i.test(f.name) ? ' · 중국공장 업데이트 파일' : '');
+  } catch (e) { $('tBase').className = 'st err'; $('tBase').textContent = '읽기 실패: ' + e.message; }
+  ready();
+};
+
+function sheetOf(key){ return $(key === 'cur' ? 'sCur' : 'sPrev').value; }
+
+$('bPrev').onclick = function(){
+  msg('분석 중...'); $('bPrev').disabled = true;
+  setTimeout(function(){
+    try {
+      var c = sheetOf('cur'), p = sheetOf('prev');
+      if (c === p) throw new Error('이번 주와 직전 주에 같은 시트가 선택돼 있습니다.');
+      var wb = XLSX.read(F.raw.buf, { type: 'array', sheets: [c, p], cellDates: true });
+      var base = XLSX.read(F.base.buf, { type: 'array', sheets: ['Product', '업체자재마스터', 'Finished Production'] });
+      ITEMS = RTP.analyze({ wb: wb, sheet: c }, { wb: wb, sheet: p }, base);
+      ITEMS.forEach(function(it){ it.on = !it.exists; });
+      renderTable();
+      if (ITEMS.same) msg('주의: "' + c + '" 와 "' + p + '" 의 SO가 완전히 같습니다. 이번 주 SAP 데이터를 붙여넣었는지 확인해 주세요.', true);
+      else msg('New ' + ITEMS.length + '건 (' + c + ' vs ' + p + ')');
+    } catch (e) { msg('오류: ' + e.message, true); }
+    $('bPrev').disabled = false;
+  }, 30);
+};
+
+var SRC = { master: '마스터', alias: '공급처명 추정', history: '기존 행', pjt: '같은 PJT 추정', none: '입력 필요' };
+function renderTable(){
+  $('cPrev').hidden = false;
+  var h = '<tr><th><input type="checkbox" id="all" checked></th><th>SO #</th><th>PR #</th><th>Project</th><th>Product</th><th>Des</th><th>Name</th><th>Qty</th><th>SO(RTP)<br>Confirmed</th><th>Requested<br>ETD</th><th>Factory</th><th></th></tr>';
+  if (!ITEMS.length) h += '<tr><td colspan="12" class="c none">직전 주 대비 신규 SO가 없습니다.</td></tr>';
+  ITEMS.forEach(function(it, i){
+    h += '<tr' + (it.exists ? ' class="dup"' : '') + '><td class="c"><input type="checkbox" data-i="' + i + '"' + (it.on ? ' checked' : '') + '></td>' +
+      '<td>' + esc(it.so) + '</td><td>' + esc(it.pr) + '</td><td>' + esc(it.pjt) + '</td><td class="c">' + esc(it.mat) + '</td><td>' + esc(it.dest) + '</td><td>' + esc(it.model) + '</td>' +
+      '<td class="n">' + Number(it.qty).toLocaleString('ko-KR') + '</td><td class="c">' + esc(it.soWeek) + '</td><td class="c">' + esc(it.etd) + '</td>' +
+      '<td><input type="text" data-f="' + i + '"' + (it.facSrc === 'master' ? '' : ' class="need"') + ' value="' + esc(it.facSrc === 'none' ? '' : it.factory) + '" placeholder="생산처 입력">' +
+        '<span class="src ' + it.facSrc + '" title="' + esc(it.facNote) + '">' + SRC[it.facSrc] + '</span></td>' +
+      '<td>' + (it.exists ? '<span class="tag">이미 있음</span>' : '') + '</td></tr>';
+  });
+  $('tbl').innerHTML = h;
+  $('tbl').querySelectorAll('input[data-i]').forEach(function(c){ c.onchange = function(){ ITEMS[+this.dataset.i].on = this.checked; }; });
+  $('tbl').querySelectorAll('input[data-f]').forEach(function(c){ c.oninput = function(){ var it = ITEMS[+this.dataset.f]; it.factory = this.value.trim(); this.classList.toggle('need', it.factory !== it.master); }; });
+  var all = $('all'); if (all) { all.checked = ITEMS.every(function(it){ return it.on; }); all.onchange = function(){ var v = this.checked; ITEMS.forEach(function(it){ it.on = v; }); renderTable(); }; }
+  msg('', false, 'msg2');
+}
+
+$('bBuild').onclick = async function(){
+  var sel = ITEMS.filter(function(it){ return it.on; }), ymd = $('ymd').value.trim();
+  var miss = sel.filter(function(it){ return !it.factory; });
+  if (miss.length && !confirm('생산처가 비어 있는 행이 ' + miss.length + '건 있습니다 (' + miss.map(function(it){ return it.mat; }).join(', ') + ').\n그대로 만들면 해당 칸은 #N/A로 표시됩니다. 계속할까요?')) return;
+  if (!/^\d{6}$/.test(ymd)) { msg('출력 파일 날짜를 YYMMDD 6자리로 입력해 주세요.', true, 'msg2'); return; }
+  this.disabled = true; msg('엑셀 만드는 중...', false, 'msg2');
+  try {
+    var r = await RTP.build(F.base.buf, sel), name = 'RTP Production & Shipping schedule_' + ymd + '_SCM.xlsx';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(r.file); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    msg('완료: ' + name + (r.rows ? ' · Product ' + r.rows.from + '~' + r.rows.to + '행 추가' : ' · 추가 행 없음'), false, 'msg2');
+  } catch (e) { msg('오류: ' + e.message, true, 'msg2'); }
+  this.disabled = false;
+};
+</script>
+</body></html>
