@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>태국법인 LC팀 면담 종합 보고</title>
+<style>
+:root{--red:#E8192C;--brown:#5D4C41;--gold:#FFC000;--gold-soft:#fffaf0;--line:#e8e1dc;--sub:#8a7a70;--ink:#2b2420;--bg:#f4f1ee;--card:#fff;--blue:#00A0E0;--green:#15803D;--amber:#B7791F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:15px;line-height:1.65}
+.rb{height:8px;background:var(--red)}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px}
+.logo{font-weight:800;color:var(--blue);font-size:22px;letter-spacing:.02em}
+.sec{background:var(--red);color:#fff;padding:2px 12px;font-weight:700;font-size:12px;border-radius:0 0 0 10px}
+.titlebar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:2px 0 8px}
+h1{font-size:22px;color:var(--brown);margin:0;font-weight:800}
+.meta{font-size:12px;color:var(--sub)}
+.info{display:grid;grid-template-columns:repeat(4,auto);gap:0;border:1px solid #cfc6bf;font-size:12px}
+.info div{padding:3px 10px;border-right:1px solid #cfc6bf}.info div:last-child{border-right:0}
+.info span{color:var(--sub);margin-right:6px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--red);border-bottom-color:var(--red)}
+main{padding:22px 0 30px}
+section.tab{display:none}section.tab.on{display:block}
+h2.st{font-size:21px;color:var(--brown);font-weight:800;margin:6px 0 4px}
+.lead{font-size:15px;color:var(--brown);border-left:4px solid var(--gold);padding:8px 14px;margin:10px 0 18px;background:var(--gold-soft)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.k{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brown);padding:12px 14px}
+.k.r{border-top-color:var(--red)}
+.k .v{font-size:24px;font-weight:800;color:var(--brown);white-space:nowrap}
+.k.r .v{color:var(--red)}
+.k .l{font-size:12px;color:var(--sub)}
+.p{background:var(--card);margin-bottom:18px}
+.p>h3{margin:0;background:var(--brown);color:#fff;padding:9px 14px;font-size:15px}
+.p>h3 .tag{float:right;font-size:11px;background:var(--gold);color:var(--ink);padding:1px 8px;margin-top:2px}
+.p>.b{border:1px solid var(--line);border-top:0;padding:14px 16px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:760px){.cols2,.cols3{grid-template-columns:1fr}.info{grid-template-columns:1fr 1fr}}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--gold);font-size:13px;padding:7px 9px;text-align:left;white-space:nowrap}
+td{padding:7px 9px;border-bottom:1px solid #eee5df;vertical-align:top}
+td.c,th.c{text-align:center}
+td.br,td.c{white-space:nowrap}
+.m{padding:7px 0;border-bottom:1px dashed #eadfd8}
+.m:last-child{border-bottom:0}
+ul,ol{margin:4px 0;padding-left:20px}li{margin:3px 0}
+p{margin:6px 0}
+.hl{color:var(--red);font-weight:700}
+.br{color:var(--brown);font-weight:700}
+.g{color:var(--green);font-weight:700}.a{color:var(--amber);font-weight:700}
+.note{background:var(--gold-soft);border-left:4px solid var(--gold);padding:10px 14px;margin:0 0 16px;font-size:14px}
+.alert{background:#fdecec;border-left:4px solid var(--red);padding:10px 14px;margin:10px 0;font-size:14px}
+.so{background:var(--brown);color:#fff;padding:12px 16px;font-size:14px;margin:6px 0 18px}
+.so b{color:var(--gold)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:2px;white-space:nowrap}
+.b-r{background:var(--red);color:#fff}.b-b{background:var(--brown);color:#fff}.b-g{background:var(--gold);color:var(--ink)}.b-x{background:#e8e1dc;color:var(--brown)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:18px}
+.step{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brown);padding:10px 14px}
+.step .n{font-size:12px;color:var(--sub);font-weight:700}.step .t{font-weight:800;color:var(--brown)}.step .d{font-size:13px;color:#555}
+.proc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 14px}
+.proc span{background:var(--brown);color:#fff;padding:8px 12px;font-size:13px;font-weight:700}
+.proc span.gate{background:var(--red);border-radius:6px}
+.proc i{color:var(--sub);font-style:normal}
+.check li{list-style:none;margin-left:-20px}.check li::before{content:"☐ ";color:var(--red)}
+.formula{font-family:Consolas,monospace;background:#faf7f4;border:1px solid var(--line);padding:8px 12px;font-size:13px;margin:8px 0}
+/* mails */
+.card{background:var(--card);margin-bottom:18px;border:1px solid var(--line);border-top:4px solid var(--brown);padding:16px 18px}
+.card h2{font-size:16px;color:var(--brown);margin:0 0 10px}
+.mailhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.mailhead .h{font-size:13px;color:var(--sub)}
+.copy{border:1px solid var(--red);background:#fff;color:var(--red);padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.copy:hover{background:#fdecec}
+.mail{white-space:pre-wrap;background:#faf7f4;border:1px solid var(--line);padding:14px 16px;font-size:14px}
+footer .fb{background:var(--red);color:#fff;font-size:12px;text-align:center;padding:7px}
+@media print{header{position:static}nav,.copy{display:none}section.tab{display:block!important;page-break-before:always}section.tab:first-of-type{page-break-before:auto}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <div class="rb"></div>
+  <div class="wrap">
+    <div class="top"><span class="logo">coway</span><span class="sec">2급 보안 · 본사 내부</span></div>
+    <div class="titlebar">
+      <div><h1>태국법인 LC팀 면담 종합 보고</h1><div class="meta">근거: 12번 간단설문(4명·31개 업무) · 12/14 현장 면담 4명(Kaweena · Chanon · Bancha · Natta) · 분석: 태국법인_LC팀_업무설문_분석_v6.xlsx</div></div>
+      <div class="info"><div><span>배포범위</span>본사 SCM실 내부</div><div><span>작성</span>이한상</div><div><span>작성일자</span>26.12.14</div><div><span>버전</span>v1</div></div>
+    </div>
+    <nav>
+      <button class="on" data-t="t0">⓪ 종합 결론</button>
+      <button data-t="t1">① 인별 진단</button>
+      <button data-t="t2">② 공통 문제</button>
+      <button data-t="t3">③ 분배 · 백업안</button>
+      <button data-t="t4">④ AI 대체</button>
+      <button data-t="t5">⑤ 인력 판단</button>
+      <button data-t="t6">⑥ 실행 과제</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ===== ⓪ 종합 결론 ===== -->
+<section class="tab on" id="t0">
+  <h2 class="st">종합 결론</h2>
+  <div class="lead"><b>한 줄 요약</b> — LC팀은 지금도 정원의 1.5배 일을 하고 있고, 그 원인은 사람 수보다 <b>시스템 공백(STO 업로드 · E-Trust 교환 메뉴 · 무코드 소모품)</b>과 <b>개인 경험에 기댄 판단</b>이에요. 결원 2명 채용은 필수이고, <b>IT 개발 2건 + 자재코드 생성 + AI 자동화</b>가 먼저 돼야 2027년을 5명으로 버틸 수 있어요.</div>
+  <div class="kpis">
+    <div class="k r"><div class="v">주 242h</div><div class="l">응답 4명 업무량 · 정원 160h의 <b>151%</b></div></div>
+    <div class="k r"><div class="v">5.9명</div><div class="l">업무 분배 후 지금 필요한 인원 (실무 3 + 채용 2 = 5명)</div></div>
+    <div class="k"><div class="v">41%</div><div class="l">AI · 자동화로 줄일 수 있는 시간 (주 98h)</div></div>
+    <div class="k"><div class="v">4.9명</div><div class="l">2027년 AI · 자동화 적용 후 필요 인원 — 5명으로 빠듯</div></div>
+  </div>
+
+  <div class="p"><h3>핵심 발견 5가지</h3><div class="b">
+    <div class="m"><span class="badge b-r">1</span> <b>4명 중 3명이 정원 초과</b> — Bancha 218% · Chanon 173% · Kaweena 114% · Natta 100%. 설문 시간은 4명 모두 <b>주간 기준</b>으로 확인했어요</div>
+    <div class="m"><span class="badge b-r">2</span> <b>Chanon 27년 1월 퇴사</b> → 실무 3명 + 채용 2명(기존 결원 + Chanon 대체). 남는 3명은 업무를 더 받을 여유가 없어요</div>
+    <div class="m"><span class="badge b-r">3</span> <b>시스템 공백이 업무량의 25%</b> — STO를 이메일 보고 한 건씩 입력(40h), E-Trust에 교환 메뉴가 없어 하나씩 수정(20h)</div>
+    <div class="m"><span class="badge b-b">4</span> <b>판단이 사람 머릿속에 있음</b> — 배차(1.5톤/2.5톤 · 추가 적재 · 밀어내기), RDC 적정 재고, 신제품 배분, DSC · CJ 소통</div>
+    <div class="m"><span class="badge b-b">5</span> <b>CJ 관리 공백</b> — 정기 미팅 없음(이메일 · LINE 수시), KPI 양식은 있으나 미실행 → CJ +1 연장 판단(27 하반기)에 쓸 데이터가 없어요</div>
+  </div></div>
+
+  <div class="so"><b>권고 우선순위</b> — ① Chanon 인수인계(퇴사 전) ② 결원 2명 채용(순증 아님) ③ IT 개발 2건(STO 엑셀 업로드 · E-Trust 교환 메뉴) ④ 무코드 소모품 자재코드 생성 ⑤ CJ 정기 리뷰 + KPI 실행 ⑥ AI 자동화 3~6개월 실측 후 순증 1명 판단</div>
+  <div class="note">이 문서는 본사 내부용이에요. 법인에 공유할 때는 인력 판단(⑤)의 증원 관련 표현을 빼고, 조직 설계가 아닌 <b>가이던스</b>로 전달해요 (12/4 합의 범위).</div>
+</section>
+
+<!-- ===== ① 인별 진단 ===== -->
+<section class="tab" id="t1">
+  <h2 class="st">인별 진단</h2>
+  <div class="lead">전체 SCM 업무를 100으로 볼 때 각자 차지하는 비중과 부하, 면담에서 확인한 사실이에요.</div>
+  <div class="p"><h3>업무 비중과 부하 (주간 기준)</h3><div class="b"><div class="tbl"><table>
+    <tr><th>담당</th><th>역할</th><th class="c">주당 h</th><th class="c">전체 = 100</th><th class="c">부하율</th><th class="c">밀림 h</th><th>대신할 사람</th><th class="c">AI 절감</th></tr>
+    <tr><td class="br">Bancha</td><td>Supervisor · 수입</td><td class="c hl">87</td><td class="c">36</td><td class="c hl">218%</td><td class="c">68</td><td>"전원" 응답, 실제 교차 교육 없음</td><td class="c">31h (36%)</td></tr>
+    <tr><td class="br">Chanon</td><td>Logistics Control · STO <span class="badge b-r">27.1 퇴사</span></td><td class="c hl">69</td><td class="c">29</td><td class="c hl">173%</td><td class="c">0</td><td>"가능" 응답</td><td class="c">30h (43%)</td></tr>
+    <tr><td class="br">Kaweena</td><td>Officer · 해외/로컬 구매</td><td class="c">45.5</td><td class="c">19</td><td class="c a">114%</td><td class="c">20</td><td>Bancha · 김태현</td><td class="c">17h (38%)</td></tr>
+    <tr><td class="br">Natta</td><td>Data Analyst</td><td class="c">40</td><td class="c">17</td><td class="c">100%</td><td class="c">10</td><td><span class="hl">없음</span> (7개 업무 전부)</td><td class="c">20h (49%)</td></tr>
+    <tr><td class="br">합계</td><td></td><td class="c br">241.5</td><td class="c">100</td><td class="c hl">151%</td><td class="c">98</td><td></td><td class="c br">98h (41%)</td></tr>
+  </table></div>
+  <p style="font-size:13px;color:var(--sub)">※ Chanon 69h · Bancha 87h는 실근무(40h + 야근)보다 커요. 업무 간 중복 응답 가능성이 있어 수치는 상한으로 봐요. Bancha의 설문 밖 업무 1건(비용 SAP 등록 · FOC · 링깃 결제) 포함.</p>
+  </div></div>
+
+  <div class="cols2">
+    <div class="p"><h3>Bancha — 수입 병목 <span class="tag">본인 분담 요청</span></h3><div class="b">
+      <div class="m"><b>수입 전 과정 40h</b> — 한국 · 직소싱 모두. 서류 수령 → CJ 전달 → CJ 통관 · 세금 대납 → 면장 컨펌 → RFD(1주 내 지급) → 입고 조율 → CDC 도착</div>
+      <div class="m"><b>E-Trust 교환 20h</b> — Exchange 메뉴가 없어 A급 출고 · B급 입고 · DSC 재고를 하나씩 수정</div>
+      <div class="m"><b>HS</b> — 공식 사전심사가 아니라 CI의 HS 기준 법인 확인 → 관세사 확인. 인증 서류 4~5일</div>
+      <div class="m"><b>서류 오류</b> — 가끔, LX판토스 건이 많음 · 설문 밖 비용 SAP 등록 · FOC · 링깃 결제(발생 시 4~5h)</div>
+    </div></div>
+    <div class="p"><h3>Chanon — STO · 배차 · CJ <span class="tag">27.1 퇴사</span></h3><div class="b">
+      <div class="m"><b>STO 40h</b> — DSC 16곳 이메일 요청을 한 건씩 입력, CBM 계산. 동시에 몰리면 처리 곤란. 제품은 자동 보충, 부품이 수작업</div>
+      <div class="m"><b>배차</b> — STO 후 CJ에 1.5톤/2.5톤 지정 메일, 빈자리에 무코드 소모품 추가 적재, 밀어내기 물량</div>
+      <div class="m"><b>소모품</b> — 코드 없는 것은 보내자마자 털어 냄(추적 불가)</div>
+      <div class="m"><b>야근</b> 하루 1~2h, 월 2~3주차 집중 · 본인 추정 "업무 40%는 AI 가능" · CJ KPI 양식 미실행</div>
+    </div></div>
+    <div class="p"><h3>Kaweena — 직소싱 구매</h3><div class="b">
+      <div class="m"><b>해외 PO 20h</b> — PO 입력만이 아니라 수량 · 특별 요청 · 생산 문제 · MOQ · 조건 협의 전 과정</div>
+      <div class="m"><b>밀리는 이유</b> — 중국 회신 지연(위챗), 코웨이↔벤더 코드 불일치, 처음 하는 업무라 PO 입력 · 리드타임 기준 정보 없음</div>
+      <div class="m"><b>RFD 승인</b> — 주재원 전원 + 법인장, 3~5일 · 벤더 9곳 · 에어컨 +8,000대 ≈ 40컨테이너</div>
+      <div class="m"><b>벤더</b> — TCL BI 가격 변경(패널티 없음), 트래킹은 공장 · 포워더 내용이 다름 · 다른 업무 의향 · 경험 없음</div>
+    </div></div>
+    <div class="p"><h3>Natta — 재고 · 예측 · 데이터</h3><div class="b">
+      <div class="m"><b>야근 없음</b> — 유일하게 정원 안. E-Trust · SAP 재고 사용, <b>CJ WMS와 다르면 E-Trust 기준</b></div>
+      <div class="m"><b>발주 판단</b> — 매주 화요일 입고 예정 + 보유 + DSC 요청 재고 비교 (Kaweena와 함께)</div>
+      <div class="m"><b>확인</b> — 수요 예측 혼자 가능 · STO 입력 가능(Chanon 백업)</div>
+      <div class="m"><b>경험 의존</b> — RDC 적정 재고 기준 없음, 신제품은 RDC 요청만큼 출고</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ===== ② 공통 문제 ===== -->
+<section class="tab" id="t2">
+  <h2 class="st">4명 면담에서 반복된 문제</h2>
+  <div class="lead">한 사람의 문제가 아니라 팀 구조 문제예요. 인력 충원만으로는 같은 문제가 새 사람에게 그대로 넘어가요.</div>
+  <div class="p"><h3>문제 유형별 정리</h3><div class="b"><div class="tbl"><table>
+    <tr><th>유형</th><th>내용</th><th>나온 면담</th><th class="c">영향 h/주</th><th>해법</th></tr>
+    <tr><td class="br">시스템 공백</td><td>STO 엑셀 업로드 없음 (이메일 → 한 건씩 입력, CBM 수계산)</td><td>Chanon</td><td class="c hl">40</td><td>베트남식 엑셀 업로드 개발</td></tr>
+    <tr><td class="br">시스템 공백</td><td>E-Trust Exchange 메뉴 없음 (교환분 재고를 하나씩 수정)</td><td>Bancha</td><td class="c hl">20</td><td>교환 메뉴 개발 또는 RPA</td></tr>
+    <tr><td class="br">마스터 공백</td><td>무코드 소모품 — 재고 추적 · 차감 불가, 추가 적재 관리 불가</td><td>Chanon</td><td class="c">2+</td><td><b>자재코드 생성</b> (통합 자재마스터 방식)</td></tr>
+    <tr><td class="br">마스터 공백</td><td>코웨이 코드 ↔ 벤더 코드 · 품명 불일치</td><td>Kaweena</td><td class="c">일부</td><td>코드 매핑표</td></tr>
+    <tr><td class="br">경험 의존</td><td>배차(1.5톤/2.5톤 · 추가 적재 · 밀어내기), RDC 적정 재고, 신제품 초기 배분, DSC · CJ 소통 스타일</td><td>Chanon · Natta</td><td class="c">-</td><td>규칙표 · 기준표로 문서화</td></tr>
+    <tr><td class="br">CJ 관리</td><td>정기 미팅 없음, KPI 미실행, E-Trust ↔ CJ WMS 수작업 대사</td><td>Chanon · Bancha · Natta</td><td class="c">-</td><td>월간 CJ 리뷰 + KPI 대시보드 (E-Trust 기준)</td></tr>
+    <tr><td class="br">벤더 · 포워더</td><td>중국 회신 지연, BI 가격 변경(패널티 없음), 공장 · 포워더 트래킹 불일치, LX판토스 서류 오류</td><td>Kaweena · Bancha</td><td class="c">-</td><td>벤더 SLA · 패널티, 포워더 서류 정확도 KPI, 공동 트래킹 1장</td></tr>
+    <tr><td class="br">승인</td><td>RFD 승인 주재원 전원 + 법인장, 3~5일</td><td>Kaweena</td><td class="c">-</td><td>금액 기준 전결</td></tr>
+    <tr><td class="br">교차 교육</td><td>"대신할 사람 전원" 응답이 많지만 문서 · 교육 없음. Natta는 전부 "없음"</td><td>4명 모두</td><td class="c">-</td><td>업무별 백업 1명 지정 + 절차서</td></tr>
+  </table></div></div></div>
+
+  <div class="cols2">
+    <div class="p"><h3>아젠다 2 (네트워크 · CJ) 연결</h3><div class="b">
+      <div class="m">CJ +1 연장 판단(27 하반기)에 필요한 <b>KPI 실적이 지금 쌓이지 않고 있어요</b></div>
+      <div class="m">Chanon이 만든 KPI 양식을 살려 <b>27.1월부터 월간 측정</b> → 판단 시점에 6개월 이상 데이터 확보</div>
+      <div class="m">재고 기준은 E-Trust로 통일하고 CJ WMS 차이를 월간 리뷰 안건으로</div>
+    </div></div>
+    <div class="p"><h3>아젠다 3 (직소싱) 연결</h3><div class="b">
+      <div class="m"><b>HS</b> — 지금은 CI 기준 + 관세사 확인뿐. 인증 품목(안마의자 FDA) · 신제품이 늘수록 <b>사전심사 도입</b> 필요 (말레이시아 사례)</div>
+      <div class="m"><b>출시 준비</b> — 신제품 초기 배분이 "RDC 요청만큼" → 에어컨(27.3) · 마사지 소파 초기 과다 · 과소 재고 위험. 출시 체크리스트에 초기 배분 규칙 포함</div>
+      <div class="m"><b>불가항력</b>(태풍 결항 등)은 인력으로 해결할 수 없어 별도 분류</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ===== ③ 분배 · 백업안 ===== -->
+<section class="tab" id="t3">
+  <h2 class="st">업무 분배 · 백업안</h2>
+  <div class="lead">Chanon 퇴사와 결원 2명 채용을 전제로 업무를 다시 나눈 안이에요. 결정은 법인 몫이고, 이 표는 판단용 초안이에요.</div>
+  <div class="p"><h3>분배 전후 주당 시간</h3><div class="b"><div class="tbl"><table>
+    <tr><th>담당</th><th class="c">현재</th><th class="c">분배 후</th><th class="c">분배 + AI</th><th>맡는 업무</th><th>백업</th></tr>
+    <tr><td class="br">Bancha</td><td class="c">87</td><td class="c a">54 (135%)</td><td class="c g">36</td><td>감독 · 면장 컨펌 · 입고 조율 · E-Trust 교환(개발 전까지) · 교차 교육</td><td>후임1</td></tr>
+    <tr><td class="br">후임1 (기존 결원)</td><td class="c">-</td><td class="c a">44 (110%)</td><td class="c g">25</td><td>통관 · 서류 10h · HS 검토 · 클레임 · 비용 · 정산(차량비 · EV · MOD · SAP 등록 · FOC · 결제)</td><td>Bancha</td></tr>
+    <tr><td class="br">후임2 (Chanon 대체)</td><td class="c">-</td><td class="c hl">58 (145%)</td><td class="c g">34</td><td>STO · 소모품 · CJ 조율 · B급 · 팔레트</td><td>Natta (STO)</td></tr>
+    <tr><td class="br">Kaweena</td><td class="c">45.5</td><td class="c">38.5</td><td class="c g">23</td><td>해외 · 로컬 구매. 예측은 Natta 결과로 검토만 (10h → 3h)</td><td>Natta</td></tr>
+    <tr><td class="br">Natta</td><td class="c">40</td><td class="c">40</td><td class="c g">20</td><td>재고 · 예측 일원화 · 보고 + 줄어든 시간은 팀 자동화</td><td>Kaweena</td></tr>
+    <tr><td class="br">합계</td><td class="c br">241.5</td><td class="c br">234.5</td><td class="c br">139</td><td colspan="2">분배만으로는 5.9명분 → <b>IT 개발 · AI가 분배의 전제</b></td></tr>
+  </table></div></div></div>
+  <div class="alert"><b>후임2는 시작부터 145%</b> — STO 엑셀 업로드와 자재코드 생성 없이 새 사람이 Chanon 업무를 그대로 받으면 같은 과부하 · 같은 퇴사 위험이 반복돼요.</div>
+  <div class="p"><h3>Chanon 퇴사 전 인수인계 (1월)</h3><div class="b"><ul class="check">
+    <li>업무별 절차서 + 화면 녹화 (STO DSC · CLB, 차량비 검토, E-Trust ↔ CJ WMS 대사)</li>
+    <li>배차 판단 규칙표 (CBM 기준 1.5톤/2.5톤, 추가 적재 · 밀어내기 기준)</li>
+    <li>STO 샘플 이메일 요청서 · CBM 계산 시트 · 입력 결과 → 업로드 개발 요구사항</li>
+    <li>DSC 16곳 · CJ · LogisALL 연락처와 상대별 요청 유형 · 긴급 기준</li>
+    <li>CJ KPI 양식 인계 (Natta가 대시보드화)</li>
+    <li>Natta + 인수자와 최소 2주 동행 처리, 개인 파일 → 공유 폴더</li>
+  </ul></div></div>
+</section>
+
+<!-- ===== ④ AI 대체 ===== -->
+<section class="tab" id="t4">
+  <h2 class="st">AI · 자동화로 대체할 수 있는 부분</h2>
+  <div class="lead">31개 업무 + 면담 추가 1건을 같은 기준(높음 · 중간 · 낮음 · 불가)으로 판정했어요. 절감률은 목표치이고, 시스템 자동화를 포함해요.</div>
+  <div class="kpis">
+    <div class="k"><div class="v">9개</div><div class="l">높음 — 반복 입력 · 집계 · 대사 · 보고 (50%↑)</div></div>
+    <div class="k"><div class="v">20개</div><div class="l">중간 — AI 초안 + 사람 판단 (25~50%)</div></div>
+    <div class="k"><div class="v">3개</div><div class="l">낮음 — 조율 · 실물 작업 (25%↓)</div></div>
+    <div class="k r"><div class="v">주 98h</div><div class="l">줄일 수 있는 시간 (41%) — Chanon 본인 추정 40%와 일치</div></div>
+  </div>
+  <div class="p"><h3>1순위 과제</h3><div class="b"><div class="tbl"><table>
+    <tr><th>#</th><th>과제</th><th>대상 업무</th><th>필요 조건</th><th class="c">절감 h/주</th></tr>
+    <tr><td class="c">1</td><td class="br">STO 엑셀 업로드 · CBM 자동 계산</td><td>STO DSC · CLB</td><td>IT 개발 (베트남 방식), 요청 양식 표준화</td><td class="c">20</td></tr>
+    <tr><td class="c">2</td><td class="br">E-Trust Exchange 메뉴</td><td>제품 교환 처리</td><td>IT 개발 또는 RPA</td><td class="c">8</td></tr>
+    <tr><td class="c">3</td><td class="br">무코드 소모품 자재코드 생성</td><td>소모품 관리 · 추가 적재</td><td>자재마스터 등록</td><td class="c">1</td></tr>
+    <tr><td class="c">4</td><td class="br">비용 자동 대사 · 보고</td><td>차량비 · EV · MOD 보고 · SAP 등록</td><td>요율표 · 비용 데이터 표준화</td><td class="c">10</td></tr>
+    <tr><td class="c">5</td><td class="br">수입 서류 · 면장 자동 대조</td><td>수입 전 과정</td><td>포워더별 서류 양식 표준화</td><td class="c">12</td></tr>
+    <tr><td class="c">6</td><td class="br">재고 자동 추출 · 부족 알림</td><td>재고 흐름 · 출고요청 검토</td><td>E-Trust · SAP 추출 자동화, RDC 적정 재고 기준</td><td class="c">10</td></tr>
+    <tr><td class="c">7</td><td class="br">코드 매핑 · PO 초안 · BI 가격 대조 · 트래킹 취합</td><td>해외 구매</td><td>코드 매핑표, PO 기준 정보</td><td class="c">9</td></tr>
+  </table></div></div></div>
+  <div class="cols2">
+    <div class="p"><h3>AI로 못 줄이는 것</h3><div class="b"><ul>
+      <li>RFD 승인 단계 (3~5일) — 전결 규정으로만 단축</li>
+      <li>면장 최종 컨펌, HS 최종 판단 (관세사 · 법적 책임)</li>
+      <li>배차 확정 · 밀어내기 판단, 벤더 협상 · 특별 요청</li>
+      <li>DSC · CJ 소통, 팔레트 · 재고 실사</li>
+    </ul></div></div>
+    <div class="p"><h3>면담 공통 기준</h3><div class="b">
+      <p>모든 면담에서 업무마다 6개 질문(입력 자료 · 규칙성 · 결과물 · 시간 많이 드는 단계 · 표준화 · 오류 영향)으로 판정하고, 분석 엑셀 'AI 대체 검토' 시트에 행을 추가해요.</p>
+      <p style="font-size:13px;color:var(--sub)">양식: 면담양식_AI판정.md · 기준: 분석 엑셀 'AI 판정 기준' 시트</p>
+    </div></div>
+  </div>
+</section>
+
+<!-- ===== ⑤ 인력 판단 ===== -->
+<section class="tab" id="t5">
+  <h2 class="st">사람이 더 필요한가 — 2027 전망</h2>
+  <div class="lead">물량 ×1.33(월 1.5만 → 2만 대), 직소싱 ×1.5(에어컨 27.3 · 마사지 소파 · 매트리스 27.8)로 놓고 계산했어요. 기준 인원은 <b>5명(남는 3 + 결원 채용 2)</b>이에요.</div>
+  <div class="p"><h3>시나리오별 필요 인원</h3><div class="b"><div class="tbl"><table>
+    <tr><th>시나리오</th><th class="c">주당 h</th><th class="c">필요 인원</th><th class="c">5명 대비</th><th>의미</th></tr>
+    <tr><td class="br">현재 (분배 후)</td><td class="c">235</td><td class="c">5.9</td><td class="c hl">-0.9</td><td>지금도 부족 — 개선 없이 채용만으로는 해결 안 됨</td></tr>
+    <tr><td class="br">2027 개선 없음</td><td class="c">329</td><td class="c">8.2</td><td class="c hl">-3.2</td><td>물량 · 직소싱만 늘면 3명 이상 부족</td></tr>
+    <tr><td class="br">2027 시스템 개선 후</td><td class="c">268</td><td class="c">6.7</td><td class="c hl">-1.7</td><td>STO · 템플릿 등 개선만 반영</td></tr>
+    <tr><td class="br">2027 AI · 자동화 적용 후</td><td class="c">198</td><td class="c">4.9</td><td class="c g">+0.1</td><td>5명으로 빠듯하게 가능</td></tr>
+  </table></div></div></div>
+  <div class="so"><b>판단(안)</b> — ① 결원 2명 채용은 <b>대체</b>이지 순증이 아니에요 ② IT 개발 2건 · 자재코드 · AI 자동화가 계획대로 되면 2027년 5명으로 가능 ③ 개선이 늦어지거나 AI 효과가 실측(3~6개월)에서 목표에 못 미치면, <b>에어컨 출시(27.3) 전후로 직소싱 · 수입 담당 순증 1명</b> 검토</div>
+  <div class="cols2">
+    <div class="p"><h3>판단 원칙</h3><div class="b"><ul>
+      <li>불가항력(태풍 결항 등)은 인력으로 해결할 수 없어 증원 근거로 쓰지 않아요</li>
+      <li>순증은 개선 후에도 부족 > 0.5명이거나, 부하율 100% 초과가 3개월 이상 이어질 때</li>
+      <li>법인 전달은 조직 설계가 아닌 벤치마크 · 가이던스 수준 (12/4 합의)</li>
+    </ul></div></div>
+    <div class="p"><h3>수치의 한계</h3><div class="b"><ul>
+      <li>Chanon 69h · Bancha 87h는 실근무보다 커서 상한으로 봐야 해요</li>
+      <li>김태현 팀장 업무, 퇴사자 업무 중 설문 밖 업무(내륙운송 등)는 빠져 있어요</li>
+      <li>AI 절감률은 목표치 — 실측 전까지 순증 판단의 근거로 쓰지 않아요</li>
+    </ul></div></div>
+  </div>
+</section>
+
+<!-- ===== ⑥ 실행 과제 ===== -->
+<section class="tab" id="t6">
+  <h2 class="st">실행 과제 · 일정 (안)</h2>
+  <div class="flow">
+    <div class="step"><div class="n">지금 ~ 1월 (Chanon 퇴사 전)</div><div class="t">인수인계 · 요구사항 확정</div><div class="d">인수인계 패키지, Chanon 후임 · 기존 결원 채용 착수, STO 업로드 요구사항 확정, 무코드 소모품 목록</div></div>
+    <div class="step"><div class="n">27년 1분기</div><div class="t">시스템 · 마스터</div><div class="d">STO 엑셀 업로드 · E-Trust 교환 메뉴 개발, 자재코드 생성, CJ 월간 리뷰 · KPI 시작, RDC 적정 재고 기준표</div></div>
+    <div class="step"><div class="n">27년 2분기</div><div class="t">AI · 표준화</div><div class="d">비용 자동 대사 · 보고, 수입 서류 대조, 코드 매핑 · PO 기준 정보, 벤더 SLA · 포워더 KPI, RFD 전결</div></div>
+    <div class="step"><div class="n">27년 하반기</div><div class="t">실측 · 판단</div><div class="d">AI 효과 3~6개월 실측 → 순증 1명 판단, CJ KPI 6개월 실적으로 +1 연장 판단</div></div>
+  </div>
+  <div class="p"><h3>과제별 담당 (안)</h3><div class="b"><div class="tbl"><table>
+    <tr><th>과제</th><th>법인 담당</th><th>본사 지원</th><th>기한</th></tr>
+    <tr><td class="br">Chanon 인수인계 · 인수자 지정</td><td>김태현 팀장 · Chanon · Natta</td><td>인수인계표 양식</td><td>1월 퇴사 전</td></tr>
+    <tr><td class="br">결원 2명 채용</td><td>김태현 팀장 · HR</td><td>직무기술서 가이던스</td><td>즉시 착수</td></tr>
+    <tr><td class="br">STO 엑셀 업로드</td><td>LC팀 · 법인 IT</td><td>베트남 업로드 사례 공유</td><td>27 1분기</td></tr>
+    <tr><td class="br">E-Trust Exchange 메뉴</td><td>Bancha · 법인 IT</td><td>-</td><td>27 1분기</td></tr>
+    <tr><td class="br">무코드 소모품 자재코드</td><td>LC팀</td><td>통합 자재마스터 방식 (이한상)</td><td>27 1분기</td></tr>
+    <tr><td class="br">CJ 월간 리뷰 · KPI</td><td>후임2 · Natta</td><td>KPI 항목 벤치마크</td><td>27.1월 시작</td></tr>
+    <tr><td class="br">AI 자동화 (비용 · 서류 · 재고)</td><td>Natta (팀 자동화 담당)</td><td>본사 자동화 사례</td><td>27 2분기</td></tr>
+    <tr><td class="br">HS 사전심사 · 출시 체크리스트</td><td>Bancha · 후임1</td><td>말레이시아 사례</td><td>에어컨 27.3 전</td></tr>
+  </table></div></div></div>
+  <div class="p"><h3>확인 필요</h3><div class="b"><ul class="check">
+    <li>김태현 팀장 업무 · 미응답자 업무</li>
+    <li>Chanon 마지막 근무일 · 인수자</li>
+    <li>Chanon · Bancha 응답 시간과 실근무 차이 (업무 간 중복 응답 여부)</li>
+    <li>비용 SAP 등록 · FOC · 링깃 결제 발생 빈도, HS 검토 10h(이벤트성인데 주 10h?)</li>
+  </ul></div></div>
+</section>
+
+</main>
+
+<footer><div class="fb">본 문서는 코웨이(주)의 자산으로 지정된 수신자 외 타인 열람 및 유출 시 산업 스파이로 간주될 수 있으며, 민·형사상의 책임을 질 수 있습니다.</div></footer>
+
+<script>
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+    window.scrollTo({top:0});
+  });
+});
+document.querySelectorAll('.copy').forEach(b=>{
+  b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.c);
+    try{await navigator.clipboard.writeText(el.innerText);}catch(e){
+      const r=document.createRange();r.selectNodeContents(el);
+      const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();
+    }
+    const o=b.textContent;b.textContent='복사됨 ✓';setTimeout(()=>b.textContent=o,1500);
+  });
+});
+</script>
+</body>
+</html>

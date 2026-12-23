@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>태국 LC팀 컨설팅 v4</title>
+<style>
+:root{--red:#E8192C;--brown:#5D4C41;--gold:#FFC000;--gold-soft:#fffaf0;--line:#e8e1dc;--sub:#8a7a70;--ink:#2b2420;--bg:#f4f1ee;--card:#fff;--blue:#00A0E0;--green:#15803D;--amber:#B7791F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:15px;line-height:1.65}
+.rb{height:8px;background:var(--red)}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px}
+.logo{font-weight:800;color:var(--blue);font-size:22px;letter-spacing:.02em}
+.sec{background:var(--red);color:#fff;padding:2px 12px;font-weight:700;font-size:12px;border-radius:0 0 0 10px}
+.titlebar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:2px 0 8px}
+h1{font-size:22px;color:var(--brown);margin:0;font-weight:800}
+.meta{font-size:12px;color:var(--sub)}
+.info{display:grid;grid-template-columns:repeat(4,auto);gap:0;border:1px solid #cfc6bf;font-size:12px}
+.info div{padding:3px 10px;border-right:1px solid #cfc6bf}.info div:last-child{border-right:0}
+.info span{color:var(--sub);margin-right:6px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--red);border-bottom-color:var(--red)}
+main{padding:22px 0 30px}
+section.tab{display:none}section.tab.on{display:block}
+h2.st{font-size:21px;color:var(--brown);font-weight:800;margin:6px 0 4px}
+.lead{font-size:15px;color:var(--brown);border-left:4px solid var(--gold);padding:8px 14px;margin:10px 0 18px;background:var(--gold-soft)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.k{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brown);padding:12px 14px}
+.k.r{border-top-color:var(--red)}
+.k .v{font-size:24px;font-weight:800;color:var(--brown);white-space:nowrap}
+.k.r .v{color:var(--red)}
+.k .l{font-size:12px;color:var(--sub)}
+.p{background:var(--card);margin-bottom:18px}
+.p>h3{margin:0;background:var(--brown);color:#fff;padding:9px 14px;font-size:15px}
+.p>h3 .tag{float:right;font-size:11px;background:var(--gold);color:var(--ink);padding:1px 8px;margin-top:2px}
+.p>.b{border:1px solid var(--line);border-top:0;padding:14px 16px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:760px){.cols2,.cols3{grid-template-columns:1fr}.info{grid-template-columns:1fr 1fr}}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--gold);font-size:13px;padding:7px 9px;text-align:left;white-space:nowrap}
+td{padding:7px 9px;border-bottom:1px solid #eee5df;vertical-align:top}
+td.c,th.c{text-align:center}
+td.br,td.c{white-space:nowrap}
+.m{padding:7px 0;border-bottom:1px dashed #eadfd8}
+.m:last-child{border-bottom:0}
+ul,ol{margin:4px 0;padding-left:20px}li{margin:3px 0}
+p{margin:6px 0}
+.hl{color:var(--red);font-weight:700}
+.br{color:var(--brown);font-weight:700}
+.g{color:var(--green);font-weight:700}.a{color:var(--amber);font-weight:700}
+.note{background:var(--gold-soft);border-left:4px solid var(--gold);padding:10px 14px;margin:0 0 16px;font-size:14px}
+.alert{background:#fdecec;border-left:4px solid var(--red);padding:10px 14px;margin:10px 0;font-size:14px}
+.so{background:var(--brown);color:#fff;padding:12px 16px;font-size:14px;margin:6px 0 18px}
+.so b{color:var(--gold)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:2px;white-space:nowrap}
+.b-r{background:var(--red);color:#fff}.b-b{background:var(--brown);color:#fff}.b-g{background:var(--gold);color:var(--ink)}.b-x{background:#e8e1dc;color:var(--brown)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:18px}
+.step{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brown);padding:10px 14px}
+.step .n{font-size:12px;color:var(--sub);font-weight:700}.step .t{font-weight:800;color:var(--brown)}.step .d{font-size:13px;color:#555}
+.proc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 14px}
+.proc span{background:var(--brown);color:#fff;padding:8px 12px;font-size:13px;font-weight:700}
+.proc span.gate{background:var(--red);border-radius:6px}
+.proc i{color:var(--sub);font-style:normal}
+.check li{list-style:none;margin-left:-20px}.check li::before{content:"☐ ";color:var(--red)}
+.formula{font-family:Consolas,monospace;background:#faf7f4;border:1px solid var(--line);padding:8px 12px;font-size:13px;margin:8px 0}
+/* mails */
+.card{background:var(--card);margin-bottom:18px;border:1px solid var(--line);border-top:4px solid var(--brown);padding:16px 18px}
+.card h2{font-size:16px;color:var(--brown);margin:0 0 10px}
+.mailhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.mailhead .h{font-size:13px;color:var(--sub)}
+.copy{border:1px solid var(--red);background:#fff;color:var(--red);padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.copy:hover{background:#fdecec}
+.mail{white-space:pre-wrap;background:#faf7f4;border:1px solid var(--line);padding:14px 16px;font-size:14px}
+footer .fb{background:var(--red);color:#fff;font-size:12px;text-align:center;padding:7px}
+@media print{header{position:static}nav,.copy{display:none}section.tab{display:block!important;page-break-before:always}section.tab:first-of-type{page-break-before:auto}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <div class="rb"></div>
+  <div class="wrap">
+    <div class="top"><span class="logo">coway</span><span class="sec">2급 보안</span></div>
+    <div class="titlebar">
+      <div><h1>태국법인 LC팀 업무 컨설팅</h1><div class="meta">근거: LC팀 공식 아젠다 · 12/2 첨부 4건 · <b>12/4 화상회의 합의</b> · 발표 자료: 태국법인_LC팀_컨설팅계획_v4.pptx</div></div>
+      <div class="info"><div><span>배포범위</span>SCM실 · 태국법인 관련 인원</div><div><span>작성</span>이한상</div><div><span>작성일자</span>26.12.04</div><div><span>버전</span>v4</div></div>
+    </div>
+    <nav>
+      <button class="on" data-t="t0">⓪ 회의 결과</button>
+      <button data-t="t1">① 내 할 일</button>
+      <button data-t="t2">② 아젠다 1 조직</button>
+      <button data-t="t3">③ 아젠다 2 네트워크</button>
+      <button data-t="t4">④ 아젠다 3 직소싱</button>
+      <button data-t="t5">⑤ 요청자료 · 메일</button>
+      <button data-t="t6">⑥ 현장 일정</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ===== ⓪ 회의 결과 ===== -->
+<section class="tab on" id="t0">
+  <h2 class="st">12/4 화상회의 결과</h2>
+  <div class="lead"><b>한 줄 요약</b> — 법인 요청 3개 아젠다는 그대로 다루되, 1주일 현장에서 본사가 책임 있게 줄 수 있는 수준으로 좁혔어요. <b>조직은 벤치마크 · 가이던스, 네트워크는 개략 로드맵, 직소싱은 원론적 표준 프로세스 + HS 사전심사</b>예요.</div>
+  <div class="kpis">
+    <div class="k r"><div class="v">12/14~18</div><div class="l">현장 5일 · 12/13(일) 출발, 18일 밤 · 19일 귀국</div></div>
+    <div class="k"><div class="v">3명</div><div class="l">김인수(소통 창구) · 이한상 · 물류운영팀 1명(선정 중)</div></div>
+    <div class="k"><div class="v">12/9 · 12/11</div><div class="l">법인 자료 1차 · 보완 회신 (제안)</div></div>
+    <div class="k r"><div class="v">D5</div><div class="l">이용준 법인장 결과보고</div></div>
+  </div>
+
+  <div class="p"><h3>아젠다별 합의 범위</h3><div class="b"><div class="tbl"><table>
+    <tr><th>아젠다</th><th>법인 요청</th><th>본사 제공 범위 (합의)</th><th>범위 밖</th><th>법인 후속 조치</th></tr>
+    <tr><td class="br">1. 조직 · 인력<br><span class="badge b-r">법인 최우선</span></td><td>직무 재분류 · 배치, 증원 · 조직 분리 모델</td><td><b>말레이시아 등 유사 법인 벤치마크, 객관적 가이던스</b></td><td>배치안 설계 (HR · 인력 소싱 사안)</td><td>현지 직원 간단 설문 응답</td></tr>
+    <tr><td class="br">2. 물류 네트워크</td><td>CDC · 거점 확장 등 중장기 구조</td><td><b>현재 · 예측 물동량 기반 개략 로드맵</b></td><td>현 계약 중 구조 변경, 정밀 입지 · 원가</td><td><b>DSC · CLB 확장 계획(27 · 28년) 메일</b></td></tr>
+    <tr><td class="br">3. 직소싱</td><td>원인 분석, 표준 프로세스, HS · C/O · 벤더</td><td><b>원론적 표준 프로세스, HS 사전심사 안내, 출시 준비 절차</b></td><td>불가항력 해소, 구매 협상 노하우</td><td>사례 · 벤더 실적 자료</td></tr>
+  </table></div></div></div>
+
+  <div class="cols2">
+    <div class="p"><h3>회의에서 새로 확인한 사실</h3><div class="b">
+      <div class="m"><b>CJ 계약</b> — 26.2.1 시작, 2+1년. 약 2년 2~3개월 남음(+1 포함 29.1월). 지금은 구조 변경 시점이 아님</div>
+      <div class="m"><b>거점</b> — CLB가 DSC보다 빠르게 확장 중(코디 거점). 내년 계획은 법인이 확인해 메일로 공유</div>
+      <div class="m"><b>직소싱 품목</b> — 안마의자 3모델, POE 아웃도어 정수기, 세탁기 · 건조기, 에어컨(4색)</div>
+      <div class="m"><b>마사지 소파</b> — 법인 최초 단독 소싱. DR2 단계, 1월 말 골든샘플</div>
+      <div class="m"><b>매트리스 · 프레임</b> — 27.8 출시, 본사 비렉스 경유 · 말레이시아 생산 예정. 냉장고보다 공간을 더 차지</div>
+      <div class="m"><b>HS코드</b> — 태국은 사전심사(Customs Ruling) 미실시. 말레이시아는 매년 신제품마다 세관과 진행</div>
+    </div></div>
+    <div class="p"><h3>법인 기대 (문성민)</h3><div class="b">
+      <div class="m">센터장님이 혼자 오래 운영 → <b>지금 하는 방식 · 방향이 맞는지</b> 진단받고 싶음</div>
+      <div class="m">급성장 속에서 <b>안정적으로 관리되고 있는지</b> 점검</div>
+      <div class="m">조직을 <b>어떻게 바꾸고 운영해야 하는지</b> 제안</div>
+      <div class="note" style="margin-top:10px">본사 입장: 이한상(동남아 법인 경험) · 김인수(타 법인 구조)가 조직 부분을 집중 지원. 단, 결정은 법인 몫이라는 선을 유지해요.</div>
+    </div></div>
+  </div>
+
+  <div class="p"><h3>v3 자료에서 바뀐 점</h3><div class="b"><div class="tbl"><table>
+    <tr><th>항목</th><th>v3 (회의 전)</th><th>v4 (회의 반영)</th></tr>
+    <tr><td class="br">출장자</td><td>이한상 · 최준혁 2인 트랙</td><td>김인수 · 이한상 · 물류운영팀 1명. 최준혁님은 회의 참석, 출장 명단에는 없음</td></tr>
+    <tr><td class="br">아젠다 1</td><td>조직 분리 3단계, 후임 JD A/B안</td><td>벤치마크 비교표 + 가이던스 원칙 · 신호 점검표</td></tr>
+    <tr><td class="br">아젠다 2</td><td>대안 4개 비교, 전환 기준</td><td>CJ 계약 타임라인 기준 3단계 개략 로드맵. 실질 결정 시점 = +1년 연장 판단(27 하반기)</td></tr>
+    <tr><td class="br">아젠다 3</td><td>태풍 = 리스크 일정 미반영</td><td>불가항력 vs 통제 가능 분리, 분할선적, HS 사전심사 핵심 과제화, 마사지 소파 시범</td></tr>
+    <tr><td class="br">일정 · 보고</td><td>12월 중(안), D5 법인장 결정</td><td>12/14~18 확정, 출장 전 본부장 · 실장 계획보고, D5 법인장 결과보고</td></tr>
+  </table></div></div></div>
+</section>
+
+<!-- ===== ① 내 할 일 ===== -->
+<section class="tab" id="t1">
+  <h2 class="st">내 할 일 가이드</h2>
+  <div class="lead"><b>내 몫</b> — 아젠다 3(직소싱 · HS 사전심사)은 회의에서 직접 설명하기로 했으니 주담당이고, 아젠다 1 벤치마크는 김인수님과 함께 맡아요. 본부장 지시가 "사전 준비 철저"라서 <b>출장 전에 자료 · 조사를 끝내는 게</b> 이번 주의 핵심이에요.</div>
+  <div class="flow">
+    <div class="step"><div class="n">다음 주 · 12/7~12/11</div><div class="t">자료 요청 · 조사 · 계획보고</div><div class="d">취합양식 v4 발송 → HS 조사 → 벤치마크 → 계획보고</div></div>
+    <div class="step"><div class="n">12/13 (일)</div><div class="t">출발</div><div class="d">항공 · 숙소 확정, 자료 출력본</div></div>
+    <div class="step"><div class="n">태국 · 12/14~12/18</div><div class="t">현장 5일</div><div class="d">확인 → 워크숍 → D5 법인장 결과보고</div></div>
+    <div class="step"><div class="n">복귀 후 · 2주</div><div class="t">결과 정리본 공유</div><div class="d">법인 · 실장님 · 본부장님</div></div>
+  </div>
+
+  <div class="p"><h3>1. 다음 주 (12/7 ~ 12/11) <span class="tag">긴급</span></h3><div class="b"><div class="tbl"><table>
+    <tr><th>언제</th><th>할 일</th><th>누가</th><th>어떻게</th></tr>
+    <tr><td class="c">12/7 월</td><td><b>필요 자료 확정 · 요청</b></td><td>3인 → 김인수</td><td>취합양식 v4를 김인수님께 전달(⑤ 탭 메일 1) → 김인수님이 김태현 팀장께 발송(메일 2)</td></tr>
+    <tr><td class="c">12/7~9</td><td><b>HS 사전심사 조사</b> <span class="badge b-r">내 약속</span></td><td>이한상</td><td>태국 세관 사전심사 절차 · 소요기간 · 효력, 말레이시아 운영 방식(신청 시점 · 담당 · 효과) 정리 → ④ 탭</td></tr>
+    <tr><td class="c">12/7~10</td><td><b>유사 법인 벤치마크</b></td><td>김인수 · 이한상</td><td>말레이시아 등: 판매 규모, LC 인원 · 기능 구분, 3PL 범위, 수입 건수 → ② 탭 비교표 채우기</td></tr>
+    <tr><td class="c">12/9 수</td><td><b>1차 자료 검토</b></td><td>담당별</td><td>★ 항목부터. 빈 값은 질문 목록으로 모아 김인수님 창구로 재요청</td></tr>
+    <tr><td class="c">12/10 목 (안)</td><td><b>본부장 · 실장 출장 계획보고</b></td><td>3인</td><td>v4 PPT 2 · 3 · 9 · 10 · 12 · 14장 중심. 합의 범위, 일정, D5 보고 방식</td></tr>
+    <tr><td class="c">12/11 금</td><td><b>보완 자료 · 현장 자료 확정</b></td><td>3인</td><td>가설 숫자를 실제 값으로 교체, 현장 질문지 · 워크숍 자료 출력</td></tr>
+    <tr><td class="c">수시</td><td><b>출장 행정</b></td><td>각자</td><td>출장 품의, 항공(여행사) · 호텔(법인 · 방나 CDC 근처), 여권 · 태국 입국 요건 최신 확인</td></tr>
+  </table></div></div></div>
+
+  <div class="cols2">
+    <div class="p"><h3>2. 현장 원칙</h3><div class="b">
+      <div class="m"><b>결정은 법인이</b> — 조직은 '이렇게 하라'가 아니라 '비교하면 이렇다 · 이런 신호면 검토하라'</div>
+      <div class="m"><b>불가항력과 프로세스를 섞지 않기</b> — 태풍 · 결항 사례는 회복력으로, 증원 근거로 쓰지 않음</div>
+      <div class="m"><b>숫자는 실측 · 계획 구분</b> — 사용률 98%, 6,928개 등은 출처를 함께 말하기</div>
+      <div class="m"><b>매일 저녁 3인 공유</b> — 다음 날 확인할 가설 수정</div>
+    </div></div>
+    <div class="p"><h3>3. 복귀 후</h3><div class="b">
+      <div class="m"><b>2주 내</b> — 결과 정리본(가이던스 · 로드맵 · 프로세스) 법인 공유</div>
+      <div class="m"><b>실장님 · 본부장님</b> — 남은 결정과 본사 지원 필요 사항 보고</div>
+      <div class="m"><b>HS 사전심사</b> — 법인이 착수하면 첫 품목(마사지 소파) 진행 상황 확인</div>
+      <div class="m"><b>CJ +1년 판단</b> — 27 하반기 판단 전에 로드맵 지표 재점검</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ===== ② 아젠다 1 ===== -->
+<section class="tab" id="t2">
+  <h2 class="st">아젠다 1 · 조직 — 벤치마크와 가이던스</h2>
+  <div class="lead">HR · 인력 소싱 사안이라 본사가 배치안을 정하지 않아요. 대신 <b>같은 지표로 태국과 유사 법인을 나란히 놓아</b> 현 구조의 위치를 보여주고, 성장 단계에서 판단할 원칙과 신호를 드려요.</div>
+  <div class="flow">
+    <div class="step"><div class="n">1단계 · 출장 전</div><div class="t">간단 설문</div><div class="d">취합양식 12번 시트, 1인 15분</div></div>
+    <div class="step"><div class="n">2단계 · 출장 전</div><div class="t">벤치마크 수집</div><div class="d">말레이시아 등 유사 법인</div></div>
+    <div class="step"><div class="n">3단계 · D1~D2</div><div class="t">현장 확인</div><div class="d">설문 결과 · 병목 업무 인터뷰</div></div>
+    <div class="step"><div class="n">4단계 · D4~D5</div><div class="t">가이던스</div><div class="d">원칙 · 신호 점검표</div></div>
+  </div>
+  <div class="p"><h3>벤치마크 비교표 (출장 전 채울 것)</h3><div class="b"><div class="tbl"><table>
+    <tr><th>비교 항목</th><th class="c">태국</th><th class="c">말레이시아</th><th class="c">기타 유사 법인</th><th>보는 이유</th></tr>
+    <tr><td class="br">월 판매 · 렌탈 대수</td><td class="c">1.5만 → 2만(27년)</td><td class="c a">확인</td><td class="c a">확인</td><td>규모 기준</td></tr>
+    <tr><td class="br">LC(물류) 인원 · 직급</td><td class="c">6명</td><td class="c a">확인</td><td class="c a">확인</td><td>1인당 처리량</td></tr>
+    <tr><td class="br">기능 구분</td><td class="c">1인 다직무</td><td class="c a">확인</td><td class="c a">확인</td><td>기능 분리 시점</td></tr>
+    <tr><td class="br">3PL 위탁 범위</td><td class="c">CJ 일괄</td><td class="c a">확인</td><td class="c a">확인</td><td>내부 업무량 차이</td></tr>
+    <tr><td class="br">직소싱 벤더 수 · 수입 건수</td><td class="c a">설문 · 자료</td><td class="c a">확인</td><td class="c a">확인</td><td>규제 업무량</td></tr>
+    <tr><td class="br">본사 주재원 · 지원</td><td class="c">없음</td><td class="c a">확인</td><td class="c a">확인</td><td>의사결정 지원</td></tr>
+  </table></div><p style="font-size:13px;color:var(--sub)">※ 법인별 운영 방식 차이(3PL 범위 등)를 함께 적어 단순 인원 비교로 읽히지 않게 해요.</p></div></div>
+  <div class="cols2">
+    <div class="p"><h3>가이던스 원칙 (초안)</h3><div class="b">
+      <div class="m"><b>① 루틴과 기획을 나눠서 본다</b> — 당면 운영이 시간을 다 쓰면 네트워크 · 캐파 · 직소싱 확대 준비가 밀림</div>
+      <div class="m"><b>② 3PL에 넘길 수 있는 업무부터</b> — 배차 · 실사 · 폐기 등 CJ 계약 범위 안에서 가능한지 먼저 확인</div>
+      <div class="m"><b>③ 규제 업무는 책임자를 명확히</b> — HS · 사전심사 · C/O는 직소싱과 함께 늘어남. 후임 채용 때 고려</div>
+      <div class="m"><b>④ 인원은 업무 동인으로 설명</b> — 판매대수 대신 수입 건 · 벤더 수 · 배송 횟수</div>
+    </div></div>
+    <div class="p"><h3>조직 변화가 필요하다는 신호</h3><div class="b"><ul class="check">
+      <li>기획 업무가 분기 이상 반복 지연</li>
+      <li>1명 부재 시 멈추는 업무가 있음 (백업 없음)</li>
+      <li>직소싱 벤더 · 품목이 계속 증가</li>
+      <li>거점 추가 · 대형품 도입 확정</li>
+      <li>유사 법인 대비 1인당 처리량 과다</li>
+    </ul><div class="note" style="margin:10px 0 0">여러 신호가 겹치면 '기능 분리 검토' 단계로 판단. 배치안은 법인 · HR이 결정해요.</div></div></div>
+  </div>
+</section>
+
+<!-- ===== ③ 아젠다 2 ===== -->
+<section class="tab" id="t3">
+  <h2 class="st">아젠다 2 · 네트워크 — 계약 단계별 개략 로드맵</h2>
+  <div class="lead">CJ 계약이 약 2년 남아 지금 구조를 바꾸지 않아요. <b>실제 의사결정 시점은 +1년 연장 판단(2027 하반기)</b>이고, 그 전에 용량 · 비용 지표와 거점 확장 계획을 쌓아 두는 것이 로드맵의 목적이에요.</div>
+  <div class="kpis">
+    <div class="k r"><div class="v">98%</div><div class="l">방나 CDC 사용률 (26년 9월 피크)</div></div>
+    <div class="k r"><div class="v">5,800 → 6,928</div><div class="l">로케이션 현 용량 → 27년 필요(버퍼 포함)</div></div>
+    <div class="k r"><div class="v">+90%</div><div class="l">운송비 26년 1~3분기 (전년 동기 대비)</div></div>
+    <div class="k"><div class="v">2,640 / 2,300</div><div class="l">B급 월 반환 전망 / 업체 처리 한도</div></div>
+  </div>
+  <div class="p"><h3>CJ 계약 타임라인</h3><div class="b"><div class="tbl"><table>
+    <tr><th>시점</th><th>내용</th><th>의미</th></tr>
+    <tr><td class="c">26.2.1</td><td>CJ 계약 시작 (2+1년)</td><td>통관 · 운송 · 보관 · 국내배송 일괄</td></tr>
+    <tr><td class="c hl">26.12</td><td>컨설팅</td><td>지표 기준선 · 로드맵 합의</td></tr>
+    <tr><td class="c hl">27 하반기</td><td><b>+1년 연장 판단</b></td><td>실질 결정 시점 — 용량 · 서비스 · 요율로 연장 vs 재입찰</td></tr>
+    <tr><td class="c">28.1.31</td><td>기본 2년 만료</td><td>재입찰 시 RFP는 6~9개월 전 착수</td></tr>
+    <tr><td class="c">29.1.31</td><td>+1년 행사 시 만료</td><td>회의에서 말한 '약 2년 2~3개월 남음'의 기준</td></tr>
+  </table></div><p style="font-size:13px;color:var(--sub)">※ 기본 만료일 · 연장 조건은 계약서 원문으로 확인 필요</p></div></div>
+  <div class="cols3">
+    <div class="p"><h3>1단계 · 2027</h3><div class="b"><p class="br">현 계약 안에서 용량 확보</p><ul>
+      <li>방나 CDC 구역별 용량표, CJ 추가 공간 요청</li><li>매트리스 · 프레임(27.8) 보관 방식 사전 합의</li><li>B급 체류일 단축 · 수거 빈도 조정</li><li>권역별 Cost per CBM 월간 관리</li></ul></div></div>
+    <div class="p"><h3>2단계 · 27 하반기~28 <span class="tag">결정</span></h3><div class="b"><p class="br">+1년 판단 · 재입찰 설계</p><ul>
+      <li>+1년 연장 vs 재입찰 판단</li><li>DSC · CLB 확장 계획으로 권역별 물량 예측</li><li>대안 비교: CDC 추가 / 지역 허브 / 이원화 / 기능 분리</li><li>RFP 요건 정의</li></ul></div></div>
+    <div class="p"><h3>3단계 · 2029~</h3><div class="b"><p class="br">새 계약으로 전환</p><ul>
+      <li>선택한 대안으로 입찰 · 전환</li><li>거점 · 3PL 구조, 서비스 수준 재설정</li><li>전환 기준 지표로 이후 단계 관리</li></ul></div></div>
+  </div>
+  <div class="p"><h3>현장 진단 질문 (물류운영팀 담당)</h3><div class="b">
+    <div class="m"><b>창고</b> — 98% 피크 원인(프로모션 선입고 등), 6,928개의 구역별 내역(일반 랙 / 대형품 바닥 / B급 대기), CJ 요청 4,000개 vs 7,000개 표기 차이</div>
+    <div class="m"><b>운송비</b> — +90%의 분해: 물량 · 단가 · 원거리 · 긴급배차</div>
+    <div class="m"><b>거점</b> — 법인이 보낼 DSC · CLB 확장 계획으로 권역별 물량 변화</div>
+    <div class="m"><b>계약</b> — 계약 기간 중 증설 · 요율 변경 수용 범위, +1년 연장 조건</div>
+  </div></div>
+</section>
+
+<!-- ===== ④ 아젠다 3 ===== -->
+<section class="tab" id="t4">
+  <h2 class="st">아젠다 3 · 직소싱 수입관리</h2>
+  <div class="lead">태풍 · 결항은 인력으로 해결할 수 없어요(본사도 같은 입장). 그래서 <b>불가항력은 회복력으로, 통제 가능한 원인은 프로세스로</b> 나눠 대응하고, 법인이 아직 못 하고 있는 <b>HS코드 사전심사</b>를 핵심 과제로 올려요.</div>
+  <div class="cols2">
+    <div class="p"><h3>불가항력 — 태풍 · 결항 · 항구 폐쇄 · 연휴</h3><div class="b"><p class="hl">대응 = 회복력</p><ul>
+      <li><b>분할선적</b>: 급한 수량을 먼저, 여러 선편으로 나눠 입항</li>
+      <li><b>시즌 버퍼</b>: 태풍 시즌(7~10월) · 중국 연휴 선적분 리드타임 추가</li>
+      <li><b>대체 경로</b>: 다른 항구 · 항공 전환 · 2nd 포워더 사전 합의</li>
+      <li><b>조기 경보</b>: 예보 시점에 누가 무엇을 결정할지 정해 둠</li></ul></div></div>
+    <div class="p"><h3>통제 가능 — 벤더 · 정보 · 보고 · 서류</h3><div class="b"><p class="br">대응 = 프로세스</p><ul>
+      <li><b>벤더 선지연</b>: 소량 로트 후순위 → 발주 예고 · 생산 슬롯 확보</li>
+      <li><b>일정 공유 부재</b>: 벤더 · 포워더 · 법인 주간 공동 트래킹</li>
+      <li><b>내부 보고 누락</b>: 상황보고 기준 · 담당 지정</li>
+      <li><b>C/O 오류</b>: 선적 전 서류 검증 (G2)</li></ul></div></div>
+  </div>
+  <div class="alert"><b>KPI 분리</b> — 벤더 납기준수율 · 리드타임은 불가항력 지연을 빼고 측정해요. <b>인력 판단과 분리</b> — 불가항력 사례는 아젠다 1의 증원 근거로 쓰지 않아요.</div>
+
+  <div class="p"><h3>표준 프로세스 (원론안) — Gate 2개</h3><div class="b">
+    <div class="proc"><span>출시 준비</span><i>→</i><span class="gate">G1 HS 확정 · 사전심사</span><i>→</i><span>발주 · 벤더 확인</span><i>→</i><span>생산 · 검사</span><i>→</i><span class="gate">G2 선적 전 서류 검증</span><i>→</i><span>출하 · 선적</span><i>→</i><span>입항 · 통관</span><i>→</i><span>입고</span></div>
+    <div class="cols3">
+      <div><p class="br">일정 트래킹</p><ul><li>출하 건별 1줄, ETD · ETA 최신값</li><li>주간 공동 업데이트</li><li>시즌 캘린더(연휴 · 태풍) 버퍼</li></ul></div>
+      <div><p class="br">최초 상황보고 기준 (예시)</p><ul><li>확정 납기 대비 3일 이상 지연 예상</li><li>결항 · 롤오버 · 서류 보완 요청</li><li>24시간 내 팀장 보고 → 분할선적 판단</li></ul></div>
+      <div><p class="br">Gate 기준</p><ul><li>G1: HS 확정 · 사전심사 후 발주</li><li>G2: C/O · 인보이스 · 패킹리스트 사전 검증</li><li>Gate 담당: 수입 · 규제 업무 책임자</li></ul></div>
+    </div>
+  </div></div>
+
+  <div class="cols2">
+    <div class="p"><h3>HS코드 사전심사 <span class="tag">내가 설명 · 출장 전 조사</span></h3><div class="b">
+      <div class="m"><b>왜</b> — 품목 분류를 세관과 미리 확정 → 사후 추징 · 분쟁 방지, 관세 부담 예측. 법인이 커질수록 세금 규모가 커짐</div>
+      <div class="m"><b>C/O와의 연결 (가설)</b> — FTA 원산지증명(Form E 등)의 HS와 태국 신고 HS가 어긋나면 서류 오류 · 특혜 관세 불인정 위험. 사전심사로 기준 HS를 고정</div>
+      <div class="m"><b>말레이시아 방식</b> — 신제품마다 매년 세관과 사전 협의 · 확정, 세관과 관계 관리</div>
+      <div class="m"><b>출장 전 조사</b> — 태국 세관 사전심사 신청 절차 · 소요기간 · 효력, 현 직소싱 품목 HS · 관세율 · 이의 이력(취합양식 10번 시트)</div>
+    </div></div>
+    <div class="p"><h3>출시 준비 단계 프로세스 (안)</h3><div class="b"><div class="tbl"><table>
+      <tr><th>단계</th><th>수입 · 규제 체크포인트</th></tr>
+      <tr><td class="br">DR (개발 검토)</td><td>HS 예비 분류, 인증 필요 여부</td></tr>
+      <tr><td class="br">골든샘플</td><td>사전심사 신청, 포장 규격 · CBM 확정</td></tr>
+      <tr><td class="br">양산 승인</td><td>사전심사 결과 반영, 관세 원가 확정</td></tr>
+      <tr><td class="br">첫 발주</td><td>G1 통과, 벤더 서류 샘플 승인</td></tr>
+      <tr><td class="br">첫 선적</td><td>G2 서류 검증, 창고 공간 확보</td></tr>
+    </table></div><div class="note" style="margin:10px 0 0"><b>시범 품목: 마사지 소파</b> — DR2, 1월 말 골든샘플. 법인 최초 단독 소싱이라 이 절차를 처음부터 적용하기 좋아요.</div></div></div>
+  </div>
+
+  <div class="cols2">
+    <div class="p"><h3>벤더 우선순위 확보 (원론)</h3><div class="b">
+      <div class="m"><b>물량 예고</b> — 3개월 롤링 FCST 공유 → 생산 슬롯 사전 배정</div>
+      <div class="m"><b>발주 묶음</b> — 품목 · 시기를 묶어 로트 확대, 최소 주문량 협의</div>
+      <div class="m"><b>본사 연계</b> — 공통 벤더는 본사 구매와 실적 공유 · 공동 대응</div>
+      <div class="m"><b>한계</b> — 국내 구매 부서별 협상 노하우까지는 이번 범위 밖</div>
+    </div></div>
+    <div class="p"><h3>벤더 SLA 템플릿 (예시)</h3><div class="b"><div class="tbl"><table>
+      <tr><th>항목</th><th>지표</th><th>SLA 예시</th></tr>
+      <tr><td class="br">납기</td><td>준수율 (불가항력 제외)</td><td>납기 회신 3영업일 내</td></tr>
+      <tr><td class="br">지연 통보</td><td>사전 통보율</td><td>EXF 7일 전</td></tr>
+      <tr><td class="br">서류</td><td>C/O 등 오류 건수</td><td>ETD 3일 전 송부</td></tr>
+      <tr><td class="br">대응</td><td>응답 시간</td><td>영업일 1일 내</td></tr>
+    </table></div></div></div>
+  </div>
+</section>
+
+<!-- ===== ⑤ 요청자료 · 메일 ===== -->
+<section class="tab" id="t5">
+  <h2 class="st">요청자료와 메일</h2>
+  <div class="lead">12/2에 만든 취합양식에 회의 결과를 반영해 <b>태국법인_사전자료_취합양식_KR_TH_v4.xlsx</b>를 만들었어요. 검토 담당을 바꾸고, 시트 4개(09~12)를 추가했어요. 소통 창구가 김인수님이라 <b>메일 1로 김인수님께 넘기고, 김인수님이 메일 2로 법인에 보내는</b> 흐름이에요.</div>
+  <div class="p"><h3>취합양식 v4 구성</h3><div class="b"><div class="tbl"><table>
+    <tr><th class="c">우선</th><th>시트</th><th>내용</th><th>본사 검토</th></tr>
+    <tr><td class="c hl">★</td><td>02 채용 · 인수인계</td><td>채용 JD 최신본, 미결 업무 담당 · 백업</td><td>이한상</td></tr>
+    <tr><td class="c"></td><td>03 업무량 (선택)</td><td>주별 업무 건수 · 공수 — 원본이 있으면</td><td>김인수 · 이한상</td></tr>
+    <tr><td class="c hl">★</td><td>04 CDC · 05 대형품 · B급 · 06 배송 · 비용</td><td>구역별 점유, CJ 요청, 운행 · 비용 원본</td><td>물류운영팀</td></tr>
+    <tr><td class="c hl">★</td><td>07 직소싱 사례 · 08 벤더 · SLA</td><td>지연(결항 구분) · C/O 사례, 벤더별 실적</td><td>이한상</td></tr>
+    <tr><td class="c hl">★</td><td><span class="badge b-r">신규</span> 09 거점확장</td><td>DSC · CLB 2027 · 2028 계획 (회의에서 법인이 약속)</td><td>물류운영팀</td></tr>
+    <tr><td class="c hl">★</td><td><span class="badge b-r">신규</span> 10 HS · 통관</td><td>품목별 HS · 관세율 · FTA · 세관 이의 이력 · 사전심사 여부</td><td>이한상</td></tr>
+    <tr><td class="c"></td><td><span class="badge b-r">신규</span> 11 직소싱 품목</td><td>마사지 소파 · 매트리스 등 단계 · 출시월 · 물량 · CBM</td><td>이한상</td></tr>
+    <tr><td class="c hl">★</td><td><span class="badge b-r">신규</span> 12 간단 설문</td><td>1인 15분: 업무명 · 주당 시간 · 대체자 · 밀림 여부</td><td>김인수 · 이한상</td></tr>
+  </table></div></div></div>
+
+  <div class="card">
+    <div class="mailhead"><h2>메일 1. 김인수님께 — 요청자료 전달 (내부)</h2><button class="copy" data-c="m1">본문 복사</button></div>
+    <div class="h" style="font-size:13px;color:var(--sub);margin-bottom:6px">받는 사람: 김인수 · 참조: 정훈식 · 첨부: 취합양식_v4.xlsx, 컨설팅계획_v4.pptx</div>
+<div class="mail" id="m1">김인수님, 안녕하세요. 이한상입니다.
+
+오늘 화상회의 결과를 반영해 태국법인 사전자료 요청 양식을 정리했습니다. 소통 창구를 맡아 주셔서 법인 발송을 부탁드립니다.
+
+1. 요청 양식: 태국법인_사전자료_취합양식_KR_TH_v4.xlsx (한·태 병기)
+ - 기존 12/2 양식에 회의 내용을 반영해 시트 4개를 추가했습니다.
+   09 DSC·CLB 확장 계획(2027·2028) / 10 품목별 HS코드·통관 현황 / 11 직소싱 품목 계획 / 12 간단 업무 설문
+ - 검토 담당: 조직 김인수·이한상, 직소싱·통관 이한상, 창고·운송 물류운영팀(담당 확정 후 반영)
+
+2. 회신 일정(제안): 1차 12/9(수) ★ 항목, 보완 12/11(금)
+
+3. 출장 전 준비 분담(안)
+ - 이한상: HS코드 사전심사 조사(태국 절차, 말레이시아 운영 방식), 직소싱 표준 프로세스
+ - 김인수·이한상: 말레이시아 등 유사 법인 물류조직 벤치마크
+ - 물류운영팀: CDC 용량·운송비·CJ 계약 자료 분석
+
+4. 확인 부탁드릴 것
+ - 물류운영팀 출장자 확정 시점
+ - 본부장님·실장님 출장 계획보고 일정(12/10 목 제안)
+
+법인 발송용 메일 초안도 함께 정리해 두었으니 편하게 수정해서 사용해 주세요.
+
+감사합니다.
+이한상 드림</div>
+  </div>
+
+  <div class="card">
+    <div class="mailhead"><h2>메일 2. 김태현 팀장님께 — 사전자료 요청 (김인수님 발송안)</h2><button class="copy" data-c="m2">본문 복사</button></div>
+    <div class="h" style="font-size:13px;color:var(--sub);margin-bottom:6px">받는 사람: 김태현 · 참조: 문성민, 정훈식, 이한상 · 첨부: 취합양식_v4.xlsx</div>
+<div class="mail" id="m2">김태현 팀장님, 안녕하세요. 본사 글로벌SCM팀 김인수입니다.
+
+오늘 화상회의에서 시간 내어 주셔서 감사합니다. 논의한 내용을 정리하고, 출장 전에 필요한 자료를 요청드립니다.
+
+1. 출장 일정·인원
+ - 12/13(일) 출발, 12/14(월)~12/18(금) 현장 진행 (항공권 확정 후 다시 안내드리겠습니다)
+ - 출장자: 김인수, 이한상, 물류운영팀 1명(선정 중)
+ - 마지막 날 이용준 법인장님께 결과를 간단히 보고드리는 자리를 부탁드립니다.
+
+2. 아젠다별 진행 범위
+ - 아젠다 1(조직·인력): 말레이시아 등 유사 법인과 비교한 객관적 가이던스
+ - 아젠다 2(물류 네트워크): 현재·예측 물동량 기반 개략 로드맵
+ - 아젠다 3(직소싱): 수입관리 표준 프로세스, HS코드 사전심사 안내, 출시 준비 절차
+
+3. 요청 자료: 첨부 양식(한·태 병기)
+ - 1차 12/9(수) ★ 항목, 보완 12/11(금)까지 부탁드립니다.
+ - 기존 엑셀·시스템 자료가 있으면 그대로 보내 주시고, 없는 항목만 양식에 적어 주시면 됩니다.
+ - 회의에서 말씀하신 DSC·CLB 확장 계획(2027·2028)은 09번 시트 또는 별도 자료로 주셔도 됩니다.
+ - 12번 간단 설문은 LC팀 직원분들이 각자 15분 정도면 작성할 수 있는 분량이며, 평가 목적이 아닙니다.
+
+4. 현장 일정 협의
+ - D1 착수 회의, 방나 CDC·CJ 방문, 직소싱 담당자 워크숍(D3 예정) 참석자 조율을 부탁드립니다.
+
+출장 기간이 짧아 사전 준비가 중요한 만큼, 바쁘시더라도 협조 부탁드립니다.
+궁금한 점은 저에게 말씀 주시면 바로 확인하겠습니다.
+
+감사합니다.
+김인수 드림</div>
+  </div>
+</section>
+
+<!-- ===== ⑥ 현장 일정 ===== -->
+<section class="tab" id="t6">
+  <h2 class="st">현장 일정 (안) — 12/14(월) ~ 12/18(금)</h2>
+  <div class="lead">D1 착수 회의로 범위와 기대를 다시 맞추고, D2~D3 아젠다별 확인 · 워크숍, D4 정리, <b>D5 이용준 법인장 결과보고</b>로 마무리해요.</div>
+  <div class="p"><h3>일정표</h3><div class="b"><div class="tbl"><table>
+    <tr><th>일자</th><th>공동</th><th>김인수 · 이한상 (아젠다 1 · 3)</th><th>물류운영팀 (아젠다 2)</th><th>산출물</th></tr>
+    <tr><td class="br">12/13 일</td><td>출발</td><td colspan="2">이동, 저녁 3인 사전 점검</td><td>—</td></tr>
+    <tr><td class="br">D1 12/14 월</td><td>착수 회의, 범위 · 기대 확인</td><td>팀장 · 담당자 인터뷰, 설문 결과 확인</td><td>방나 CDC 실사 (구역별 점유 · 대형품)</td><td>확인할 가설 확정</td></tr>
+    <tr><td class="br">D2 12/15 화</td><td>—</td><td>직소싱 사례 리뷰 (지연 · 결항 · C/O 구분)</td><td>CJ 미팅, DSC · CLB 배송 동행</td><td>원인 분리표, 현 구조 진단</td></tr>
+    <tr><td class="br">D3 12/16 수</td><td>직소싱 워크숍</td><td>표준 프로세스 · Gate, <b>HS 사전심사 안내</b>, 출시 준비 절차</td><td>권역별 운송비 · B급 분석, 로드맵 초안</td><td>아젠다 3 프로세스안</td></tr>
+    <tr><td class="br">D4 12/17 목</td><td>결과 정리</td><td>벤치마크 비교 · 가이던스 정리</td><td>단계별 로드맵 · 전환 기준 정리</td><td>보고 자료 초안</td></tr>
+    <tr><td class="br">D5 12/18 금</td><td><b>법인장 결과보고</b></td><td colspan="2">결과 보고, 후속 담당 · 기한 합의 (공동) → 밤 출발 또는 19일 귀국</td><td>결과 보고서</td></tr>
+  </table></div></div></div>
+  <div class="cols2">
+    <div class="p"><h3>이한상 현장 질문</h3><div class="b"><ol>
+      <li>(지연 사례를 보며) 결항 · 태풍 영향과 벤더 선지연은 각각 며칠이었나?</li>
+      <li>지연을 언제 처음 알았고, 누구에게 언제 보고했나?</li>
+      <li>C/O 오류는 어느 단계에서 발견됐고, 선적 전에 누가 확인할 수 있었나?</li>
+      <li>신제품 HS코드는 누가 · 언제 정하고, 세관 이의를 받은 적이 있나?</li>
+      <li>마사지 소파 골든샘플 이후 출시까지 수입 · 규제 일정은 누가 챙기나?</li>
+    </ol></div></div>
+    <div class="p"><h3>공통 확인 (조직)</h3><div class="b"><ol>
+      <li>설문에서 가장 시간이 많이 드는 업무는 실제로 무엇인가?</li>
+      <li>한 명이 빠지면 멈추는 업무는?</li>
+      <li>CJ에 넘길 수 있는데 내부에 남은 업무는?</li>
+      <li>후임 채용 JD에 규제 업무(HS · C/O · 대관)가 들어가 있나?</li>
+      <li>센터장님이 가장 먼저 덜고 싶은 업무는?</li>
+    </ol></div></div>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="fb">본 문서는 코웨이(주)의 자산으로 지정된 수신자 외 타인 열람 및 유출 시 산업 스파이로 간주될 수 있으며, 민·형사상의 책임을 질 수 있습니다.</div></footer>
+
+<script>
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+    window.scrollTo({top:0});
+  });
+});
+document.querySelectorAll('.copy').forEach(b=>{
+  b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.c);
+    try{await navigator.clipboard.writeText(el.innerText);}catch(e){
+      const r=document.createRange();r.selectNodeContents(el);
+      const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();
+    }
+    const o=b.textContent;b.textContent='복사됨 ✓';setTimeout(()=>b.textContent=o,1500);
+  });
+});
+</script>
+</body>
+</html>
