@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해외법인 S&OP · Executive Report</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{
+  --bg:#f2f4f6; --card:#ffffff; --card-2:#f9fafb; --line:#e5e8eb;
+  --text:#191f28; --text-2:#4e5968; --text-3:#8b95a1; --text-4:#b0b8c1;
+  --blue:#3182f6; --blue-soft:#e8f3ff; --blue-ink:#1b64da;
+  --red:#f04452; --red-soft:#ffeeee; --red-ink:#d22030;
+  --green:#00a661; --green-soft:#e5f8ef;
+  --orange:#fe9800; --orange-soft:#fff3e0;
+  --shadow:0 1px 2px rgba(0,27,55,.04),0 4px 16px rgba(0,27,55,.04);
+  --seg:#e5e8eb; --seg-on:#ffffff;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101013; --card:#1c1c21; --card-2:#24242b; --line:#2e2e36;
+  --text:#f2f3f5; --text-2:#b8bec7; --text-3:#858b94; --text-4:#5c6169;
+  --blue:#4c94ff; --blue-soft:#17263d; --blue-ink:#7db1ff;
+  --red:#ff5c69; --red-soft:#3a1c20; --red-ink:#ff8a93;
+  --green:#28c07e; --green-soft:#14302a;
+  --orange:#ffad33; --orange-soft:#3a2b14;
+  --shadow:none; --seg:#24242b; --seg-on:#3a3a44;
+}}
+:root[data-theme="dark"]{
+  --bg:#101013; --card:#1c1c21; --card-2:#24242b; --line:#2e2e36;
+  --text:#f2f3f5; --text-2:#b8bec7; --text-3:#858b94; --text-4:#5c6169;
+  --blue:#4c94ff; --blue-soft:#17263d; --blue-ink:#7db1ff;
+  --red:#ff5c69; --red-soft:#3a1c20; --red-ink:#ff8a93;
+  --green:#28c07e; --green-soft:#14302a;
+  --orange:#ffad33; --orange-soft:#3a2b14;
+  --shadow:none; --seg:#24242b; --seg-on:#3a3a44;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-size:15px;line-height:1.6;letter-spacing:-.01em;font-feature-settings:"tnum";-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+
+/* ── Top bar ── */
+.topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid transparent;transition:border-color .2s}
+.topbar.scrolled{border-bottom-color:var(--line)}
+.topbar-in{max-width:1120px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.brand b{font-size:15px;font-weight:700}
+.brand span{font-size:12px;color:var(--text-3)}
+.seg{margin-left:auto;display:flex;background:var(--seg);border-radius:12px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:14px;font-weight:600;color:var(--text-3);background:none;border:0;border-radius:9px;padding:7px 16px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+.seg button[aria-selected="true"]{background:var(--seg-on);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.icon-btn{font:inherit;font-size:13px;font-weight:600;color:var(--text-2);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+.icon-btn:hover{background:var(--card-2)}
+
+main{max-width:1120px;margin:auto;padding:32px 24px 64px}
+.panel{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
+
+/* ── Hero ── */
+.hero{margin:8px 0 28px}
+.eyebrow{font-size:14px;font-weight:600;color:var(--blue);margin:0 0 10px}
+.hero h1{font-size:40px;line-height:1.28;font-weight:700;letter-spacing:-.035em;margin:0}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero h1 em.good{color:var(--blue)}
+.hero .sub{font-size:17px;color:var(--text-2);margin:12px 0 0}
+
+/* ── Cards ── */
+.card{background:var(--card);border-radius:24px;padding:28px;box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:20px}
+.card-h h2{font-size:19px;font-weight:700;letter-spacing:-.02em;margin:0}
+.card-h .meta{font-size:13px;color:var(--text-3);white-space:nowrap}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(3,1fr);margin-bottom:16px}
+.kpis.four{grid-template-columns:repeat(4,1fr)}
+.kpi{padding:24px 26px}
+.kpi .label{font-size:14px;font-weight:500;color:var(--text-2)}
+.kpi .value{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin:8px 0 12px}
+.kpi .value small{font-size:17px;font-weight:600;margin-left:3px;color:var(--text-2)}
+.kpi .value.red{color:var(--red)} .kpi .value.blue{color:var(--blue)}
+.kpi .foot{font-size:13px;color:var(--text-3);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.pill{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:7px;white-space:nowrap}
+.pill.up{background:var(--red-soft);color:var(--red-ink)}
+.pill.down{background:var(--blue-soft);color:var(--blue-ink)}
+.pill.flat{background:var(--card-2);color:var(--text-2)}
+.pill.ok{background:var(--green-soft);color:var(--green)}
+.pill.warn{background:var(--orange-soft);color:var(--orange)}
+
+.two{grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-bottom:16px}
+.three{grid-template-columns:repeat(3,1fr);margin-bottom:16px}
+
+/* ── Chart ── */
+.chart{position:relative;height:280px;margin:0 -6px}
+.chart svg{display:block;width:100%;height:100%;overflow:visible}
+.chart .grid-l{stroke:var(--line);stroke-width:1}
+.chart .axis-t{fill:var(--text-3);font-size:12px;font-family:inherit}
+.chart .line{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .target{stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 5;opacity:.75}
+.chart .target-t{fill:var(--red);font-size:12px;font-weight:600;font-family:inherit}
+.chart .last-dot{fill:var(--blue);stroke:var(--card);stroke-width:3}
+.chart .last-t{fill:var(--text);font-size:15px;font-weight:700;font-family:inherit}
+.chart .guide{stroke:var(--text-4);stroke-width:1}
+.chart .hover-dot{fill:var(--card);stroke:var(--blue);stroke-width:2.5}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--card);font-size:13px;font-weight:600;padding:7px 11px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s}
+.tip span{display:block;font-size:11.5px;font-weight:500;opacity:.7}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--text-3);margin-top:12px}
+.legend i{display:inline-block;width:14px;height:0;border-top:2.5px solid var(--blue);vertical-align:middle;margin-right:6px}
+.legend i.dash{border-top:2px dashed var(--red)}
+
+/* ── Rank list (목표 초과) ── */
+.rank{list-style:none;margin:0;padding:0}
+.rank li{padding:16px 0;border-top:1px solid var(--line)}
+.rank li:first-child{border-top:0;padding-top:4px}
+.rank .row1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.rank .name{font-size:16px;font-weight:600}
+.rank .name small{display:block;font-size:12.5px;font-weight:500;color:var(--text-3)}
+.rank .amt{font-size:17px;font-weight:700;text-align:right;white-space:nowrap}
+.rank .amt small{font-size:13px;font-weight:500;color:var(--text-3);margin-left:2px}
+.track{position:relative;height:8px;border-radius:8px;background:var(--card-2);margin:12px 0 10px;overflow:visible}
+.track .fill{position:absolute;inset:0 auto 0 0;border-radius:8px;background:var(--blue)}
+.track .over{position:absolute;top:0;bottom:0;border-radius:0 8px 8px 0;background:var(--red)}
+.track .goal{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);border-radius:2px}
+.rank .row2{display:flex;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--text-3);align-items:center}
+.rank .row2 .gl{margin-right:auto}
+
+/* ── Driver cards ── */
+.driver .tag{font-size:13px;font-weight:600;color:var(--text-3);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.driver .big{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.25}
+.driver .big small{font-size:15px;font-weight:600;color:var(--text-2);margin-left:3px}
+.driver .big.up{color:var(--red)} .driver .big.down{color:var(--blue)}
+.driver .title{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.35}
+.driver p{font-size:14px;color:var(--text-2);margin:14px 0 0;line-height:1.7}
+.driver p b{color:var(--text);font-weight:600}
+.section-t{font-size:22px;font-weight:700;letter-spacing:-.025em;margin:40px 0 16px}
+.section-t span{font-size:14px;font-weight:500;color:var(--text-3);margin-left:8px;letter-spacing:0}
+
+/* ── Aging ── */
+.aging{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.aging h3{font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.35;margin:0 0 10px}
+.aging p{font-size:14.5px;color:var(--text-2);margin:0}
+.astats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.astat{background:var(--card-2);border-radius:18px;padding:20px}
+.astat .l{font-size:13px;color:var(--text-3);font-weight:500}
+.astat .v{font-size:28px;font-weight:700;letter-spacing:-.03em;margin-top:4px}
+.astat .v small{font-size:14px;font-weight:600;color:var(--text-2);margin-left:2px}
+.gauge{grid-column:1/-1;background:var(--card-2);border-radius:18px;padding:18px 20px}
+.gauge .gt{display:flex;justify-content:space-between;font-size:13px;color:var(--text-2);font-weight:500}
+.gauge .gt b{font-weight:700;color:var(--text)}
+.gbar{position:relative;height:10px;background:var(--line);border-radius:10px;margin-top:12px}
+.gbar .f{position:absolute;inset:0 auto 0 0;border-radius:10px}
+.gbar .m{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--text)}
+.gbar .ml{position:absolute;top:16px;transform:translateX(-50%);font-size:11.5px;color:var(--text-3);white-space:nowrap}
+
+/* ── Bridge ── */
+.bridge{display:flex;flex-direction:column;gap:18px;margin-top:4px}
+.br .bt{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--text-2);font-weight:500}
+.br .bt b{font-size:17px;color:var(--text);font-weight:700}
+.br .bt b.up{color:var(--red)}
+.br .bt span small{display:block;font-size:12px;color:var(--text-3);font-weight:400}
+.bbar{position:relative;height:28px;margin-top:8px;background:var(--card-2);border-radius:8px}
+.bbar i{position:absolute;top:0;bottom:0;border-radius:8px}
+.bbar i.base{background:var(--text-4)}
+.bbar i.inc{background:var(--red)}
+.bbar i.tot{background:var(--blue)}
+.split{margin-top:24px}
+.split .bt{font-size:14px;font-weight:600;color:var(--text)}
+.sbar{display:flex;gap:3px;height:28px;margin:10px 0 14px}
+.sbar i{border-radius:6px}
+.sleg{display:grid;gap:12px}
+.sleg>div{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text-2)}
+.sleg b{color:var(--text);font-weight:700;margin-right:4px}
+.sleg em{font-style:normal;font-weight:600;color:var(--text-3);margin-left:4px}
+.sleg small{display:block;font-size:12px;color:var(--text-3)}
+.sw{width:10px;height:10px;border-radius:3px;margin-top:6px;flex:none}
+.card.fill{display:flex;flex-direction:column}
+.card.fill .chart{flex:1;min-height:260px;height:auto}
+.bridge-sum{margin-top:6px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--text-3)}
+
+/* ── Table ── */
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{font-size:12.5px;font-weight:600;color:var(--text-3);text-align:right;padding:0 0 10px;border-bottom:1px solid var(--line)}
+td{padding:16px 0;text-align:right;border-bottom:1px solid var(--line);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+td .u{display:block;font-size:12px;color:var(--text-3);font-weight:500}
+
+.note{font-size:12.5px;color:var(--text-3);margin-top:28px;line-height:1.8}
+
+/* ── Responsive ── */
+@media (max-width:960px){
+  .two{grid-template-columns:1fr}
+  .kpis.four{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:720px){
+  .topbar-in{flex-wrap:wrap;padding:10px 16px;gap:10px}
+  .seg{order:3;width:100%;margin:0}
+  .seg button{flex:1;padding:8px 6px;font-size:13.5px}
+  .icon-btn{margin-left:auto}
+  main{padding:20px 16px 48px}
+  .hero h1{font-size:28px}
+  .hero .sub{font-size:15px}
+  .kpis,.three{grid-template-columns:1fr}
+  .kpis.four{grid-template-columns:1fr 1fr}
+  .kpis.four .kpi .value{font-size:24px}
+  .card{padding:22px 20px;border-radius:20px}
+  .kpi{padding:20px}
+  .kpi .value{font-size:28px}
+  .chart{height:220px}
+  .aging{grid-template-columns:1fr;gap:20px}
+  .section-t{font-size:19px;margin-top:32px}
+  .section-t span{display:block;margin:4px 0 0}
+}
+@media print{
+  body{background:#fff}
+  .topbar{position:static;backdrop-filter:none}
+  .seg,.icon-btn{display:none}
+  .panel[hidden]{display:block!important}
+  .panel{break-before:page;animation:none}
+  .panel:first-of-type{break-before:auto}
+  .card{box-shadow:none;border:1px solid #e5e8eb;break-inside:avoid}
+}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Executive report */
+:root{color-scheme:light;--bg:#f5f7fa;--card:#fff;--card-2:#f5f7fa;--line:#e7ebf1;--text:#182230;--text-2:#526174;--text-3:#6e7d90;--text-4:#abb6c5;--blue:#2463eb;--blue-soft:#edf3ff;--blue-ink:#2057c9;--red:#d95056;--red-soft:#fff0f0;--red-ink:#ba343c;--green:#16816d;--green-soft:#eaf7f2;--orange:#a96c16;--orange-soft:#fff6e7;--shadow:none;--seg:#f1f4f8;--seg-on:#fff}
+:root[data-theme=dark]{color-scheme:light;--bg:#f5f7fa;--card:#fff;--card-2:#f5f7fa;--line:#e7ebf1;--text:#182230;--text-2:#526174;--text-3:#6e7d90;--text-4:#abb6c5;--blue:#2463eb;--blue-soft:#edf3ff;--blue-ink:#2057c9;--red:#d95056;--red-soft:#fff0f0;--red-ink:#ba343c;--shadow:none}
+body{font-size:15px;line-height:1.65;letter-spacing:-.025em;background:var(--bg)}
+button{touch-action:manipulation} [hidden]{display:none!important}
+.topbar{background:#fff;border-bottom:1px solid var(--line);backdrop-filter:none}
+.topbar-in{max-width:1328px;min-height:78px;padding:0 32px;gap:28px}
+.brand{flex-direction:row;align-items:center;gap:12px;line-height:1.4}.brand b{font-size:16px;letter-spacing:-.04em}.brand span{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#718096}
+.brand-copy{display:flex;flex-direction:column;gap:1px}.brand-mark{width:34px;height:34px;display:grid;place-items:center;background:#2463eb;color:#fff;border-radius:11px;font-size:19px;font-weight:750;letter-spacing:-.08em}
+.seg{align-self:stretch;align-items:stretch;background:none;padding:0;gap:28px;border-radius:0;margin-right:auto;margin-left:36px}
+.seg button{position:relative;font-size:14px;padding:0 2px;color:var(--text-3);border-radius:0;box-shadow:none!important}
+.seg button[aria-selected=true]{color:var(--blue);background:none}.seg button[aria-selected=true]:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--blue);border-radius:3px 3px 0 0}
+.report-date{font-size:12px;color:var(--text-2);white-space:nowrap}.report-date b{font-weight:650;color:var(--text);margin-left:9px}
+.icon-btn{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:8px;font-size:12px}.icon-btn svg{width:15px;height:15px}
+main{max-width:1328px;padding:32px 32px 60px}
+.hero{position:relative;margin:0 0 28px;padding:0 0 27px;border-bottom:1px solid #dde3eb}
+.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:650;color:var(--text-3);margin-bottom:13px}
+.hero h1{font-size:36px;line-height:1.35;letter-spacing:-.055em;font-weight:720;max-width:950px}.hero h1 em{color:var(--text)}
+.hero .sub{font-size:14px;line-height:1.7;color:var(--text-2);margin-top:11px;max-width:960px}
+.hero-state{position:absolute;right:0;top:1px;display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--text-2);background:#fff;padding:5px 10px;border:1px solid var(--line);border-radius:99px}.hero-state:before{content:'';height:6px;width:6px;background:#d95056;border-radius:50%}
+.grid{gap:18px}.kpis{margin-bottom:24px}.kpis.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{border-radius:16px;padding:25px 26px;border:1px solid var(--line);box-shadow:0 2px 3px #162a4502}
+.kpi{position:relative;overflow:hidden;padding:21px 25px 20px;min-height:157px}.kpi:has(.value.red){background:#fff;border-color:#efdddd}.kpi:has(.value.red):before{content:'';position:absolute;inset:22px auto 22px 0;width:3px;background:var(--red);border-radius:0 3px 3px 0}
+.kpi .label{font-size:13px;color:var(--text-2);font-weight:550}.kpi .value{font-size:38px;line-height:1.2;letter-spacing:-.045em;margin:9px 0 15px;font-weight:720}.kpi .value small{font-size:15px;font-weight:500;color:var(--text-3);margin-left:6px}.kpi .foot{font-size:11.5px;color:var(--text-3);gap:7px}.pill{font-size:11px;padding:2px 6px;border-radius:5px;font-weight:600}
+.two{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-bottom:20px;gap:20px}.card-h{margin-bottom:20px;align-items:center}.card-h h2{font-size:17px;font-weight:700;letter-spacing:-.035em}.card-h .meta{font-size:11px}
+.card.fill .chart{min-height:300px}.chart .line{stroke-width:3}.chart .axis-t{font-size:11px;fill:#78879a}.chart .grid-l{stroke:#eef1f5}.chart .target{stroke:#9aa7b8;stroke-dasharray:4 5}.chart .target-t{fill:#738196;font-size:11px}.chart .last-t{font-size:14px}.legend{font-size:11px;gap:18px;margin-top:15px}.legend i.dash{border-color:#9aa7b8}
+.rank li{padding:15px 0}.rank .name{font-size:14px}.rank .name small{font-size:11px}.rank .amt{font-size:18px;font-weight:650}.rank .amt small{font-size:11px}.track{height:6px;margin:11px 0}.track .fill{background:#dbe7ff}.track .over{background:#df777b}.track .goal{background:#8e9aab;width:1.5px}.rank .row2{font-size:11px}.rank .row2 .pill{font-size:10px;padding:2px 5px}
+.section-t{display:flex;align-items:center;gap:10px;margin:35px 0 15px;font-size:19px;font-weight:700;letter-spacing:-.035em}.section-t:before{content:'';height:15px;width:3px;background:var(--blue);border-radius:2px}.section-t span{font-size:12px;color:var(--text-3);font-weight:400;margin-left:2px}
+.three{gap:18px}.driver{padding:23px 25px}.driver .tag{font-size:12px;margin-bottom:10px;font-weight:600;color:var(--text-2)}.driver .big{font-size:30px;font-weight:680}.driver .big small{font-size:13px}.driver p{font-size:13px;line-height:1.8;margin-top:12px;color:var(--text-2)}.driver .title{font-size:20px;line-height:1.4}
+.aging{padding:30px;grid-template-columns:1.1fr 1fr;gap:45px}.aging h3{font-size:23px;line-height:1.5;margin-bottom:10px;letter-spacing:-.04em}.aging p{font-size:13px;line-height:1.9;max-width:460px}.astat{padding:15px 18px;border-radius:10px;background:#f5f7fa}.astat .l{font-size:11px}.astat .v{font-size:27px}.astat .v small{font-size:12px}.gauge{padding:14px 18px 8px;border-radius:10px}.gauge .gt{font-size:11px}.gbar{height:6px}.aging .pill{margin-bottom:10px!important}
+.br .bt{font-size:13px}.bbar{height:22px}.sbar{height:20px}.sleg>div{font-size:13px}.sleg small{font-size:11px}.split .bt{font-size:13px}.bridge-sum{font-size:11px}
+th{font-size:11px}td{font-size:14px;padding:20px 0}td .u{font-size:10px}.note{display:flex;justify-content:space-between;gap:20px;border-top:1px solid #dde3eb;padding-top:18px;font-size:11px;color:var(--text-3);margin-top:35px}.note b{font-size:10px;font-weight:600;letter-spacing:.11em;white-space:nowrap}
+.report-insight{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid #dce6fa;border-radius:10px;background:#eef4ff;margin:0 0 24px;color:#38557c;font-size:13px;line-height:1.65}.report-insight .insight-label{color:#2156b6;font-size:10px;font-weight:750;letter-spacing:.06em;white-space:nowrap;border-right:1px solid #ccdaf3;padding-right:14px}.report-insight b{font-weight:650;color:#25466e}
+@media(min-width:1100px){.card.fill .chart{min-height:310px}.kpis.four .value{font-size:34px}}
+@media(max-width:1050px){.brand span{display:none}.report-date{display:none}.seg{margin-left:auto;margin-right:0;gap:20px}.topbar-in{gap:24px}.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.card{padding:22px}.kpi{padding:20px}.kpi .value{font-size:33px}.hero h1{font-size:32px}.hero-state{position:static;margin-top:15px}.kpis.four{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.topbar-in{padding:12px 18px 0;gap:12px;flex-wrap:wrap;min-height:auto}.brand span{display:block;font-size:8px}.brand-mark{width:30px;height:30px;border-radius:9px}.brand b{font-size:14px}.icon-btn{margin-left:auto}.seg{order:3;width:100%;margin:0;gap:20px;min-height:43px}.seg button{padding:8px 3px 12px;flex:1;font-size:13px}.topbar{position:sticky}main{padding:25px 18px 40px}.hero{padding-bottom:20px;margin-bottom:20px}.eyebrow{font-size:10px}.hero h1{font-size:28px;line-height:1.4}.hero .sub{font-size:13px}.hero-state{display:none}.two{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi{padding:15px 12px;min-height:145px;border-radius:12px}.kpi .label{font-size:11px}.kpi .value{font-size:25px;margin:10px 0}.kpi .value small{font-size:10px;margin-left:3px}.kpi .foot{font-size:10px;line-height:1.6;gap:4px}.kpi .pill{font-size:9px}.kpis.four{grid-template-columns:1fr 1fr}.kpis.four .value{font-size:28px}.card{border-radius:13px}.card.fill .chart{min-height:250px}.three{grid-template-columns:1fr;gap:10px}.driver{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}.driver .tag{margin:0}.driver .big{grid-row:2;grid-column:1;margin-top:6px}.driver p{grid-column:2;grid-row:1 / 3;margin:0;font-size:12px}.driver .title{grid-column:1;grid-row:2;font-size:17px;margin-top:6px}.section-t{font-size:18px;flex-wrap:wrap;gap:7px;margin-top:28px}.section-t span{font-size:11px}.aging{grid-template-columns:1fr;gap:22px;padding:23px}.aging h3{font-size:22px}.report-insight{padding:12px 14px;font-size:12px;align-items:flex-start;gap:10px}.report-insight .insight-label{padding-right:10px;font-size:9px;margin-top:3px}.note{display:block;font-size:10px}.note b{display:block;margin-bottom:7px}}
+@media(max-width:380px){.kpis{grid-template-columns:1fr}.kpi{min-height:auto;display:grid;grid-template-columns:1fr 1fr;align-items:center}.kpi .value{grid-row:1 / 3;grid-column:2;text-align:right}.kpi .foot{grid-column:1}.brand span{display:none}}
+@media print{.topbar{position:static}.seg,.icon-btn,.hero-state{display:none}.topbar-in{min-height:50px}.report-date{display:block}.panel[hidden]{display:block!important}.hero h1{font-size:27px}.card{box-shadow:none}.kpi .value{font-size:28px}.two{grid-template-columns:1.4fr 1fr}.aging{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr)}.report-insight{print-color-adjust:exact}main{padding:20px 0}.panel{break-before:page}.panel:first-of-type{break-before:auto}.note{font-size:9px}}
+
+
+/* Horizontal report navigation */
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+.topbar{flex:none;position:relative;z-index:30}
+main{flex:1;min-height:0;width:100%;max-width:none;padding:0;margin:0;position:relative}
+.panel{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;animation:none}
+.panel[hidden]{display:none!important}.panel::-webkit-scrollbar{display:none}
+.report-page{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#d6dde7 transparent}
+.page-inner{width:min(100%,1328px);min-height:100%;margin:auto;padding:32px 32px 108px}
+.page-heading{margin:3px 0 27px;padding-bottom:20px;border-bottom:1px solid #dde3eb}
+.page-heading .page-index{font-size:11px;letter-spacing:.12em;color:var(--blue);font-weight:700}
+.page-heading h2{margin:7px 0 0;font-size:31px;line-height:1.3;letter-spacing:-.05em;font-weight:720}
+.report-page .section-t:first-of-type{margin-top:0}
+.report-page .hero{margin-top:0}
+.report-page .grid.two:last-child{margin-bottom:0}
+.report-page .card.fill .chart{min-height:clamp(240px,38vh,390px)}
+.report-page:has(.hero) .page-inner{display:flex;flex-direction:column;justify-content:center;max-width:1200px;padding-bottom:110px}
+.report-page:has(.hero) .hero{margin-bottom:28px;padding-bottom:29px}
+.report-page:has(.hero) .hero h1{font-size:clamp(32px,3.4vw,48px)}
+.report-page:has(.hero) .kpis{margin-bottom:22px}
+.report-page:has(.hero) .kpi{min-height:180px;padding:26px 29px}
+.report-page:has(.hero) .kpi .value{font-size:42px}
+.report-page:has(.hero) .report-insight{margin-bottom:0;padding:19px 21px}
+.report-page .aging{margin-top:18px}
+.report-page .driver{min-height:180px}
+.report-page .three{margin-bottom:22px}
+.report-page .section-t{margin-top:30px}
+.report-page .section-t:first-child{margin-top:0}
+main>.note{display:none}
+.pager{flex:none;position:fixed;z-index:40;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:7px 9px;background:#fff;border:1px solid #e2e8f1;border-radius:13px;box-shadow:0 12px 34px #1b33501f,0 2px 8px #1b33500a}
+.pager button{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:37px;border:0;background:transparent;border-radius:8px;padding:0 12px;color:var(--text);font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
+.pager button:hover:not(:disabled){background:#edf3ff;color:var(--blue)}.pager button:disabled{opacity:.35;cursor:default}
+.pager svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pager .divider{height:20px;width:1px;background:var(--line);margin:0 6px}
+.pager .page-counter{min-width:54px;text-align:center;font-size:12px;color:var(--text-2);font-weight:600;font-variant-numeric:tabular-nums}
+.pager .next-section{background:var(--blue);color:#fff}.pager .next-section:hover:not(:disabled){background:var(--blue-ink);color:#fff}
+.pager .page-dots{display:flex;align-items:center;gap:6px;padding:0 7px}.pager .page-dots button{width:7px;height:7px;min-width:7px;border-radius:100%;padding:0;background:#cdd7e5;transition:background .2s,width .2s}.pager .page-dots button[aria-current=true]{width:21px;border-radius:7px;background:var(--blue)}
+@media(max-width:760px){.page-inner{padding:22px 18px 100px}.page-heading{margin:4px 0 20px;padding-bottom:15px}.page-heading h2{font-size:23px}.report-page:has(.hero) .page-inner{display:block;padding-bottom:110px}.report-page:has(.hero) .hero h1{font-size:29px}.report-page:has(.hero) .kpi{padding:16px 12px;min-height:146px}.report-page:has(.hero) .kpi .value{font-size:25px}.report-page:has(.hero) .report-insight{padding:13px 14px}.report-page .three{margin-bottom:16px}.report-page .driver{min-height:0}.report-page .card.fill .chart{min-height:230px}.pager{bottom:12px;padding:5px;max-width:calc(100% - 24px)}.pager button{height:36px;padding:0 8px;font-size:11px}.pager .page-dots{gap:5px;padding:0 2px}.pager .divider{margin:0 2px}.pager .page-counter{min-width:40px;font-size:11px}}
+@media(max-height:650px) and (min-width:761px){.page-inner{padding-top:22px;padding-bottom:90px}.report-page:has(.hero) .page-inner{justify-content:flex-start}.report-page:has(.hero) .kpi{min-height:150px}.report-page:has(.hero) .hero h1{font-size:34px}.report-page .card.fill .chart{min-height:230px}}
+@media print{html,body{height:auto;overflow:visible;display:block}main{display:block}.panel,.panel[hidden]{height:auto;display:block!important;overflow:visible;scroll-snap-type:none}.report-page{height:auto;overflow:visible;display:block;break-after:page}.page-inner,.report-page:has(.hero) .page-inner{display:block;min-height:0;padding:18px 0 10px}.pager{display:none}.report-page:has(.hero) .kpi{min-height:0}.report-page:has(.hero) .kpi .value{font-size:31px}}
+
+</style>
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">s.</div><div class="brand-copy"><b>해외법인 S&amp;OP</b><span>Operations intelligence</span></div></div>
+    <nav class="seg" role="tablist" aria-label="보고서 구분">
+      <button role="tab" id="t-env" aria-controls="env" aria-selected="true" data-panel="env">환경가전</button>
+      <button role="tab" id="t-hc" aria-controls="hc" aria-selected="false" data-panel="hc">홈케어</button>
+      <button role="tab" id="t-log" aria-controls="log" aria-selected="false" data-panel="log">물류·SCFI</button>
+    </nav>
+    <div class="report-date">실적 기준<b>2026. 10</b></div><button class="icon-btn" onclick="window.print()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg>PDF 저장</button>
+  </div>
+</header>
+
+<main>
+
+<!-- ═════════════ 환경가전 ═════════════ -->
+<section class="panel" id="env" role="tabpanel" aria-labelledby="t-env">
+<div class="report-page" data-page="1"><div class="page-inner">
+  <div class="hero">
+    <p class="eyebrow">환경가전 · 2026년 10월</p>
+    <h1>재고 2,317억원, 목표 대비 36% 초과</h1>
+    <p class="sub">6월 이후 재고 증가세 지속. 말련·미국 시판·태국이 목표 초과분의 85%를 차지합니다.</p><span class="hero-state">목표 초과 · 관리 필요</span>
+  </div>
+
+  <div class="grid kpis">
+    <div class="card kpi"><div class="label">전체 재고</div><div class="value num">2,317<small>억원</small></div><div class="foot"><span class="pill up">▲ 34억</span>전월 대비</div></div>
+    <div class="card kpi"><div class="label">목표 대비 초과</div><div class="value red num">+611<small>억원</small></div><div class="foot"><span class="pill flat">목표 1,706억</span>초과율 36%</div></div>
+    <div class="card kpi"><div class="label">재고 회전월수</div><div class="value num">4.5<small>개월</small></div><div class="foot"><span class="pill flat">목표 3.7개월</span>전월과 동일</div></div>
+  </div>
+
+  <div class="report-insight"><span class="insight-label">KEY INSIGHT</span><span><b>우선 점검</b> 말련·미국 시판·태국의 초과 재고는 합계 522억원입니다. 법인별 공급·판매 계획을 우선 점검합니다.</span></div></div></div>
+<div class="report-page" data-page="2"><div class="page-inner"><div class="page-heading"><span class="page-index">환경가전 / 02</span><h2>재고 추이와 초과 법인</h2></div><div class="grid two">
+    <div class="card fill">
+      <div class="card-h"><h2>올해 재고 흐름</h2><span class="meta">1–10월 · 억원</span></div>
+      <div class="chart" data-chart="env"></div>
+      <div class="legend"><span><i></i>월말 재고</span><span><i class="dash"></i>목표 1,706억</span></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>목표 초과 법인</h2><span class="meta">10월 · 억원</span></div>
+      <ul class="rank" data-rank="env"></ul>
+    </div>
+  </div>
+
+  </div></div>
+<div class="report-page" data-page="3"><div class="page-inner"><div class="page-heading"><span class="page-index">환경가전 / 03</span><h2>재고 변동과 장기 재고</h2></div><h2 class="section-t">이번 달 달라진 점<span>전월 대비 재고 증감</span></h2>
+  <div class="grid three">
+    <article class="card driver"><div class="tag">미국 시판</div><div class="big up num">+27<small>억원</small></div><p>당월 재고 <b>368억</b><br>주요 모델 판매 감소로 회전월수 증가</p></article>
+    <article class="card driver"><div class="tag">인니</div><div class="big up num">+25<small>억원</small></div><p>당월 재고 <b>138억</b><br>SNI 대응을 위한 선행 재고 확보</p></article>
+    <article class="card driver"><div class="tag">말련</div><div class="big down num">−32<small>억원</small></div><p>당월 재고 <b>1,182억</b><br>헤이즈 영향으로 판매가 늘며 재고 감소</p></article>
+  </div>
+
+  <h2 class="section-t">장기 재고<span>1년 이상 보유 재고</span></h2>
+  <div class="card aging">
+    <div>
+      <span class="pill ok" style="margin-bottom:12px">목표 이내</span>
+      <h3>장기 재고 6억원 감소<br>부진율 4%, 목표 이내</h3>
+      <p>1년 이상 재고가 전월보다 6억원 감소했습니다. 부진율 4%로 목표 5% 이내를 유지하고 있습니다.</p>
+    </div>
+    <div class="astats">
+      <div class="astat"><div class="l">1년 이상 재고</div><div class="v num">85<small>억원</small></div></div>
+      <div class="astat"><div class="l">전월 대비</div><div class="v num" style="color:var(--blue)">−6<small>억원</small></div></div>
+      <div class="gauge"><div class="gt"><span>부진율</span><span><b>4%</b> / 목표 5%</span></div>
+        <div class="gbar"><span class="f" style="width:40%;background:var(--green)"></span><span class="m" style="left:50%"></span></div><div style="height:14px"></div></div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ═════════════ 홈케어 ═════════════ -->
+<section class="panel" id="hc" role="tabpanel" aria-labelledby="t-hc" hidden>
+<div class="report-page" data-page="1"><div class="page-inner">
+  <div class="hero">
+    <p class="eyebrow">홈케어 · 2026년 10월</p>
+    <h1>홈케어 재고는 보합, 장기 재고 비중은 19%</h1>
+    <p class="sub">총량은 전월과 유사한 수준. 장기 재고 비중은 목표 14%보다 5%p 높습니다.</p><span class="hero-state">장기 재고 · 점검 필요</span>
+  </div>
+
+  <div class="grid kpis">
+    <div class="card kpi"><div class="label">전체 재고</div><div class="value num">293<small>억원</small></div><div class="foot"><span class="pill down">▼ 1억</span>전월 294억 대비</div></div>
+    <div class="card kpi"><div class="label">목표 대비 초과</div><div class="value red num">+17<small>억원</small></div><div class="foot"><span class="pill flat">목표 276억</span>초과율 6%</div></div>
+    <div class="card kpi"><div class="label">1년 이상 재고</div><div class="value num">56<small>억원</small></div><div class="foot"><span class="pill down">▼ 3억</span>비중 19% · 목표 14%</div></div>
+  </div>
+
+  <div class="report-insight"><span class="insight-label">KEY INSIGHT</span><span><b>집중 관리</b> 말련 페블체어·안마베드 장기 재고가 합계 42억원으로, 전체 장기 재고 56억원의 75%입니다.</span></div></div></div>
+<div class="report-page" data-page="2"><div class="page-inner"><div class="page-heading"><span class="page-index">홈케어 / 02</span><h2>재고 추이와 초과 품목</h2></div><div class="grid two">
+    <div class="card fill">
+      <div class="card-h"><h2>올해 재고 흐름</h2><span class="meta">1–10월 · 억원</span></div>
+      <div class="chart" data-chart="hc"></div>
+      <div class="legend"><span><i></i>월말 재고</span><span><i class="dash"></i>목표 276억</span></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>목표 초과 품목</h2><span class="meta">10월 · 억원</span></div>
+      <ul class="rank" data-rank="hc"></ul>
+    </div>
+  </div>
+
+  </div></div>
+<div class="report-page" data-page="3"><div class="page-inner"><div class="page-heading"><span class="page-index">홈케어 / 03</span><h2>재고 변동과 장기 재고</h2></div><h2 class="section-t">이번 달 달라진 점<span>현황판 원인 기록 기준</span></h2>
+  <div class="grid three">
+    <article class="card driver"><div class="tag">말련 · 재고 감소</div><div class="big down num">−3<small>억원</small></div><p>에어컨 비수기 공급 감소<br>SENNO PLUS 판매 증가와 공급 확대</p></article>
+    <article class="card driver"><div class="tag">태국 · 재고 증가</div><div class="big up num">+1<small>억원</small></div><p>안마의자 안전재고 유지<br>마인플러스 공급 통제 필요</p></article>
+    <article class="card driver"><div class="tag">회전월수 목표 초과 <span class="pill warn">점검 필요</span></div><div class="big num">10<small>/ 19개 모델</small></div><p>태국 페블체어 <b>15.9개월</b><br>말련 SENNO <b>8.1개월</b></p></article>
+  </div>
+
+  <h2 class="section-t">장기 재고<span>1년 이상 보유 재고</span></h2>
+  <div class="card aging">
+    <div>
+      <span class="pill up" style="margin-bottom:12px">목표 초과</span>
+      <h3>장기 재고 3억원 감소<br>비중은 목표 대비 +5%p</h3>
+      <p>1년 이상 재고 56억원으로 전월보다 3억원 감소했습니다. 장기 재고 비율은 19%로 사업계획 목표 14%보다 5%p 높습니다.</p>
+    </div>
+    <div class="astats">
+      <div class="astat"><div class="l">말련 페블체어</div><div class="v num">24<small>억원</small></div><div class="l" style="margin-top:4px">100% 장기</div></div>
+      <div class="astat"><div class="l">말련 안마베드</div><div class="v num">18<small>억원</small></div><div class="l" style="margin-top:4px">100% 장기</div></div>
+      <div class="gauge"><div class="gt"><span>장기 재고 비율</span><span><b style="color:var(--red)">19%</b> / 목표 14%</span></div>
+        <div class="gbar"><span class="f" style="width:63.3%;background:var(--red)"></span><span class="m" style="left:46.7%"></span></div><div style="height:14px"></div></div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ═════════════ 물류·SCFI ═════════════ -->
+<section class="panel" id="log" role="tabpanel" aria-labelledby="t-log" hidden>
+<div class="report-page" data-page="1"><div class="page-inner">
+  <div class="hero">
+    <p class="eyebrow">물류 · 2026년 10월</p>
+    <h1>물동량 +6.7%, 물류비 +17.7%</h1>
+    <p class="sub">물류비 증가액 4.5억원 중 62%는 FEU당 단가 상승에서 발생했습니다.</p><span class="hero-state">물류 단가 · 상승</span>
+  </div>
+
+  <div class="grid kpis four">
+    <div class="card kpi"><div class="label">물동량</div><div class="value num">619<small>FEU</small></div><div class="foot"><span class="pill up">▲ 6.7%</span>전월 580</div></div>
+    <div class="card kpi"><div class="label">물류비</div><div class="value red num">29.9<small>억원</small></div><div class="foot"><span class="pill up">▲ 17.7%</span>전월 25.4억</div></div>
+    <div class="card kpi"><div class="label">FEU당 물류비</div><div class="value num">484<small>만원</small></div><div class="foot"><span class="pill up">▲ 10.3%</span>전월 대비</div></div>
+    <div class="card kpi"><div class="label">SCFI 종합</div><div class="value num">3,633<small>pt</small></div><div class="foot"><span class="pill down">▼ 1.46%</span>11/6 발표</div></div>
+  </div>
+
+  <div class="report-insight"><span class="insight-label">KEY INSIGHT</span><span><b>비용 점검</b> 물류비 증가분 중 단가 효과는 2.79억원입니다. 물동량 효과 1.71억원과 분리해 확인합니다.</span></div></div></div>
+<div class="report-page" data-page="2"><div class="page-inner"><div class="page-heading"><span class="page-index">물류·SCFI / 02</span><h2>물동량과 비용</h2></div><div class="grid two">
+    <div class="card fill">
+      <div class="card-h"><h2>올해 물동량 흐름</h2><span class="meta">1–10월 · FEU</span></div>
+      <div class="chart" data-chart="feu"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>물류비 증감 분해</h2><span class="meta">억원</span></div>
+      <div class="bridge">
+        <div class="br"><div class="bt"><span>9월 물류비</span><b class="num">25.4</b></div><div class="bbar"><i class="base" style="left:0;width:84.9%"></i></div></div>
+        <div class="br"><div class="bt"><span>10월 물류비</span><b class="num">29.9</b></div><div class="bbar"><i class="tot" style="left:0;width:84.9%"></i><i class="inc" style="left:84.9%;width:15.1%;border-radius:0 8px 8px 0"></i></div></div>
+      </div>
+      <div class="split">
+        <div class="bt"><span>증가액 4.50억원의 구성</span></div>
+        <div class="sbar"><i style="width:38%;background:var(--orange)"></i><i style="width:62%;background:var(--red)"></i></div>
+        <div class="sleg">
+          <div><span class="sw" style="background:var(--orange)"></span><div><b class="num">+1.71억</b> 물동량 효과 <em>38%</em><small>580 → 619 FEU</small></div></div>
+          <div><span class="sw" style="background:var(--red)"></span><div><b class="num">+2.79억</b> 단가 효과 <em>62%</em><small>FEU당 484만원 · +10.3%</small></div></div>
+        </div>
+      </div>
+      <div class="bridge-sum">해상운임과 내륙운송비 포함</div>
+    </div>
+  </div>
+
+  </div></div>
+<div class="report-page" data-page="3"><div class="page-inner"><div class="page-heading"><span class="page-index">물류·SCFI / 03</span><h2>SCFI 운임 동향</h2></div><h2 class="section-t">SCFI 운임 동향<span>11월 6일 발표 · 전망 검토 11월 9일</span></h2>
+  <div class="grid two">
+    <div class="card fill">
+      <div class="card-h"><h2>SCFI 종합지수</h2><span class="meta">2026년 주간 · pt</span></div>
+      <div class="chart" data-chart="scfi"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>주요 항로 운임</h2><span class="meta">2026-11-06</span></div>
+      <table>
+        <thead><tr><th>항로</th><th>운임</th></tr></thead>
+        <tbody>
+          <tr><td>미서안</td><td class="num">$7,381<span class="u">USD / FEU</span></td></tr>
+          <tr><td>미동안</td><td class="num">$9,857<span class="u">USD / FEU</span></td></tr>
+          <tr><td>동남아</td><td class="num">$1,159<span class="u">USD / TEU</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  </div></div>
+<div class="report-page" data-page="4"><div class="page-inner"><div class="page-heading"><span class="page-index">물류·SCFI / 04</span><h2>향후 점검 사항</h2></div><h2 class="section-t">앞으로 지켜볼 것</h2>
+  <div class="grid three">
+    <article class="card driver"><div class="tag">운임 방향 <span class="pill down">하락</span></div><div class="title">하방 압력 우세</div><p>비수기 수요 둔화와 가용 선복 회복으로 미주·북유럽 운임 하락. 11월 중순 인상안 반영 여부와 감편 규모가 단기 변수입니다.</p></article>
+    <article class="card driver"><div class="tag">공급 · 항만 <span class="pill warn">주의</span></div><div class="title">회복 속의 병목</div><p>수에즈 복항은 공급 확대 요인이지만, 수에즈·희망봉 경유 선박이 동시에 도착하면 유럽 항만 혼잡이 커질 수 있어요.</p></article>
+    <article class="card driver"><div class="tag">미국 서안 <span class="pill up">11/20</span></div><div class="title">항만 노조 협상 주시</div><p>LA·롱비치 항만 보안노조 협상 기한이 연장돼 파업은 유예 상태예요. 결렬 시 연말 화물 처리 차질이 우려됩니다.</p></article>
+  </div>
+</div></div>
+</section>
+
+<footer class="note"><b>S&amp;OP / OCTOBER 2026</b><span>첨부 리포트 수치 기준 · 금액 억원, 물동량 FEU, SCFI pt · 일부 수치는 반올림 표기<br>항로 운임: 미주 USD/FEU · 동남아 USD/TEU · 차트에 마우스를 올리면 세부 수치를 확인할 수 있습니다.</span></footer>
+</main>
+<div class="pager" role="group" aria-label="페이지 이동"><button id="page-prev" aria-label="이전 페이지"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>이전</span></button><div class="divider"></div><div class="page-dots" id="page-dots" aria-label="현재 탭의 페이지"></div><span class="page-counter" id="page-counter" aria-live="polite"></span><div class="divider"></div><button id="page-next" aria-label="다음 페이지"><span>다음</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+
+<script>
+/* ───────── 데이터 ───────── */
+const M10=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월'];
+const SCFI_D=['01.09','01.16','01.23','01.30','02.06','02.13','02.27','03.06','03.13','03.20','03.27','04.03','04.10','04.17','04.24','04.30','05.08','05.15','05.22','05.29','06.05','06.12','06.18','06.26','07.03','07.10','07.17','07.24','07.31','08.07','08.14','08.21','08.31','09.04','09.11','09.18','09.25','09.29','10.08','10.15','10.22','10.29','11.05'];
+const SCFI_V=[1647.4,1574.1,1457.9,1316.8,1266.6,1251.5,1333.1,1489.2,1710.3,1707.0,1826.8,1855.0,1890.8,1886.5,1875.3,1911.4,1954.2,2140.7,2218.2,2571.7,2726.5,2985.2,3121.7,3239.6,3326.9,3184.8,3080.3,3062.9,3206.0,3276.1,3355.2,3409.6,3509.5,3590.1,3662.2,3687.8,3686.6,3662.3,3664.1,3679.6,3681.3,3687.3,3633.4];
+const CHARTS={
+  env:{labels:M10,values:[1900,1929,1894,1822,1867,2079,2195,2197,2283,2317],target:1706,unit:'억원',dec:0,targetLabel:'목표'},
+  hc:{labels:M10,values:[260.7,269.6,297.6,251.2,242.2,235.1,246.1,275.3,294.0,292.5],target:276,unit:'억원',dec:1,targetLabel:'목표'},
+  feu:{labels:M10,values:[445.5,413,410.5,620,526,642,728,494,580,619],unit:'FEU',dec:0,zero:true},
+  scfi:{labels:SCFI_D,values:SCFI_V,unit:'pt',dec:1,zero:true,tickEvery:8,dense:true}
+};
+const RANKS={
+  env:[['말련','',924,1214,1182],['미국 시판','',220,341,368],['태국','',204,323,320],['인니','',81,113,138]],
+  hc:[['말련','침대',48,57,58],['말련','안마의자(구)',51,47,54],['태국','안마의자',16,18,21],['태국','에어컨',6,11,10]]
+};
+
+const fmt=(v,d=0)=>v.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);parent&&parent.appendChild(n);return n}
+function niceStep(range,count){const raw=range/count,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+
+/* ───────── 라인 차트 ───────── */
+function drawChart(host){
+  const c=CHARTS[host.dataset.chart],W=host.clientWidth,H=host.clientHeight;
+  if(!W)return;
+  host.innerHTML='';
+  const narrow=W<480,pad={l:narrow?40:48,r:narrow?40:56,t:30,b:30};
+  const vals=c.values.concat(c.target!=null?[c.target]:[]);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  const span=hi-lo;lo=c.zero?0:lo-span*.25;hi=hi+span*.18;
+  const step=niceStep(hi-lo,4);lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const x=i=>pad.l+(W-pad.l-pad.r)*i/(c.values.length-1);
+  const y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${c.labels[0]}–${c.labels.at(-1)} 추이, 최근 ${fmt(c.values.at(-1),c.dec)}${c.unit}`},host);
+  const gid='g'+host.dataset.chart;
+  const defs=el('defs',{},svg),lg=el('linearGradient',{id:gid,x1:0,y1:0,x2:0,y2:1},defs);
+  el('stop',{offset:'0%',style:'stop-color:var(--blue);stop-opacity:.18'},lg);
+  el('stop',{offset:'100%',style:'stop-color:var(--blue);stop-opacity:0'},lg);
+  for(let v=lo;v<=hi+1e-9;v+=step){
+    el('line',{class:'grid-l',x1:pad.l,x2:W-pad.r,y1:y(v),y2:y(v)},svg);
+    el('text',{class:'axis-t',x:pad.l-10,y:y(v)+4,'text-anchor':'end'},svg).textContent=fmt(v);
+  }
+  const every=c.tickEvery||(narrow?3:1);
+  c.labels.forEach((l,i)=>{if(i%every===0||i===c.labels.length-1){if(c.tickEvery&&i!==c.labels.length-1&&c.labels.length-1-i<every*.6)return;el('text',{class:'axis-t',x:x(i),y:H-6,'text-anchor':'middle'},svg).textContent=l}});
+  const pts=c.values.map((v,i)=>[x(i),y(v)]);
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  el('path',{d:`${d} L${x(c.values.length-1)} ${y(lo)} L${x(0)} ${y(lo)} Z`,fill:`url(#${gid})`},svg);
+  if(c.target!=null){
+    el('line',{class:'target',x1:pad.l,x2:W-pad.r,y1:y(c.target),y2:y(c.target)},svg);
+    el('text',{class:'target-t',x:pad.l+6,y:y(c.target)+16},svg).textContent=`${c.targetLabel} ${fmt(c.target)}`;
+  }
+  const line=el('path',{class:'line',d},svg);
+  const len=line.getTotalLength();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!host.dataset.drawn){
+    line.style.strokeDasharray=len;line.style.strokeDashoffset=len;
+    line.getBoundingClientRect();line.style.transition='stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)';line.style.strokeDashoffset=0;
+    host.dataset.drawn=1;
+  }
+  const last=pts.at(-1);
+  el('circle',{class:'last-dot',cx:last[0],cy:last[1],r:6},svg);
+  el('text',{class:'last-t',x:last[0],y:last[1]-14,'text-anchor':'middle'},svg).textContent=fmt(c.values.at(-1),c.dec===1&&c.unit==='pt'?0:c.dec);
+  // hover
+  const guide=el('line',{class:'guide',y1:pad.t,y2:H-pad.b,visibility:'hidden'},svg);
+  const hd=el('circle',{class:'hover-dot',r:5,visibility:'hidden'},svg);
+  const tip=document.createElement('div');tip.className='tip';host.appendChild(tip);
+  const move=e=>{
+    const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;
+    let i=Math.round((px-pad.l)/(W-pad.l-pad.r)*(c.values.length-1));i=Math.max(0,Math.min(c.values.length-1,i));
+    const [cx,cy]=pts[i];
+    guide.setAttribute('x1',cx);guide.setAttribute('x2',cx);guide.setAttribute('visibility','visible');
+    hd.setAttribute('cx',cx);hd.setAttribute('cy',cy);hd.setAttribute('visibility','visible');
+    const prev=i?c.values[i-1]:null,diff=prev!=null?c.values[i]-prev:null;
+    tip.innerHTML=`<span>${c.dense?'2026.'+c.labels[i]:'2026년 '+c.labels[i]}</span>${fmt(c.values[i],c.dec)} ${c.unit}${diff!=null?` <span style="display:inline;margin-left:4px">${diff>=0?'▲':'▼'} ${fmt(Math.abs(diff),c.dec)}</span>`:''}`;
+    const tx=Math.max(70,Math.min(r.width-70,cx*r.width/W));
+    tip.style.left=tx+'px';tip.style.top=(cy*r.height/H-12)+'px';tip.style.opacity=1;
+  };
+  svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);
+  svg.addEventListener('pointerleave',()=>{guide.setAttribute('visibility','hidden');hd.setAttribute('visibility','hidden');tip.style.opacity=0});
+}
+
+/* ───────── 목표 초과 리스트 ───────── */
+function drawRank(ul){
+  const rows=RANKS[ul.dataset.rank],max=Math.max(...rows.map(r=>Math.max(r[2],r[4])))*1.04;
+  ul.innerHTML=rows.map(([n,sub,goal,prev,now])=>{
+    const over=now-goal,mom=now-prev,gw=goal/max*100,nw=now/max*100;
+    const momCls=mom>0?'up':mom<0?'down':'flat',momTxt=mom===0?'변동 없음':(mom>0?'▲ ':'▼ ')+fmt(Math.abs(mom));
+    return `<li><div class="row1"><div class="name">${sub?`${sub}<small>${n}</small>`:n}</div><div class="amt num">${fmt(now)}<small>억</small></div></div>
+      <div class="track" role="img" aria-label="목표 ${goal}억 대비 ${now}억"><span class="fill" style="width:${gw}%"></span><span class="over" style="left:${gw}%;width:${nw-gw}%"></span><span class="goal" style="left:calc(${gw}% - 1px)"></span></div>
+      <div class="row2"><span class="gl num">목표 ${fmt(goal)}억</span><span class="pill up num">목표 +${fmt(over)}</span><span class="pill ${momCls} num">전월 ${momTxt}</span></div></li>`;
+  }).join('');
+}
+
+/* ───────── 탭과 페이지 이동 ───────── */
+const tabs=[...document.querySelectorAll('[role="tab"]')];
+const panels=Object.fromEntries(tabs.map(t=>[t.dataset.panel,document.getElementById(t.dataset.panel)]));
+const prevBtn=document.getElementById('page-prev'),nextBtn=document.getElementById('page-next');
+const counter=document.getElementById('page-counter'),dots=document.getElementById('page-dots');
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let activeKey='env',activePage=0,animationLock=false;
+function pages(){return [...panels[activeKey].querySelectorAll('.report-page')]}
+function refreshPager(){
+  const all=pages(),last=activePage===all.length-1,tabIndex=tabs.findIndex(t=>t.dataset.panel===activeKey),following=tabs[tabIndex+1];
+  counter.textContent=(activePage+1)+' / '+all.length;
+  prevBtn.disabled=activePage===0;
+  nextBtn.disabled=last&&!following;
+  nextBtn.classList.toggle('next-section',!!(last&&following));
+  nextBtn.querySelector('span').textContent=last&&following?'다음: '+following.textContent:'다음';
+  nextBtn.setAttribute('aria-label',last&&following?following.textContent+' 보고서로 이동':'다음 페이지');
+  [...dots.children].forEach((b,i)=>b.setAttribute('aria-current',String(i===activePage)));
+  all[activePage].querySelectorAll('.chart').forEach(c=>{if(c.clientWidth)drawChart(c)});
+}
+function show(key,focus=false){
+  const tab=tabs.find(t=>t.dataset.panel===key)||tabs[0];activeKey=tab.dataset.panel;activePage=0;
+  tabs.forEach(t=>{const selected=t===tab;t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1;panels[t.dataset.panel].hidden=!selected});
+  if(focus)tab.focus();history.replaceState(null,'','#'+activeKey);
+  const panel=panels[activeKey];panel.scrollTo({left:0,behavior:'instant'});panel.querySelectorAll('.report-page').forEach(p=>p.scrollTop=0);
+  dots.innerHTML=pages().map((_,i)=>'<button aria-label="'+(i+1)+'번째 페이지" type="button"></button>').join('');
+  [...dots.children].forEach((b,i)=>b.addEventListener('click',()=>go(i)));
+  refreshPager();
+}
+function go(index){
+  const all=pages();if(index<0)return;
+  if(index>=all.length){const nextTab=tabs[tabs.findIndex(t=>t.dataset.panel===activeKey)+1];if(nextTab)show(nextTab.dataset.panel);return}
+  activePage=index;all[index].scrollTop=0;
+  panels[activeKey].scrollTo({left:index*panels[activeKey].clientWidth,behavior:reduceMotion.matches?'instant':'smooth'});
+  refreshPager();
+}
+prevBtn.addEventListener('click',()=>go(activePage-1));nextBtn.addEventListener('click',()=>go(activePage+1));
+tabs.forEach((tab,i)=>{tab.addEventListener('click',()=>show(tab.dataset.panel));tab.addEventListener('keydown',e=>{const j=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:-1;if(j>=0){e.preventDefault();show(tabs[j].dataset.panel,true)}})});
+for(const panel of Object.values(panels)){panel.addEventListener('scroll',()=>{if(panel.hidden||animationLock)return;const next=Math.max(0,Math.min(panel.querySelectorAll('.report-page').length-1,Math.round(panel.scrollLeft/Math.max(1,panel.clientWidth))));if(next!==activePage){activePage=next;refreshPager()}},{passive:true})}
+document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[role="tablist"]'))return;if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();go(activePage+1)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(activePage-1)}});
+document.querySelectorAll('[data-rank]').forEach(drawRank);
+const ro=new ResizeObserver(entries=>{for(const entry of entries){if(entry.target.clientWidth&&entry.target.closest('.report-page')===pages()[activePage])drawChart(entry.target)}});
+document.querySelectorAll('.chart').forEach(c=>ro.observe(c));
+addEventListener('resize',()=>{panels[activeKey].scrollLeft=activePage*panels[activeKey].clientWidth;refreshPager()});
+addEventListener('beforeprint',()=>Object.values(panels).forEach(p=>{p.hidden=false;p.querySelectorAll('.chart').forEach(drawChart)}));
+addEventListener('afterprint',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>
