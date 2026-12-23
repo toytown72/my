@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือการใช้งาน Smart Coway</title>
+<!-- Fonts: IBM Plex Sans Thai (Thai + Latin), Noto Serif Thai (Warm Paper theme preview), Pretendard as Latin fallback -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --font:"IBM Plex Sans Thai",Pretendard,-apple-system,"Leelawadee UI",Tahoma,sans-serif;
+  --serif:"Noto Serif Thai",serif;
+  --blue:#2563EB;--blue2:#1D4FD8;--blue-soft:#EEF3FF;--blue-line:#D6E2FF;
+  --cw:#00A6E2;--cw-soft:#E6F6FC;
+  --ink:#0F172A;--ink2:#475569;--ink3:#94A3B8;--line:#E2E8F0;--line2:#EEF2F6;
+  --bg:#F7F9FC;--amber:#B45309;--amber-soft:#FFF7EA;--green:#15803D;--green-soft:#EAF7EF;--red:#DC2626;
+  --mx:50%;--my:50%;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+/* Thai has no spaces between words: use normal line breaking */
+body{word-break:normal;overflow-wrap:break-word;line-break:auto;line-height:1.6}
+code,.mono{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere;word-break:normal}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* light that follows the mouse + floating background */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(520px circle at var(--mx) var(--my),rgba(37,99,235,.10),transparent 65%)}
+.blob{position:fixed;border-radius:50%;filter:blur(70px);opacity:.55;z-index:0;pointer-events:none;animation:float 18s ease-in-out infinite}
+.blob.a{width:460px;height:460px;background:#DCE8FF;left:-120px;top:-120px}
+.blob.b{width:380px;height:380px;background:#D9F3FC;right:-100px;bottom:-120px;animation-delay:-6s}
+@keyframes float{50%{transform:translate(60px,40px) scale(1.08)}}
+
+/* top bar */
+.top{position:fixed;left:0;right:0;top:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;z-index:5}
+.brand{display:flex;align-items:center;font-weight:800;font-size:17px;letter-spacing:-.3px;white-space:nowrap}
+.brand img{height:.925em;vertical-align:-.205em;margin-right:.32em}
+.brand span{color:var(--ink3);font-weight:500;margin-left:10px;font-size:13px}
+.count{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px}
+.count b{color:var(--ink)}
+.toc-btn{border:1px solid var(--line);background:rgba(255,255,255,.8);backdrop-filter:blur(6px);border-radius:999px;padding:7px 14px;font-size:12.5px}
+.toc-btn:hover{border-color:var(--blue);color:var(--blue)}
+.progress{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--cw));z-index:6;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+
+/* slides */
+.deck{position:fixed;inset:0;z-index:1}
+.slide{position:absolute;inset:0;display:flex;align-items:center;padding:84px 56px 92px;opacity:0;pointer-events:none;
+  transform:translateX(70px) scale(.985);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);overflow-y:auto}
+.slide.on{opacity:1;pointer-events:auto;transform:none}
+.slide.past{transform:translateX(-70px) scale(.985)}
+.in{max-width:1180px;margin:auto;width:100%;display:grid;grid-template-columns:1fr 1.08fr;gap:60px;align-items:center}
+.in.one{grid-template-columns:1fr}
+.r{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*85ms + 120ms)}
+.slide.on .r{opacity:1;transform:none}
+
+.tagline{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue-line);border-radius:999px;padding:6px 13px}
+.tagline i{font-style:normal;color:var(--ink3);font-weight:500}
+h1{font-size:56px;line-height:1.3;letter-spacing:-.5px;margin:22px 0 18px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--blue),var(--cw));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:36px;line-height:1.35;letter-spacing:-.3px;margin:14px 0 12px;font-weight:800}
+h2 small{display:block;font-size:15px;color:var(--ink3);font-weight:600;letter-spacing:0;margin-bottom:6px}
+.lead{font-size:16.5px;line-height:1.75;color:var(--ink2);margin:0 0 16px;max-width:560px}
+.lead b{color:var(--ink)}
+
+/* step list: hovering highlights the matching part of the picture */
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:8px 14px 8px 56px;border-radius:12px;border:1px solid transparent;
+  transition:background .25s,border-color .25s,transform .25s;font-size:15px;line-height:1.7;color:var(--ink2)}
+ol.steps li::before{content:counter(s);position:absolute;left:14px;top:7px;width:28px;height:28px;border-radius:50%;background:#fff;border:1.5px solid var(--blue-line);color:var(--blue);
+  display:grid;place-items:center;font-weight:800;font-size:13px;transition:.25s}
+ol.steps li b{color:var(--ink)}
+ol.steps li:hover,ol.steps li.hot{background:#fff;border-color:var(--blue-line);transform:translateX(6px);box-shadow:0 6px 22px rgba(37,99,235,.08)}
+ol.steps li:hover::before,ol.steps li.hot::before{background:var(--blue);border-color:var(--blue);color:#fff}
+.k{display:inline-block;background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 7px;font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.q{color:var(--blue);font-weight:700}
+.note{margin-top:12px;display:flex;gap:10px;align-items:flex-start;background:var(--amber-soft);border:1px solid #F4DFB5;border-radius:12px;padding:12px 15px;font-size:13.5px;line-height:1.65;color:#6B4A12}
+.note.blue{background:var(--blue-soft);border-color:var(--blue-line);color:#1E3A8A}
+.note svg{flex:none;margin-top:2px}
+
+/* mock screens */
+.art{position:relative;perspective:1200px}
+.tilt{transition:transform .35s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d;will-change:transform}
+.win{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px rgba(15,23,42,.04),0 24px 60px rgba(15,23,42,.10);overflow:hidden}
+.wbar{height:38px;display:flex;align-items:center;gap:7px;padding:0 14px;border-bottom:1px solid var(--line2);background:#FBFCFE}
+.wbar i{width:10px;height:10px;border-radius:50%;background:#E2E8F0}
+.wbar i:nth-child(1){background:#FCA5A5}.wbar i:nth-child(2){background:#FCD34D}.wbar i:nth-child(3){background:#86EFAC}
+.url{margin-left:12px;flex:1;height:24px;border-radius:7px;background:#F1F5F9;display:flex;align-items:center;padding:0 10px;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden}
+.wbody{padding:18px}
+[data-k]{transition:outline-color .25s,box-shadow .25s,background .25s,transform .25s;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
+[data-k].hl{outline-color:var(--blue);box-shadow:0 0 0 7px rgba(37,99,235,.13);background-color:var(--blue-soft)!important;transform:scale(1.02)}
+.tap{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 0 rgba(37,99,235,.5);animation:tap 1.8s infinite;pointer-events:none}
+@keyframes tap{0%{box-shadow:0 0 0 0 rgba(37,99,235,.45)}70%{box-shadow:0 0 0 18px rgba(37,99,235,0)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}
+.float-card{position:absolute;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 15px;box-shadow:0 18px 40px rgba(15,23,42,.12);font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.float-card b{display:block;color:var(--ink);font-size:22px;font-weight:800;letter-spacing:-.5px}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.cards.c4{grid-template-columns:repeat(4,1fr)}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,border-color .3s;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-6px);box-shadow:0 18px 44px rgba(37,99,235,.12);border-color:var(--blue-line)}
+.card::after{content:"";position:absolute;inset:0;background:radial-gradient(260px circle at var(--cx,50%) var(--cy,50%),rgba(37,99,235,.08),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover::after{opacity:1}
+.card .ic{width:44px;height:44px;border-radius:12px;background:var(--blue-soft);display:grid;place-items:center;color:var(--blue);margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:16.5px;letter-spacing:-.3px}
+.card p{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.7}
+.card .n{position:absolute;right:18px;top:16px;font-size:30px;font-weight:800;color:var(--line2)}
+svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* flow diagram */
+.flow svg{width:100%;height:auto;overflow:visible}
+.flow .dash{stroke-dasharray:6 7;animation:dash 1.4s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-26}}
+.flow .node{transition:transform .3s;transform-box:fill-box;transform-origin:center;cursor:default}
+.flow .node:hover{transform:scale(1.07)}
+
+/* step map */
+.road{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.road .grp{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;transition:.3s}
+.road .grp:hover{transform:translateY(-6px);box-shadow:0 18px 44px rgba(37,99,235,.12)}
+.road .grp h3{margin:0 0 4px;font-size:17px}
+.road .grp small{color:var(--ink3);font-size:12.5px}
+.road ul{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.road li{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink2);padding:9px 11px;border-radius:10px;background:var(--bg);cursor:pointer;transition:.2s}
+.road li:hover{background:var(--blue-soft);color:var(--blue)}
+.road li span{width:24px;height:24px;border-radius:7px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:11.5px;font-weight:800;color:var(--blue);flex:none}
+
+/* sheet mock */
+.sheet{display:grid;grid-template-columns:40px 92px repeat(4,1fr);font-size:11.5px;border-top:1px solid var(--line2)}
+.sheet div{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:6px 7px;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2);background:#fff}
+.sheet .hd{background:#F8FAFC;color:var(--ink3);text-align:center;font-weight:600}
+.sheet .sec{background:#EEF3FF;color:var(--blue);font-weight:800}
+.sheet .lb{font-weight:700;color:var(--ink)}
+.menu{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.14);padding:6px;font-size:12.5px;min-width:170px}
+.menu div{padding:8px 11px;border-radius:7px;color:var(--ink2)}
+.menu div.on{background:var(--blue-soft);color:var(--blue);font-weight:700}
+
+/* editor mock */
+.ed{display:grid;grid-template-columns:150px 1fr;min-height:300px}
+.ed .side{border-right:1px solid var(--line2);padding:12px;background:#FBFCFE;font-size:12px}
+.ed .side .t{display:flex;justify-content:space-between;align-items:center;color:var(--ink3);font-weight:700;margin-bottom:8px}
+.ed .side .t b{width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--blue)}
+.ed .file{padding:7px 9px;border-radius:7px;color:var(--ink2);margin-bottom:3px}
+.ed .file.on{background:var(--blue-soft);color:var(--blue);font-weight:700}
+.ed .code{padding:14px 16px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.85;color:#334155;white-space:pre;overflow:hidden}
+.ed .code .c{color:#94A3B8}.ed .code .s{color:#0E7C3A}.ed .code .kw{color:#7C3AED}
+.tb{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line2);font-size:12px;color:var(--ink2)}
+.tb .b{border:1px solid var(--line);border-radius:7px;padding:4px 10px;background:#fff;white-space:nowrap}
+.tb .b.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.tb .sp{flex:1}
+
+/* dialog mock */
+.dlg{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.14);padding:18px;font-size:12.5px;color:var(--ink2);line-height:1.6}
+.dlg h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
+.dlg .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.dlg .bt{border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff;font-weight:600;white-space:nowrap}
+.dlg .bt.p{background:var(--blue);color:#fff;border-color:var(--blue)}
+.dlg .lnk{color:var(--blue);text-decoration:underline;font-weight:600}
+.stack{display:grid;gap:14px}
+.stack .dlg:nth-child(2){margin-left:34px}.stack .dlg:nth-child(3){margin-left:68px}
+.row2{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line2)}
+.sel{border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:#fff;color:var(--ink);font-weight:600}
+
+/* app mock */
+.app .hero{padding:4px 2px 14px}
+.app .hero b{font-size:20px;letter-spacing:0;display:block;line-height:1.45}
+.app .hero b span{color:var(--ink3)}
+.app .bx{display:grid;grid-template-columns:110px 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.app .dt{background:var(--blue-soft);padding:12px;font-size:11px;line-height:1.5;color:var(--ink2)}
+.app .dt b{display:block;font-size:34px;color:var(--blue);line-height:1.1;font-weight:800}
+.app .mn{padding:12px 14px;font-size:11.5px;color:var(--ink2)}
+.app .mn strong{display:block;font-size:14px;color:var(--ink);margin-bottom:8px}
+.app .go{display:inline-block;background:var(--blue);color:#fff;border-radius:8px;padding:7px 12px;font-weight:700;font-size:11.5px}
+.app .st{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
+.app .st div{padding:10px 12px;border-right:1px solid var(--line2);font-size:10.5px;color:var(--ink2)}
+.app .st div:last-child{border-right:0}
+.app .st b{display:block;font-size:19px;color:var(--ink);margin-top:3px}
+.app .ck{margin-top:12px;background:var(--amber-soft);border:1px solid #F4DFB5;border-radius:10px;padding:9px 12px;font-size:11px;color:#6B4A12}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:12px}
+.days .d{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:10.5px;min-height:150px}
+.days .d.today{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.days .d b{display:block;font-size:13px;margin-bottom:6px}
+.days .e{background:var(--bg);border-radius:6px;padding:5px 6px;margin-top:4px;color:var(--ink2);display:flex;gap:5px;line-height:1.35}
+.days .e.p{background:var(--blue-soft);color:#1E3A8A}
+.days .e.done{color:var(--ink3);text-decoration:line-through}
+.days .e i{width:10px;height:10px;border:1.5px solid #CBD5E1;border-radius:3px;flex:none;margin-top:2px;background:#fff}
+.days .e.done i{background:var(--blue);border-color:var(--blue)}
+.form{display:grid;grid-template-columns:1fr .7fr 2fr .7fr auto;gap:6px;font-size:10.5px}
+.form div{border:1px solid var(--line);border-radius:7px;padding:6px 8px;color:var(--ink3);white-space:nowrap;overflow:hidden}
+.form .add{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+
+/* W badge, month-week chips, mini month */
+.wb{display:inline-flex;align-items:center;background:var(--blue);color:#fff;border-radius:5px;padding:1px 7px;font-weight:800;font-size:.85em;line-height:1.5}
+.mc{border:1px solid #F6E3BC;background:#FFF8EC;color:#B45309;border-radius:999px;padding:2px 8px;font-weight:600}
+.mc.done{opacity:.6;text-decoration:line-through}
+.mm{display:grid;grid-template-columns:34px repeat(5,1fr);gap:2px;text-align:center}
+.mm span{padding:3px 0;border-radius:4px}
+.mm .h{color:var(--ink3);font-weight:600}
+.mm .w{background:var(--blue-soft);color:var(--blue);font-weight:800}
+.mm .w.now{background:var(--blue);color:#fff}
+.mm .t{outline:1.5px solid var(--blue);color:var(--blue);font-weight:800}
+
+/* charts */
+.chart-box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 14px;box-shadow:0 24px 60px rgba(15,23,42,.08)}
+.chart-box h4{margin:0 0 4px;font-size:15px}
+.chart-box small{color:var(--ink3);font-size:12px}
+.chart-box .cv{position:relative;height:300px;margin-top:10px}
+
+/* theme preview: same theme tokens as the app */
+.tm{--m-bg:#fff;--m-page:none;--m-sur:#fff;--m-line:#E7EAF0;--m-ink:#111827;--m-ink3:#8A93A3;--m-acc:#2563EB;--m-soft:#EEF3FF;--m-btn:#2563EB;--m-on:#fff;--m-r:14px;--m-head:var(--font);--m-span:#8A93A3;
+  background:var(--m-bg);background-image:var(--m-page);color:var(--m-ink);border:1px solid var(--line);border-radius:16px;padding:16px 18px 18px;
+  box-shadow:0 24px 60px rgba(15,23,42,.14);transition:background-color .45s,color .45s}
+.tm *{transition:background-color .45s,color .45s,border-color .45s,border-radius .45s}
+.tm-top{display:flex;justify-content:space-between;align-items:center}
+.tm-brand{font-weight:800;font-size:15px;white-space:nowrap}
+.tm-brand img{height:.925em;vertical-align:-.205em;margin-right:.32em}
+.tm-r{display:flex;align-items:center;gap:6px}
+.tm-pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;border:1px solid var(--m-line);background:var(--m-sur);border-radius:999px;padding:4px 9px;color:var(--m-ink3);white-space:nowrap}
+.tm-pill i{width:6px;height:6px;border-radius:50%;background:#16A34A}
+.tm-moon{width:26px;height:26px;border-radius:50%;border:1px solid var(--m-line);background:var(--m-sur);display:grid;place-items:center;color:var(--m-ink3)}
+.tm-moon svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.tm-nav{display:inline-flex;gap:2px;margin:12px 0 0;padding:3px;border-radius:calc(var(--m-r) * .6);background:color-mix(in srgb,var(--m-line) 45%,transparent);font-size:11px;color:var(--m-ink3)}
+.tm-nav span{padding:5px 10px;border-radius:calc(var(--m-r) * .5)}
+.tm-nav span.on{background:var(--m-sur);color:var(--m-ink);font-weight:700}
+.tm-h{font-family:var(--m-head);font-weight:800;font-size:19px;line-height:1.3;letter-spacing:0;margin:14px 0 12px;word-break:normal}
+.tm-h span{color:var(--m-span)}
+.tm[data-tt="aurora"] .tm-h span{background:linear-gradient(90deg,var(--m-acc),#DB2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tm-card{background:var(--m-sur);border:1px solid var(--m-line);border-radius:var(--m-r);padding:14px;backdrop-filter:blur(10px)}
+.tm-row{display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
+.tm-seg{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--m-line) 45%,transparent);font-size:10.5px;color:var(--m-ink3)}
+.tm-seg span{padding:4px 9px;border-radius:7px}
+.tm-seg span.on{background:var(--m-sur);color:var(--m-ink);font-weight:700}
+.tm-tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+.tm-tile{border:1.5px solid var(--m-line);border-radius:9px;overflow:hidden;font-size:9.5px;cursor:pointer;background:var(--m-sur)}
+.tm-tile i{display:block;height:30px}
+.tm-tile b{display:block;padding:4px 5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-tile.on{border-color:var(--m-acc);box-shadow:0 0 0 2px var(--m-soft)}
+.tm-btn{display:inline-block;background:var(--m-btn);color:var(--m-on);font-weight:700;font-size:12px;padding:8px 14px;border-radius:min(var(--m-r),999px)}
+.tm-ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center}
+.tm-ctl button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:.2s}
+.tm-ctl button i{width:12px;height:12px;border-radius:50%}
+.tm-ctl button:hover,.tm-ctl button.on{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.tm-ctl .sep{flex-basis:100%;height:0}
+.tm [data-k].hl{background-color:var(--m-soft)!important;outline-color:var(--m-acc);box-shadow:0 0 0 6px color-mix(in srgb,var(--m-acc) 18%,transparent)}
+
+/* prompt */
+.prompt{background:#0F172A;color:#E2E8F0;border-radius:18px;overflow:hidden;box-shadow:0 30px 70px rgba(15,23,42,.25)}
+.prompt .ph{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1E293B;font-size:12.5px;color:#94A3B8}
+.prompt pre{margin:0;padding:16px 18px;max-height:46vh;overflow:auto;font-family:var(--font);font-size:12.5px;line-height:1.75;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+.copy{border:0;border-radius:9px;padding:8px 14px;background:var(--blue);color:#fff;font-weight:700;font-size:12.5px}
+.copy:hover{background:var(--blue2)}
+
+/* FAQ */
+.faq{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 18px;transition:.25s}
+.faq details:hover{border-color:var(--blue-line);box-shadow:0 12px 30px rgba(37,99,235,.08)}
+.faq summary{cursor:pointer;font-weight:700;font-size:14.5px;list-style:none;display:flex;gap:10px;align-items:flex-start}
+.faq summary::before{content:"Q";color:var(--blue);font-weight:800}
+.faq details[open]{border-color:var(--blue-line)}
+.faq details p{margin:10px 0 0 22px;font-size:13.5px;color:var(--ink2);line-height:1.7}
+
+/* buttons and navigation */
+.btn{display:inline-flex;align-items:center;gap:10px;border:0;background:var(--blue);color:#fff;border-radius:12px;padding:14px 22px;font-weight:700;font-size:15px;
+  box-shadow:0 10px 26px rgba(37,99,235,.28);transition:background .2s,transform .2s;text-decoration:none}
+.btn:hover{background:var(--blue2)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:var(--blue);color:var(--blue)}
+.mag{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.nav{position:fixed;right:28px;bottom:26px;display:flex;gap:8px;z-index:5}
+.nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.9);backdrop-filter:blur(6px);display:grid;place-items:center;box-shadow:0 6px 18px rgba(15,23,42,.08)}
+.nav button:hover{border-color:var(--blue);color:var(--blue)}
+.nav button.nx{background:var(--blue);border-color:var(--blue);color:#fff}
+.dots{position:fixed;left:32px;bottom:38px;display:flex;gap:6px;z-index:5}
+.dots button{width:8px;height:8px;border-radius:99px;border:0;background:#CBD5E1;padding:0;transition:width .35s,background .35s}
+.dots button.on{width:26px;background:var(--blue)}
+.dots button:hover{background:var(--cw)}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:18px;display:flex;align-items:center;gap:8px}
+.toc{position:fixed;inset:0;background:rgba(15,23,42,.35);backdrop-filter:blur(4px);z-index:9;display:none;align-items:center;justify-content:center;padding:20px}
+.toc.on{display:flex}
+.toc .box{background:#fff;border-radius:20px;padding:24px;max-width:720px;width:100%;max-height:85vh;overflow:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.toc .box h3{grid-column:1/-1;margin:0 0 8px}
+.toc .box button{text-align:left;border:0;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13.5px;display:flex;gap:10px}
+.toc .box button:hover{background:var(--blue-soft);color:var(--blue)}
+.toc .box button span{color:var(--ink3);font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,20px);background:var(--ink);color:#fff;border-radius:10px;padding:10px 18px;font-size:13px;opacity:0;transition:.3s;z-index:10;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.check{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.check li{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 16px;font-size:15px;transition:.25s}
+.check li:hover{transform:translateX(6px);border-color:var(--blue-line)}
+.check li i{width:22px;height:22px;border-radius:7px;background:var(--blue);display:grid;place-items:center;color:#fff;flex:none}
+.check li i svg{width:13px;height:13px;stroke:#fff;fill:none;stroke-width:3}
+
+@media (max-width:900px){
+  .top{padding:0 16px;height:56px}.brand span{display:none}
+  .slide{padding:72px 16px 96px;align-items:flex-start}
+  .in{grid-template-columns:1fr;gap:28px}
+  h1{font-size:36px;letter-spacing:0}h2{font-size:27px;letter-spacing:0}.lead{font-size:15px}
+  .cards.c4,.cards.c3,.road,.faq{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr}
+  .dots{display:none}.nav{right:16px;bottom:16px}
+  .float-card{display:none}
+  .ed{grid-template-columns:1fr}.ed .side{display:none}
+  .stack .dlg:nth-child(n){margin-left:0}
+  .toc .box{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="blob a"></div><div class="blob b"></div>
+<div class="progress" id="prog"></div>
+<header class="top">
+  <div class="brand"><img class="cw" alt="coway">Smart Coway<span>คู่มือการใช้งาน</span></div>
+  <div class="count"><button class="toc-btn" id="tocBtn">สารบัญ</button><span><b id="cur">01</b> / <span id="tot">15</span></span></div>
+</header>
+
+<main class="deck" id="deck">
+
+<!-- 1. ปก -->
+<section class="slide" data-t="เริ่มต้น">
+  <div class="in">
+    <div>
+      <div class="tagline r">ทำตามได้ทีละขั้น <i>· ไม่ต้องเขียนโค้ดเป็น</i></div>
+      <h1 class="r">ผู้ช่วยเริ่มต้นวันทำงาน<br><em>Smart Coway</em><br>ในบัญชีของคุณเอง</h1>
+      <p class="lead r">ทุกเช้า ผู้ช่วยจะสรุป <b>กำหนดการวันนี้ · อีเมลสำคัญ · ลำดับความสำคัญ · เอกสารเตรียมประชุม</b> ไว้ในหน้าเดียว แค่ <b>เปิด URL ที่ได้รับแล้วกด อนุญาต</b> ก็ใช้ได้ทันทีด้วย <b>บัญชี Google ของคุณ</b></p>
+      <div class="r" style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn mag" data-go="1">เริ่มกันเลย <svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="btn ghost mag" data-go="13">พรอมต์สำหรับสร้างเอง</button>
+      </div>
+      <div class="hint r"><span class="k">←</span><span class="k">→</span> ใช้ปุ่มลูกศร ล้อเมาส์ หรือปัดหน้าจอเพื่อเปลี่ยนหน้า</div>
+    </div>
+    <div class="art r">
+      <div class="tilt">
+        <div class="win app">
+          <div class="wbar"><i></i><i></i><i></i><div class="url">script.google.com/macros/s/…/exec</div></div>
+          <div class="wbody">
+            <div class="hero"><b>งานประจำวัน ให้ผู้ช่วยดูแล<br><span>ส่วนเรา โฟกัสกับการตัดสินใจที่สำคัญ</span></b></div>
+            <div class="bx"><div class="dt">วันที่สรุปงาน<b>16</b>ธ.ค. 2026 (พุธ)</div><div class="mn"><strong>งานเตรียมตัว ให้ผู้ช่วยจัดการ</strong>ตรวจกำหนดการและอีเมล แล้วจัดลำดับงานที่ต้องทำก่อนให้<br><br><span class="go">สร้างสรุปงาน →</span></div></div>
+            <div class="st"><div>กำหนดการวันนี้<b>8</b></div><div>อีเมลสำคัญ<b>3</b></div><div>ลำดับความสำคัญ<b>10</b></div><div>เอกสารประชุม<b>2</b></div></div>
+            <div class="ck">⚠ เรื่องที่ต้องตรวจสอบ 3 รายการ — สิ่งที่ไม่รู้ จะไม่แต่งขึ้นเอง แต่จะแจ้งให้ตรวจสอบ</div>
+          </div>
+        </div>
+      </div>
+      <div class="float-card" data-depth="28" style="left:-34px;top:64px">ประชุมวันนี้<b>10:00</b></div>
+      <div class="float-card" data-depth="-22" style="right:-26px;bottom:70px">คำขอที่ครบกำหนดวันนี้<b>1 รายการ</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. ทำอะไรให้บ้าง -->
+<section class="slide" data-t="ช่วยอะไรได้บ้าง">
+  <div class="in">
+    <div>
+      <div class="tagline r">ภาพรวม</div>
+      <h2 class="r">กดปุ่มเดียว<br>ตรวจ 4 แหล่งแทนคุณ</h2>
+      <p class="lead r">ผู้ช่วย <b>อ่านอย่างเดียว</b> จาก 4 แหล่งทางซ้าย แล้วสรุปเป็น 4 หัวข้อทางขวา ฟังก์ชันส่งอีเมลหรือแก้ไขปฏิทิน <b>ไม่มีอยู่ในแอปเลย</b></p>
+      <div class="note blue r"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>แอปทำงานในบัญชีของคุณ และคุณใช้คนเดียว คนอื่นมองไม่เห็นสรุปงานของคุณ</span></div>
+    </div>
+    <div class="art flow r">
+      <svg viewBox="0 0 560 400" aria-label="แผนภาพการไหลของข้อมูล">
+        <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#00A6E2"/></linearGradient></defs>
+        <g fill="none" stroke="#BFD0F7" stroke-width="2">
+          <path class="dash" d="M150 60 C 220 60 220 200 255 200"/><path class="dash" d="M150 150 C 210 150 215 200 255 200"/>
+          <path class="dash" d="M150 250 C 210 250 215 200 255 200"/><path class="dash" d="M150 340 C 220 340 220 200 255 200"/>
+          <path class="dash" d="M335 200 C 370 200 370 60 410 60"/><path class="dash" d="M335 200 C 375 200 375 150 410 150"/>
+          <path class="dash" d="M335 200 C 375 200 375 250 410 250"/><path class="dash" d="M335 200 C 370 200 370 340 410 340"/>
+        </g>
+        <g font-family="'IBM Plex Sans Thai','Leelawadee UI',Tahoma,sans-serif" font-size="14" font-weight="700" fill="#0F172A">
+          <g class="node"><rect x="10" y="36" width="140" height="48" rx="12" fill="#fff" stroke="#E2E8F0"/><rect x="22" y="48" width="24" height="24" rx="6" fill="#E7F6EC"/><path d="M28 54h12v12H28zM28 60h12M34 54v12" stroke="#15803D" stroke-width="1.6" fill="none"/><text x="54" y="65" font-size="13">ตารางงานประจำ</text></g>
+          <g class="node"><rect x="10" y="126" width="140" height="48" rx="12" fill="#fff" stroke="#E2E8F0"/><rect x="22" y="138" width="24" height="24" rx="6" fill="#EEF3FF"/><path d="M27 145h14v12H27zM27 149h14M31 142v5M37 142v5" stroke="#2563EB" stroke-width="1.6" fill="none"/><text x="56" y="155">Calendar</text></g>
+          <g class="node"><rect x="10" y="226" width="140" height="48" rx="12" fill="#fff" stroke="#E2E8F0"/><rect x="22" y="238" width="24" height="24" rx="6" fill="#FDEEEE"/><path d="M27 244h14v11H27zM27 245l7 5 7-5" stroke="#DC2626" stroke-width="1.6" fill="none"/><text x="56" y="255">Gmail</text></g>
+          <g class="node"><rect x="10" y="316" width="140" height="48" rx="12" fill="#fff" stroke="#E2E8F0"/><rect x="22" y="328" width="24" height="24" rx="6" fill="#FFF7EA"/><path d="M34 333l6 10h-12zM28 343l-3 5h18l-3-5" stroke="#B45309" stroke-width="1.6" fill="none"/><text x="56" y="345">Drive</text></g>
+          <g class="node"><circle cx="295" cy="200" r="46" fill="url(#g1)"/><circle cx="295" cy="200" r="58" fill="none" stroke="#2563EB" stroke-opacity=".18" stroke-width="10"/><text x="295" y="196" text-anchor="middle" fill="#fff" font-size="13">สร้าง</text><text x="295" y="215" text-anchor="middle" fill="#fff" font-size="12" font-weight="500">สรุปงาน</text></g>
+          <g class="node"><rect x="410" y="36" width="140" height="48" rx="12" fill="#EEF3FF" stroke="#D6E2FF"/><text x="480" y="65" text-anchor="middle" fill="#1D4FD8" font-size="13">① กำหนดการวันนี้</text></g>
+          <g class="node"><rect x="410" y="126" width="140" height="48" rx="12" fill="#EEF3FF" stroke="#D6E2FF"/><text x="480" y="155" text-anchor="middle" fill="#1D4FD8" font-size="13">② อีเมลสำคัญ</text></g>
+          <g class="node"><rect x="410" y="226" width="140" height="48" rx="12" fill="#EEF3FF" stroke="#D6E2FF"/><text x="480" y="255" text-anchor="middle" fill="#1D4FD8" font-size="13">③ ลำดับความสำคัญ</text></g>
+          <g class="node"><rect x="410" y="316" width="140" height="48" rx="12" fill="#EEF3FF" stroke="#D6E2FF"/><text x="480" y="345" text-anchor="middle" fill="#1D4FD8" font-size="13">④ เอกสารประชุม</text></g>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 3. สิ่งที่ต้องเตรียม -->
+<section class="slide" data-t="สิ่งที่ต้องเตรียม">
+  <div class="in one">
+    <div>
+      <div class="tagline r">ก่อนเริ่ม</div>
+      <h2 class="r">เตรียมแค่ 3 อย่าง</h2>
+      <p class="lead r" style="max-width:none">ไม่ต้องติดตั้งโปรแกรม ไม่ต้องคัดลอกหรือวางโค้ด แค่ <b>เปิด URL ที่ได้รับ</b> ก็ทำงานด้วยบัญชี Google ของคุณทันที เปิดจากคอมพิวเตอร์เครื่องไหนก็เหมือนกัน</p>
+    </div>
+    <div class="cards c3">
+      <div class="card r"><span class="n">1</span><div class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><h3>บัญชี Google ของบริษัท</h3><p>บัญชี Coway Thailand ที่ใช้ Gmail · Calendar · Drive อยู่ แค่ล็อกอินไว้ใน Chrome ก็พอ</p></div>
+      <div class="card r"><span class="n">2</span><div class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.3M8.97 13.75 4.8 6.6M15 13.75l-4.2 7.2"/></svg></div><h3>เบราว์เซอร์ Chrome</h3><p>ทำงานได้ดีที่สุด ใช้ Edge ก็ได้</p></div>
+      <div class="card r"><span class="n">3</span><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></div><h3>URL ที่ได้รับ 1 ลิงก์</h3><p><b>URL ของ Smart Coway</b> ที่ลงท้ายด้วย <code>script.google.com/…/exec</code> ซึ่งผู้ดูแลในไทยส่งให้</p></div>
+    </div>
+    <div class="note blue r" style="margin-top:18px"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/></svg><span>ถึงจะเปิด URL เดียวกันหลายคน แต่ละคนก็ทำงานด้วย <b>บัญชีของตัวเอง</b> อีเมลและสรุปงานของคุณเห็นได้คนเดียว และตารางงานประจำก็ถูกสร้างแยกไว้ใน Drive ของคุณ</span></div>
+  </div>
+</section>
+
+<!-- 4. ภาพรวมขั้นตอน -->
+<section class="slide" data-t="ขั้นตอนทั้งหมด">
+  <div class="in one">
+    <div>
+      <div class="tagline r">แผนที่ขั้นตอน</div>
+      <h2 class="r">เปิด URL แล้วกด อนุญาต ก็เสร็จ</h2>
+      <p class="lead r" style="max-width:none">กด อนุญาต แค่ครั้งแรกครั้งเดียว หลังจากนั้น <b>คลิกบุ๊กมาร์กครั้งเดียว</b> ก็ใช้ได้ กดที่ขั้นตอนเพื่อไปยังหน้านั้น</p>
+    </div>
+    <div class="road">
+      <div class="grp r"><h3>① ติดตั้ง</h3><small>ประมาณ 1 นาที</small><ul><li data-go="4"><span>1</span>เปิด URL แล้วกด อนุญาต</li></ul></div>
+      <div class="grp r"><h3>② เขียนงานของฉัน</h3><small>ชีตของฉันที่สร้างอัตโนมัติ</small><ul><li data-go="5"><span>2</span>เปลี่ยนตัวอย่างเป็นงานของฉัน</li></ul></div>
+      <div class="grp r"><h3>③ ใช้ทุกวัน</h3><small>กดปุ่มเดียว</small><ul><li data-go="6"><span>3</span>สรุปงานครั้งแรก</li><li data-go="7"><span>+</span>แท็บ ตารางงาน</li><li data-go="8"><span>+</span>ธีม · โหมดมืด</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. STEP 1 เปิด URL แล้วอนุญาต -->
+<section class="slide" data-t="STEP 1 เปิด URL แล้วอนุญาต">
+  <div class="in">
+    <div>
+      <div class="tagline r">STEP 1 <i>/ 3</i></div>
+      <h2 class="r"><small>ติดตั้ง</small>เปิด URL แล้วกด อนุญาต</h2>
+      <ol class="steps r">
+        <li data-hl="u-url">เปิด URL ที่ได้รับใน <b>Chrome ที่ล็อกอินบัญชีบริษัทไว้</b></li>
+        <li data-hl="u-auth">ครั้งแรกครั้งเดียว: ‘ต้องให้สิทธิ์’ → <b>ตรวจสอบสิทธิ์</b> → เลือกบัญชีของคุณ</li>
+        <li data-hl="u-allow">ดูรายการสิทธิ์การอ่าน แล้วกด <b>อนุญาต</b> (ถ้ามีคำเตือน กด ขั้นสูง → ไปที่ Smart Coway)</li>
+        <li data-hl="u-app">แอปจะเปิดขึ้น และ <b>สร้างตารางงานประจำใน Drive ของคุณอัตโนมัติ</b> → กด <span class="k">Ctrl</span>+<span class="k">D</span> เพื่อบุ๊กมาร์ก</li>
+      </ol>
+      <div class="note blue r"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/></svg><span>สิทธิ์ที่อนุญาตคือสิทธิ์ <b>อ่าน</b> Calendar · อีเมล · Drive · ชีตของคุณ ในโค้ดไม่มีฟังก์ชันส่งอีเมลหรือแก้ไขปฏิทิน</span></div>
+    </div>
+    <div class="art r">
+      <div class="tilt"><div class="win">
+        <div class="wbar"><i></i><i></i><i></i><div class="url" data-k="u-url">script.google.com/macros/s/AKfy…/<b style="color:var(--blue)">exec</b></div></div>
+        <div class="wbody" style="background:#F1F5F9;min-height:310px;position:relative">
+          <div class="dlg" data-k="u-auth" style="width:62%"><h4>ต้องให้สิทธิ์</h4>Smart Coway ต้องได้รับสิทธิ์ก่อนจึงจะเข้าถึงข้อมูลในบัญชี Google ของคุณได้<div class="btns"><span class="bt p">ตรวจสอบสิทธิ์</span></div></div>
+          <div class="dlg" data-k="u-allow" style="position:absolute;left:30%;top:128px;width:64%"><h4>Smart Coway ขอสิทธิ์ต่อไปนี้</h4>· ดูและจัดการสเปรดชีต · ดู Calendar<br>· ดู Gmail · ดูไฟล์ใน Drive<div class="btns"><span class="bt">ยกเลิก</span><span class="bt p">อนุญาต</span></div></div>
+        </div>
+      </div></div>
+      <div class="win app" data-k="u-app" data-depth="-18" style="position:absolute;right:-26px;bottom:-40px;width:250px">
+        <div class="wbar" style="height:26px"><i></i><i></i><i></i></div>
+        <div class="wbody" style="padding:10px 12px"><b style="font-size:12px;display:block;line-height:1.45">งานประจำวัน ให้ผู้ช่วยดูแล<br><span style="color:var(--ink3)">ส่วนเรา โฟกัสกับการตัดสินใจที่สำคัญ</span></b>
+          <div style="margin-top:8px;background:var(--ink);color:#fff;border-radius:8px;padding:6px 9px;font-size:10.5px;line-height:1.5">สร้าง ‘Smart Coway ตารางงานประจำ’ ใน Drive ของคุณแล้ว</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. STEP 2 เขียนงานของฉัน + กราฟ -->
+<section class="slide" data-t="STEP 2 เขียนงานของฉัน">
+  <div class="in">
+    <div>
+      <div class="tagline r">STEP 2 <i>/ 3</i></div>
+      <h2 class="r"><small>เขียนงานของฉัน</small>เปลี่ยนงานตัวอย่าง<br>เป็นงานของคุณ</h2>
+      <ol class="steps r">
+        <li>เปิดชีตของคุณจากลิงก์ <b>‘แก้ไขงานประจำในชีตตารางงานประจำ’</b> ท้ายแท็บ ตารางงาน (หรือหาไฟล์ ‘Smart Coway ตารางงานประจำ’ ใน Drive)</li>
+        <li><b>งานประจำเดือน</b> — เขียนในช่องทางขวาของแถว สัปดาห์ที่ 1 – สัปดาห์ที่ 4 <b>ช่องละหนึ่งงาน</b> · <b>งานประจำสัปดาห์</b> — แถว วันจันทร์ – วันศุกร์</li>
+        <li><b>งานต่อเนื่อง</b> — ซ้ายคือหมวด ขวาคือรายละเอียด แสดงด้านล่างทุกวัน</li>
+        <li>ตัวอย่างที่ไม่ใช้ กด <span class="k">Delete</span> ลบได้เลย แก้แล้ว <b>แอปอัปเดตทันที</b></li>
+      </ol>
+      <div class="note r"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg><span>ห้ามเปลี่ยนข้อความ <b>‘งานประจำเดือน’ ‘งานประจำสัปดาห์’ ‘งานต่อเนื่อง’, ‘สัปดาห์ที่ 1’, ‘วันจันทร์’</b> เพราะผู้ช่วยใช้ข้อความเหล่านี้หาแต่ละส่วน เดือนที่มีสัปดาห์ที่ 5 จะแสดงงานของสัปดาห์ที่ 4</span></div>
+    </div>
+    <div class="r">
+      <div class="chart-box tilt">
+        <h4>จำนวนงานในแบบฟอร์มตัวอย่าง</h4><small>วางเมาส์บนแท่งเพื่อดูตัวเลข · เปลี่ยนเป็นงานของคุณแล้ว หน้าจอจะเปลี่ยนตาม</small>
+        <div class="cv"><canvas id="chTasks"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. STEP 3 สรุปงานครั้งแรก -->
+<section class="slide" data-t="STEP 3 สรุปงานครั้งแรก">
+  <div class="in">
+    <div>
+      <div class="tagline r">STEP 3 <i>/ 3</i></div>
+      <h2 class="r"><small>ใช้ทุกวัน</small>สร้างสรุปงานครั้งแรก</h2>
+      <ol class="steps r">
+        <li data-hl="s9-date">เปิดจาก <b>URL ที่บุ๊กมาร์กไว้</b> แล้วตรวจวันที่ (ค่าเริ่มต้นคือวันนี้)</li>
+        <li data-hl="s9-go">กด <b>สร้างสรุปงาน</b> — รอสักครู่ก็เสร็จ</li>
+        <li data-hl="s9-st">กดการ์ดตัวเลข จะเลื่อนลงไปที่หัวข้อนั้นทันที</li>
+        <li data-hl="s9-ck">กล่องสีเหลืองคือสิ่งที่ผู้ช่วย <b>ตรวจสอบไม่ได้</b> กรุณาดูด้วยตัวเองอีกครั้ง</li>
+      </ol>
+      <div class="note blue r"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/></svg><span>ป้าย ‘ข้อเท็จจริง’ คือข้อมูลที่ตรวจจาก Calendar · อีเมล ป้าย ‘ข้อเสนอแนะ’ คือลำดับที่ผู้ช่วยจัดให้ สรุปงานที่สร้างจะถูกบันทึกใน <b>คลังสรุปงาน</b> อัตโนมัติ</span></div>
+    </div>
+    <div class="art r">
+      <div class="tilt"><div class="win app">
+        <div class="wbar"><i></i><i></i><i></i><div class="url">Smart Coway</div></div>
+        <div class="wbody">
+          <div class="bx"><div class="dt" data-k="s9-date">วันที่สรุปงาน<b>26</b>พฤหัสบดี<br><span style="font-size:10px;line-height:1.7"><span class="wb" style="margin-top:3px">W48</span> สัปดาห์ที่ 4 ของ พ.ย.</span></div><div class="mn"><strong>งานเตรียมตัว ให้ผู้ช่วยจัดการ</strong><span class="go" data-k="s9-go">สร้างสรุปงาน →</span></div></div>
+          <div class="st" data-k="s9-st"><div>กำหนดการวันนี้<b>8</b></div><div>อีเมลสำคัญ<b>3</b></div><div>ลำดับความสำคัญ<b>10</b></div><div>เอกสารประชุม<b>2</b></div></div>
+          <div class="ck" data-k="s9-ck">⚠ เรื่องที่ต้องตรวจสอบ 3 รายการ<br>· ประชุม 14:00 — ในนัดไม่มีสถานที่ · ลิงก์เข้าประชุม ต้องตรวจสอบ</div>
+          <div style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:11.5px;color:var(--ink2);line-height:1.7"><b style="color:var(--blue)">10:00</b> ประชุมทบทวนดีมานด์ <span style="background:var(--bg);border-radius:4px;padding:1px 6px;font-size:10px">ข้อเท็จจริง</span><br><b style="color:var(--blue)">1</b> ตอบอีเมล: ใบเสนอราคา พ.ย. <span style="background:var(--blue-soft);color:var(--blue);border-radius:4px;padding:1px 6px;font-size:10px">ข้อเสนอแนะ</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. แท็บ ตารางงาน -->
+<section class="slide" data-t="วิธีใช้แท็บ ตารางงาน">
+  <div class="in">
+    <div>
+      <div class="tagline r">ใช้ทุกวัน</div>
+      <h2 class="r">แท็บ ตารางงาน — ปฏิทินตามสัปดาห์<br>ดูได้ทั้งรายสัปดาห์ · รายเดือน</h2>
+      <ol class="steps r">
+        <li data-hl="s10-sw">สลับ <b>รายสัปดาห์ · รายเดือน</b> ที่ด้านบน หัวข้อแสดง <span class="wb">W48</span> <b>สัปดาห์ที่ 4 ของ พ.ย.</b> — W คือเลขสัปดาห์ ISO เดียวกับที่ใช้ในแผนซัพพลาย</li>
+        <li data-hl="s10-chip"><b>งานประจำเดือน</b> ของสัปดาห์นี้แสดงเป็นชิปสีส้มด้านบนครั้งเดียว ติ๊กวงกลม = <b>เสร็จแล้วในสัปดาห์นั้น</b></li>
+        <li data-hl="s10-p">เพิ่มงานส่วนตัวในช่องเพิ่ม ช่องสีน้ำเงิน = <b>แก้ไข</b>, <b>×</b> = ลบ, ติ๊กสี่เหลี่ยม = <b>เสร็จแล้ว</b></li>
+        <li data-hl="s10-month">ในมุมมองรายเดือน กด <b>ช่อง W</b> ทางซ้ายหรือ <b>วันที่</b> เพื่อไปยังสัปดาห์นั้น (วันที่จะถูกใส่ในช่องเพิ่มด้วย)</li>
+      </ol>
+    </div>
+    <div class="art r">
+      <div class="tilt"><div class="win app">
+        <div class="wbar"><i></i><i></i><i></i><div class="url">Smart Coway · ตารางงาน</div></div>
+        <div class="wbody">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;white-space:nowrap"><span class="wb">W48</span>สัปดาห์นี้<span style="font-size:10.5px;color:var(--ink3);font-weight:500">สัปดาห์ที่ 4 ของ พ.ย. · 23 – 27 พ.ย.</span></div>
+            <div data-k="s10-sw" style="display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px;font-size:10.5px;white-space:nowrap"><span style="background:#fff;border-radius:6px;padding:3px 9px;font-weight:700">รายสัปดาห์</span><span style="padding:3px 9px;color:var(--ink3)">รายเดือน</span></div>
+          </div>
+          <div data-k="s10-chip" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:10px;color:var(--ink3);margin-bottom:8px">งานประจำเดือน · สัปดาห์ที่ 4 ของ พ.ย.
+            <span class="mc done">● ตรวจสอบปิดยอดเดือน</span><span class="mc">○ อีเมลนัดประชุมเดือนหน้า</span></div>
+          <div class="days" style="margin-top:0">
+            <div class="d"><b>23 จ.</b><div class="e"><i></i>วางแผนงานประจำสัปดาห์</div></div>
+            <div class="d"><b>24 อ.</b><div class="e done"><i></i>แชร์ตัวชี้วัด</div></div>
+            <div class="d"><b>25 พ.</b><div class="e"><i></i>ประชุมทบทวนดีมานด์</div></div>
+            <div class="d today"><b style="color:var(--blue)">26 พฤ.</b><div class="e p" data-k="s10-p"><i></i>16:00 ตอบกลับซัพพลายเออร์</div><div class="e"><i></i>ส่งข้อมูล</div></div>
+            <div class="d"><b>27 ศ.</b><div class="e p"><i></i>แชร์แผนการจัดส่ง</div><div class="e"><i></i>ประชุมภายใน</div></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="win" data-k="s10-month" data-depth="-16" style="position:absolute;right:-44px;bottom:-118px;width:236px;padding:9px 10px;font-size:9.5px">
+        <div style="font-weight:800;font-size:11.5px;margin-bottom:5px">พฤศจิกายน 2026 <span style="color:var(--ink3);font-weight:500">W44 ~ W49</span></div>
+        <div class="mm"><span class="h">W</span><span class="h">จ.</span><span class="h">อ.</span><span class="h">พ.</span><span class="h">พฤ.</span><span class="h">ศ.</span>
+          <span class="w">W45</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+          <span class="w">W46</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span>
+          <span class="w">W47</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+          <span class="w now">W48</span><span>23</span><span>24</span><span>25</span><span class="t">26</span><span>27</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. ธีม 5 แบบ · โหมดมืด -->
+<section class="slide" data-t="ธีม · โหมดมืด">
+  <div class="in">
+    <div>
+      <div class="tagline r">ตามสไตล์คุณ</div>
+      <h2 class="r">ธีม 5 แบบ<br>และโหมดมืด</h2>
+      <p class="lead r">ลองวางเมาส์บนชื่อธีมด้านล่างขวา <b>สีหน้าจอจะเปลี่ยนทันที</b> ในแอปจริงก็มีผลทันทีที่กดเช่นกัน</p>
+      <ol class="steps r">
+        <li data-hl="d-set">กดแท็บ <b>ตั้งค่า</b> ด้านบน จะเห็น <b>ธีม</b> อยู่บนสุด</li>
+        <li data-hl="d-tiles">กดไทล์ตัวอย่างหนึ่งใน 5 แบบ <b>เปลี่ยนทันที</b></li>
+        <li data-hl="d-mode">เลือก <b>ตามระบบ · สว่าง · มืด</b> — ตามระบบ คือใช้ตามการตั้งค่าของคอมพิวเตอร์ · มือถือ</li>
+        <li data-hl="d-moon">ไม่ว่าอยู่หน้าไหน กด <b>ปุ่มพระจันทร์/พระอาทิตย์</b> มุมขวาบน เพื่อสลับ มืด ↔ สว่าง</li>
+      </ol>
+      <div class="note blue r"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/></svg><span>ธีมที่เลือกจะ <b>บันทึกในบัญชีของคุณ</b> เปิดจากคอมพิวเตอร์เครื่องอื่นก็เหมือนเดิม ทั้ง 5 ธีมมีฟังก์ชันเหมือนกันทุกอย่าง</span></div>
+    </div>
+    <div class="art r">
+      <div class="tilt"><div class="tm" id="tm">
+        <div class="tm-top"><span class="tm-brand"><img class="cw" alt="coway">Smart Coway</span><span class="tm-r"><span class="tm-pill"><i></i>ผู้ช่วยพร้อมแล้ว</span><span class="tm-moon" data-k="d-moon" id="tmMoon"></span></span></div>
+        <div class="tm-nav"><span>สรุปงาน</span><span>ตารางงาน</span><span>คลังสรุปงาน</span><span class="on" data-k="d-set">ตั้งค่า</span></div>
+        <div class="tm-h">งานประจำวัน ให้ผู้ช่วยดูแล<br><span>ส่วนเรา โฟกัสกับการตัดสินใจที่สำคัญ</span></div>
+        <div class="tm-card">
+          <div class="tm-row"><b>ธีม</b><span class="tm-seg" data-k="d-mode" id="tmSeg"><span data-m="system">ตามระบบ</span><span data-m="light">สว่าง</span><span data-m="dark">มืด</span></span></div>
+          <div class="tm-tiles" data-k="d-tiles" id="tmTiles"></div>
+          <span class="tm-btn">สร้างสรุปงาน →</span>
+        </div>
+      </div></div>
+      <div class="tm-ctl" id="tmCtl"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. เกณฑ์อีเมล + กราฟ -->
+<section class="slide" data-t="เกณฑ์คัดอีเมลสำคัญ">
+  <div class="in">
+    <div>
+      <div class="tagline r">เกณฑ์ของผู้ช่วย</div>
+      <h2 class="r">อีเมลสำคัญ<br>คัดด้วยคะแนน</h2>
+      <p class="lead r">อีเมลในกล่องจดหมายตั้งแต่เมื่อวาน จะถูกรวมคะแนนทีละฉบับ และแสดงเฉพาะ <b>3 คะแนนขึ้นไป</b> อีเมลโฆษณา · โซเชียล · แจ้งเตือนอัตโนมัติ ถูกตัดออกตั้งแต่แรก</p>
+      <ol class="steps r">
+        <li>นับเฉพาะ <b>วลีคำขอ</b> — ‘รบกวนตรวจสอบด้วย’, ‘กรุณาตอบกลับ’ นับเป็นคำขอ แต่ ‘แชร์ให้ทราบ’, ‘หากจำเป็น’ ไม่นับ</li><li>แสดงเป็นกำหนดส่งเฉพาะเมื่อระบุเส้นตาย เช่น <b>‘ภายใน 30/11’, ‘ภายในวันนี้’, ‘ภายในพรุ่งนี้’</b> (วันที่เป็น วัน/เดือน)</li>
+        <li>ลำดับที่เสนอ: <b>เลยกำหนด · ครบกำหนดวันนี้</b> → นัดที่ความสำคัญสูง → เตรียมประชุม → งานประจำ</li>
+        <li><b>คัดด้วยคำของคุณเอง</b> — ถ้าตรงกับ <b>คำสำคัญที่ต้องเห็น</b> (เช่น booking, ETD, ส่งออก) หรือ <b>ผู้ส่งที่ต้องเห็น</b> ในแท็บ ตั้งค่า จะขึ้นบนสุดโดยไม่สนคะแนน พร้อมป้าย <span class="k">#booking</span> ส่วน <b>คำที่ไม่ต้องการ</b> จะถูกตัดออก</li>
+      </ol>
+    </div>
+    <div class="r">
+      <div class="chart-box tilt">
+        <h4>คะแนนที่อีเมลหนึ่งฉบับได้รับ</h4><small>เส้นประ = เกณฑ์ที่จะแสดงบนหน้าจอ (3 คะแนน) · ปรับช่วงเวลา · จำนวนได้ในแท็บ ตั้งค่า</small>
+        <div class="cv"><canvas id="chMail"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. ใช้งานให้สะดวกขึ้น -->
+<section class="slide" data-t="ใช้งานให้สะดวกขึ้น">
+  <div class="in one">
+    <div>
+      <div class="tagline r">ไม่บังคับ</div>
+      <h2 class="r">3 วิธีใช้งานให้สะดวกขึ้น</h2>
+    </div>
+    <div class="cards c3">
+      <div class="card r"><div class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div><h3>สรุปงานอัตโนมัติ 07:30 (วันทำงาน)</h3><p>แท็บ <b>ตั้งค่า → สรุปงานอัตโนมัติ 07:30 (วันทำงาน) → เปิด</b> (เวลา Bangkok) มาถึงออฟฟิศ สรุปงานของวันนั้นก็รออยู่ในคลังสรุปงานแล้ว</p></div>
+      <div class="card r"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><h3>วันจันทร์ ขยายช่วงอีเมล</h3><p>แท็บ ตั้งค่า → ช่วงเวลาตรวจอีเมล <b>ย้อนหลัง 3 วัน</b> จะเห็นอีเมลที่เข้ามาช่วงสุดสัปดาห์ด้วย</p></div>
+      <div class="card r"><div class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>สร้างไอคอนบนเดสก์ท็อป</h3><p>เปิดแอปไว้ แล้วไปที่เมนู Chrome ⋮ → แคสต์ บันทึก และแชร์ → <b>สร้างทางลัด</b> → ติ๊ก ‘เปิดเป็นหน้าต่าง’ จะเปิดจากไอคอนบนเดสก์ท็อปได้เหมือนแอป</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. FAQ -->
+<section class="slide" data-t="เมื่อติดปัญหา">
+  <div class="in one">
+    <div>
+      <div class="tagline r">เมื่อติดปัญหา</div>
+      <h2 class="r">คำถามที่พบบ่อย</h2>
+    </div>
+    <div class="faq r">
+      <details><summary>ขึ้นว่า ‘คุณไม่มีสิทธิ์เข้าถึง’</summary><p>Chrome เปิดด้วย <b>บัญชี Gmail ส่วนตัว</b> หรือบัญชีโดเมนอื่น (เช่น บัญชีเกาหลี) อยู่ เปลี่ยนโปรไฟล์มุมขวาบนเป็นบัญชี Coway Thailand แล้วเปิดใหม่</p></details>
+      <details><summary>แก้ตารางงานประจำได้ที่ไหน?</summary><p>กด <b>ลิงก์ท้ายแท็บ ตารางงาน</b> ในแอป หรือค้นหาไฟล์ <b>Smart Coway ตารางงานประจำ</b> ใน Drive</p></details>
+      <details><summary>ขึ้นว่าดึงข้อมูล Calendar · Gmail ไม่สำเร็จ</summary><p>สิทธิ์อาจหายไป เปิด URL ใหม่แล้วกด อนุญาต อีกครั้ง ถ้าขึ้นว่า ‘ผู้ดูแลระบบบล็อก’ เป็นนโยบายความปลอดภัยของบริษัท กรุณาติดต่อฝ่าย IT</p></details>
+      <details><summary>งานประจำในชีตไม่แสดง</summary><p>ตรวจว่าข้อความ ‘งานประจำเดือน’ ‘งานประจำสัปดาห์’ ‘งานต่อเนื่อง’ และ ‘สัปดาห์ที่ 1’ ‘วันจันทร์’ ยังเหมือนเดิม ช่องว่างหน้า-หลังไม่มีผล</p></details>
+      <details><summary>จะได้เวอร์ชันใหม่อย่างไร?</summary><p>ไม่ต้องทำอะไร เมื่อผู้ Deploy อัปเดต <b>เปิดครั้งถัดไปจะเป็นเวอร์ชันใหม่อัตโนมัติ</b> ข้อมูลตารางงานและสรุปงานของคุณยังอยู่ครบ</p></details>
+      <details><summary>เผลอลบชีตตารางงานประจำ</summary><p>เปิดแอปใหม่ ตารางงานประจำใหม่จะถูกสร้างอัตโนมัติ แต่ งานส่วนตัว · คลังสรุปงาน ในชีตที่ลบ ต้องกู้คืนจากถังขยะใน Drive จึงจะกลับมา</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 13. สำหรับผู้ Deploy และแชร์ -->
+<section class="slide" data-t="สำหรับผู้ Deploy และแชร์">
+  <div class="in">
+    <div>
+      <div class="tagline r">เฉพาะผู้แชร์ URL (Coway Thailand)</div>
+      <h2 class="r">Deploy ให้ทั้งโดเมนไทย<br>แล้วส่ง URL</h2>
+      <p class="lead r">Google Workspace ของไทยเป็นคนละโดเมนกับเกาหลี จึงต้องมี 1 คนในโดเมนไทย Deploy ครั้งเดียว ใน Apps Script ของตัวเอง (Code.gs · Index · appsscript.json, เขตเวลา Bangkok) คนที่ได้รับแค่เปิด URL แล้วกด อนุญาต</p>
+      <ol class="steps r">
+        <li>มุมขวาบนของ Apps Script <b>Deploy → New deployment</b> → ประเภท <b>Web app</b></li>
+        <li>Execute as (ดำเนินการในฐานะ): <b>User accessing the web app</b> (ผู้ใช้ที่เข้าถึงเว็บแอป)</li>
+        <li>Who has access (ผู้มีสิทธิ์เข้าถึง): <b>ทุกคนในโดเมน Coway Thailand</b> → <b>Deploy</b> → กด อนุญาต ครั้งแรก</li>
+        <li>ส่ง <b>Web app URL</b> (…/exec) ให้เพื่อนร่วมงาน แต่ละคนเปิดแล้วกด อนุญาต ตารางงานประจำจะถูกสร้างใน Drive ของแต่ละคนเมื่อเปิดครั้งแรก</li>
+      </ol>
+    </div>
+    <div class="r">
+      <div class="note blue" style="margin-top:0;font-size:14.5px;padding:18px 20px"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg><span><b>เมื่ออัปเดต:</b> แก้โค้ดแล้ว <b>Deploy → Manage deployments → ดินสอ → Version: New version → Deploy</b> URL เหมือนเดิม และ <b>ทุกคนได้รับพร้อมกัน</b></span></div>
+      <div class="note" style="font-size:14.5px;padding:18px 20px"><svg class="i" viewBox="0 0 24 24"><path d="M12 9v4M12 17v.5M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>ทุกคนใช้ <b>โค้ดของผู้ Deploy</b> ถ้าแก้ผิดแล้ว Deploy แอปของทุกคนจะหยุดพร้อมกัน แก้แล้วให้ทดสอบด้วย URL จาก <b>Deploy → Test deployments</b> ก่อน แล้วค่อย Deploy เวอร์ชันใหม่</span></div>
+      <div class="card" style="margin-top:16px"><h3>ข้อความส่งให้เพื่อนร่วมงาน (LINE)</h3><p style="white-space:pre-line">แชร์ Smart Coway (ผู้ช่วย AI เริ่มต้นวันทำงาน) ให้ใช้กันนะ
+เปิด URL ด้านล่างใน Chrome ที่ล็อกอินบัญชีบริษัท แล้วกด [อนุญาต] ครั้งแรกครั้งเดียว
+https://script.google.com/macros/s/…/exec
+แอปอ่าน Calendar · อีเมล · Drive อย่างเดียว ไม่ส่งอีเมล · ไม่แก้ไขปฏิทิน</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. พรอมต์ -->
+<section class="slide" data-t="พรอมต์สำหรับสร้างเอง">
+  <div class="in">
+    <div>
+      <div class="tagline r">ถ้าอยากลองสร้างเอง</div>
+      <h2 class="r">วางพรอมต์นี้<br>ให้ AI</h2>
+      <p class="lead r">ใช้เมื่ออยากสร้างตั้งแต่ต้นด้วย <b>เครื่องมือเขียนโค้ดด้วย AI อย่าง Claude</b> โดยไม่ใช้ไฟล์ที่แชร์ แก้เฉพาะส่วนใน <b>[ ]</b> เป็นข้อมูลของคุณ</p>
+      <ol class="steps r">
+        <li>กดปุ่ม <b>คัดลอก</b></li>
+        <li>วางในหน้าแชตของ AI แล้วแก้ <b>[ID ชีตของฉัน]</b></li>
+        <li>นำไฟล์ที่ AI สร้างไปใส่ใน Apps Script แล้ว Deploy ตามหน้า ‘สำหรับผู้ Deploy และแชร์’</li>
+      </ol>
+    </div>
+    <div class="r">
+      <div class="prompt tilt">
+        <div class="ph"><span>prompt_th.md</span><button class="copy" id="copyPrompt">คัดลอก</button></div>
+        <pre id="promptText">ช่วยสร้างเว็บแอปผู้ช่วยงานส่วนตัวชื่อ "Smart Coway" ด้วย Google Apps Script
+เป็นแอปที่ฉันใช้คนเดียวด้วยบัญชี Google ของฉัน (บัญชีบริษัท) เมื่อฉันบอกว่า "ช่วยเตรียมงานวันนี้ให้หน่อย" (= ปุ่ม สร้างสรุปงาน) ผู้ช่วยต้องเลือกเครื่องมือที่จำเป็นเอง แล้วทำงานด้านล่างนี้
+
+## งานของผู้ช่วย
+- ตรวจกำหนดการและการประชุมวันนี้จาก Google Calendar (ไม่รวมนัดที่ปฏิเสธแล้ว)
+- ตรวจคำขอสำคัญใน Gmail ที่เข้ามาตั้งแต่เมื่อวาน (ไม่รวมโปรโมชัน · โซเชียล · การแจ้งเตือนอัตโนมัติ)
+  - คะแนน: วลีคำขอ 3 · กำหนดส่งที่ระบุวันที่ 2 · เครื่องหมายสำคัญ 2 · ติดดาว 2 · ยังไม่อ่าน 1 · ฉันอยู่ในช่องผู้รับ 1 → แสดงเฉพาะ 3 คะแนนขึ้นไป
+  - คำขอนับเฉพาะเมื่อเป็นวลีขอร้อง เช่น "รบกวน…ด้วย", "กรุณา…", "ขอความกรุณา…", "โปรด…", "ช่วย…ให้หน่อย", "ด่วน" และวลีภาษาอังกฤษ เช่น "please review", "kindly confirm", "ASAP" คำเดี่ยว ๆ อย่าง "แชร์ให้ทราบ" · "เพื่อทราบ" · "จำเป็น" · "ภายใน" · "please" ไม่นับเป็นคำขอ
+  - กำหนดส่งนับเฉพาะเมื่อระบุเส้นตายชัดเจน เช่น "ภายในวันนี้", "ภายในพรุ่งนี้", "ภายในวันที่ 30/11", "ก่อน 30/11", "by 30 Nov", "EOD" วันที่แบบตัวเลขในอีเมลไทยเป็น วัน/เดือน (30/11 = 30 พ.ย.)
+- ตรวจงานประจำที่ตรงกับวันนี้จาก Google ชีต ตารางงานประจำของฉัน
+- สรุปสิ่งที่ต้องทำวันนี้จากกำหนดการและอีเมล
+- จัดลำดับความสำคัญโดยพิจารณาเวลาประชุม กำหนดส่ง และความสำคัญ
+- ค้นหาเอกสารที่ควรดูก่อนการประชุมวันนี้ใน Google Drive ด้วยคำสำคัญจากชื่อการประชุม
+- รวมทั้งหมดเป็นสรุปงาน และเก็บไว้แยกตามวันที่
+
+## ชีตตารางงานประจำ
+- ชีต ID: [ID ชีตของฉัน — ส่วนระหว่าง /d/ กับ /edit ใน URL ถ้าไม่มีให้เว้นว่าง]
+- ให้หลายคนใช้ URL เดียวกันได้: ตารางงานประจำแยกตามคน คนที่เปิดแอปครั้งแรกจะได้ไฟล์ 'Smart Coway ตารางงานประจำ' ที่สร้างอัตโนมัติตามแบบฟอร์มใน Drive ของตัวเอง และจำ ID ชีตไว้ใน UserProperties ของคนนั้น ชีต ID ด้านบนใช้เฉพาะเจ้าของชีตนั้นเท่านั้น
+- โครงสร้าง: ส่วน 'งานประจำเดือน' (แถว สัปดาห์ที่ 1 – สัปดาห์ที่ 4 ช่องทางขวาช่องละหนึ่งงาน), ส่วน 'งานประจำสัปดาห์' (แถว วันจันทร์ – วันศุกร์), ส่วน 'งานต่อเนื่อง' (หมวด | รายละเอียด)
+- อ่านหัวข้อภาษาอังกฤษได้ด้วย: Monthly / Weekly / Ongoing, Week 1 – Week 4, Monday – Friday และหัวข้อภาษาเกาหลีของแอปต้นฉบับ (เขียนเป็น Unicode escape ในโค้ด): `\uC6D4 \uC5C5\uBB34` (งานประจำเดือน), `\uC8FC\uAC04\uC5C5\uBB34` (งานประจำสัปดาห์), `\uC0C1\uC2DC\uC5C5\uBB34` (งานต่อเนื่อง), `1\uC8FC\uCC28` … `4\uC8FC\uCC28` (สัปดาห์ที่ 1 … 4), `\uC6D4\uC694\uC77C` `\uD654\uC694\uC77C` `\uC218\uC694\uC77C` `\uBAA9\uC694\uC77C` `\uAE08\uC694\uC77C` (วันจันทร์ … วันศุกร์) — ไม่สนช่องว่างหน้า-หลังและตัวพิมพ์เล็ก-ใหญ่
+- เกณฑ์สัปดาห์: หนึ่งสัปดาห์ = จันทร์ – อาทิตย์ นับเป็นสัปดาห์ที่ของเดือนที่วันพฤหัสบดีของสัปดาห์นั้นอยู่ เดือนที่มีสัปดาห์ที่ 5 ให้ใช้งานของสัปดาห์ที่ 4
+- ตารางงานที่เขียนเองให้อ่านอย่างเดียว ข้อมูลของเว็บแอป (งานส่วนตัว · คลังสรุปงาน · การติ๊กเสร็จแล้ว) บันทึกในแท็บที่ซ่อนไว้ของไฟล์เดียวกัน
+
+## หน้าจอ (4 แท็บ)
+1. สรุปงาน — เลือกวันที่ + ปุ่ม "สร้างสรุปงาน" ผลลัพธ์เรียงเป็น กำหนดการวันนี้ → อีเมลสำคัญ → ลำดับความสำคัญ → เอกสารเตรียมประชุม ด้านบนมีการ์ดตัวเลข 4 ใบ กล่องสีเหลือง 'เรื่องที่ต้องตรวจสอบ' และปุ่มคัดลอก · บันทึกเป็น Markdown
+2. ตารางงาน — เพิ่ม/แก้ไข/ลบงานส่วนตัวด้วยวันที่ · เวลา · สิ่งที่ต้องทำ · ความสำคัญ · บันทึกย่อ, มุมมองรายสัปดาห์ (จ. – ศ.) / รายเดือน แสดงงานส่วนตัวและงานประจำรวมกัน, ติ๊กแล้วเป็น เสร็จแล้ว, หัวข้อแสดงป้าย W48 + "สัปดาห์ที่ 4 ของ พ.ย."
+3. คลังสรุปงาน — รายการสรุปงานที่สร้างไว้ (วันที่ · เวลาที่สร้าง · สถานะ) เปิด/ลบได้
+4. ตั้งค่า — เปิด/ปิด สรุปงานอัตโนมัติ 07:30 (วันทำงาน) (แยกตามคน), คำสำคัญของอีเมล (คำสำคัญที่ต้องเห็น · ผู้ส่งที่ต้องเห็น · คำที่ไม่ต้องการ · รูปแบบการคัดอีเมล 'คะแนน + คำสำคัญ / เฉพาะคำสำคัญ' คั่นด้วยจุลภาค ไม่สนตัวพิมพ์เล็ก-ใหญ่และช่องว่าง คำที่ตรงแสดงเป็น #แท็ก และขึ้นบนสุด), Calendar ID, ช่วงเวลาตรวจอีเมล (1 · 2 · 3 · 7 วัน), จำนวนอีเมลสูงสุด, ใช้การค้นหาใน Drive, แสดงงานต่อเนื่อง
+
+## กฎการทำงานของผู้ช่วย (บันทึกเป็น Agents.md ด้วย)
+- ค้นหาเอกสารที่จำเป็นสำหรับการประชุมวันนี้ และแนบลิงก์ต้นฉบับมาด้วย
+- แยกข้อเท็จจริงที่ตรวจสอบแล้วออกจากข้อเสนอแนะ และไม่แต่งข้อมูลที่ไม่รู้ขึ้นมาเอง
+- ข้อมูลที่ดึงมาไม่ได้ อย่าสรุปว่าไม่มี ให้ระบุว่า 'ต้องตรวจสอบ'
+- ไม่ส่งอีเมลหรือแก้ไขปฏิทิน หากไม่ได้รับคำขอแยกต่างหาก (ห้ามใส่ฟังก์ชันส่งอีเมล/แก้ไขปฏิทินในโค้ด)
+- ก่อนส่งมอบ ตรวจความถูกต้องของกำหนดการ คำขอ ลำดับความสำคัญ และแหล่งที่มา
+- เขียนสรุปงานให้สั้นและเข้าใจง่าย ตามลำดับ กำหนดการวันนี้ → อีเมลสำคัญ → ลำดับความสำคัญ → เอกสารเตรียมประชุม
+- เรียบง่ายที่สุดคือดีที่สุด อย่าทำให้ซับซ้อน
+- ตัดคำอธิบายที่ไม่จำเป็นซึ่งเปลืองโทเคน สื่อสารเฉพาะแก่นสำคัญให้สั้นและชัดที่สุด
+
+## ภาษา วันที่ และเวลา
+- UI ทั้งหมดเป็นภาษาไทย (แท็บ: สรุปงาน · ตารางงาน · คลังสรุปงาน · ตั้งค่า)
+- วันที่แสดงแบบ "16 ธ.ค. 2026 (พุธ)" ใช้ปี ค.ศ. (ไม่ใช้ พ.ศ.), สัปดาห์ ISO แสดงเป็น "W48", สัปดาห์ของเดือนแสดงเป็น "สัปดาห์ที่ 4 ของ พ.ย."
+- เขตเวลา Asia/Bangkok (UTC+7) ทั้งฝั่งเซิร์ฟเวอร์และทริกเกอร์
+
+## ดีไซน์
+- พื้นฐาน: พื้นขาว จุดเน้นสีน้ำเงิน (#2563EB) ฟอนต์ "IBM Plex Sans Thai" (Google Fonts) สำรองด้วย Pretendard สำหรับตัวอักษรละติน การ์ดมุมโค้ง (16px) ขอบสีเทาบาง
+- ธีม 5 แบบ × สว่าง/มืด (เปลี่ยนเฉพาะสี มุม และฟอนต์ ผ่านตัวแปร CSS):
+  Classic Blue (ค่าเริ่มต้น) · Coway Sky (สีฟ้า #0097D7 การ์ดโค้งมาก) · Mono Minimal (ขาวดำ มุมเหลี่ยม ไม่มีเงา) ·
+  Warm Paper (พื้นสีกระดาษ สีเทอร์ราคอตตา หัวข้อใช้ฟอนต์มีเชิง "Noto Serif Thai") · Aurora Glass (แสงฟุ้งสีม่วง-ชมพู การ์ดกระจกโปร่งแสง)
+- 'ธีม' อยู่บนสุดของแท็บตั้งค่า: ไทล์ตัวอย่าง 5 ช่อง + เลือก ตามระบบ / สว่าง / มืด, ปุ่มพระจันทร์/พระอาทิตย์ทางขวาของส่วนหัวใช้สลับโหมดมืด
+- ธีมที่เลือกบันทึกในการตั้งค่าบัญชี (UserProperties) และจำไว้ในเบราว์เซอร์ด้วย เพื่อไม่ให้หน้าจอกะพริบ
+- ส่วนหัว: ซ้ายเป็นโลโก้ coway + "Smart Coway" (ความสูงตัวอักษรโลโก้ = ความสูงตัวอักษรชื่อ), ขวาแสดงสถานะ "ผู้ช่วยพร้อมแล้ว"
+- ข้อความฮีโร่: "งานประจำวัน ให้ผู้ช่วยดูแล / ส่วนเรา โฟกัสกับการตัดสินใจที่สำคัญ"
+- รองรับมือถือ (responsive) ภาษาไทยไม่มีช่องว่างระหว่างคำ ห้ามใช้ word-break: keep-all หรือ line-break: strict (จะทำให้ตัดบรรทัดไม่ได้) ให้ใช้ word-break: normal; line-break: auto และ line-height ประมาณ 1.6–1.8
+
+## ไฟล์ที่ต้องสร้าง
+- Code.gs (เซิร์ฟเวอร์), Index.html (หน้าจอเดียว รวม CSS · JS), appsscript.json (timeZone Asia/Bangkok, เว็บแอป: ดำเนินการในฐานะ = ผู้ใช้ที่เข้าถึงเว็บแอป, ผู้มีสิทธิ์เข้าถึง = ทุกคนในโดเมนของบริษัท — ใช้ URL เดียวร่วมกับเพื่อนร่วมงาน แต่ละคนทำงานด้วยบัญชีของตัวเอง), Agents.md
+- Index.html เมื่อเปิดนอก Apps Script ให้ดูตัวอย่างหน้าจอด้วยข้อมูลตัวอย่างได้
+- ฟังก์ชันเปิด/ปิดทริกเกอร์ สรุปงานอัตโนมัติ 07:30 (วันทำงาน) ตามเวลา Bangkok (เรียกจากสวิตช์ในแท็บตั้งค่า)
+- สุดท้าย อธิบายขั้นตอนใช้งานสำหรับมือใหม่สั้น ๆ (วางโค้ด → Deploy → แชร์ URL)</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 15. จบ -->
+<section class="slide" data-t="พร้อมใช้งาน">
+  <div class="in">
+    <div>
+      <div class="tagline r">พร้อมแล้ว</div>
+      <h1 class="r">จากนี้ทุกเช้า<br><em>กดปุ่มเดียว</em>ก็พอ</h1>
+      <p class="lead r">งานประจำเขียนไว้ในชีต งานของแต่ละวันจัดการในแท็บ ตารางงาน ที่เหลือผู้ช่วยรวบรวมให้</p>
+      <div class="r"><button class="btn ghost mag" data-go="0">กลับไปหน้าแรก</button></div>
+    </div>
+    <ul class="check r">
+      <li><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>เปิด URL ที่ได้รับ แล้วกด อนุญาต ครั้งแรก</li>
+      <li><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>บุ๊กมาร์ก URL (สร้างไอคอนบนเดสก์ท็อปก็ได้)</li>
+      <li><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>เขียนงานของคุณในตารางงานประจำที่สร้างอัตโนมัติ</li>
+      <li><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>ลองกด สร้างสรุปงาน สักครั้ง</li>
+      <li><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>(ไม่บังคับ) เปิด สรุปงานอัตโนมัติ 07:30 (วันทำงาน)</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<div class="dots" id="dots"></div>
+<nav class="nav"><button id="pv" aria-label="ก่อนหน้า"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button id="nx" class="nx mag" aria-label="ถัดไป"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></nav>
+<div class="toc" id="toc"><div class="box" id="tocBox"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+var LOGO='data:image/png;base64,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';
+document.querySelectorAll('img.cw').forEach(function(i){i.src=LOGO;});
+
+var S=[].slice.call(document.querySelectorAll('.slide')),N=S.length,cur=-1,lock=0,charts={};
+document.getElementById('tot').textContent=String(N).padStart(2,'0');
+S.forEach(function(s){[].forEach.call(s.querySelectorAll('.r'),function(e,i){e.style.setProperty('--i',i);});});
+var dots=document.getElementById('dots'),tocBox=document.getElementById('tocBox');
+tocBox.innerHTML='<h3>สารบัญ</h3>';
+S.forEach(function(s,i){
+  var b=document.createElement('button');b.title=s.dataset.t;b.onclick=function(){go(i);};dots.appendChild(b);
+  var t=document.createElement('button');t.innerHTML='<span>'+String(i+1).padStart(2,'0')+'</span>'+s.dataset.t;t.onclick=function(){toc(false);go(i);};tocBox.appendChild(t);
+});
+function go(i){
+  i=Math.max(0,Math.min(N-1,i));if(i===cur)return;
+  S.forEach(function(s,k){s.classList.toggle('on',k===i);s.classList.toggle('past',k<i);});
+  cur=i;S[i].scrollTop=0;
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('prog').style.width=((i+1)/N*100)+'%';
+  [].forEach.call(dots.children,function(d,k){d.classList.toggle('on',k===i);});
+  if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
+  setTimeout(function(){drawCharts(S[i]);},350);
+}
+function toc(on){document.getElementById('toc').classList.toggle('on',on);}
+document.getElementById('tocBtn').onclick=function(){toc(true);};
+document.getElementById('toc').onclick=function(e){if(e.target.id==='toc')toc(false);};
+document.getElementById('nx').onclick=function(){go(cur+1);};
+document.getElementById('pv').onclick=function(){go(cur-1);};
+document.addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(g)go(+g.dataset.go);});
+document.addEventListener('keydown',function(e){
+  if(e.target.closest('pre,input,textarea'))return;
+  if(['ArrowRight','PageDown',' '].indexOf(e.key)>=0){e.preventDefault();go(cur+1);}
+  if(['ArrowLeft','PageUp'].indexOf(e.key)>=0){e.preventDefault();go(cur-1);}
+  if(e.key==='Home')go(0);if(e.key==='End')go(N-1);if(e.key==='Escape')toc(false);
+});
+// wheel: scroll inside the slide first if there is more content
+window.addEventListener('wheel',function(e){
+  if(e.target.closest('pre,.toc'))return;
+  var s=S[cur],dy=e.deltaY;if(Math.abs(dy)<20)return;
+  if(dy>0&&s.scrollTop+s.clientHeight<s.scrollHeight-2)return;
+  if(dy<0&&s.scrollTop>0)return;
+  var now=Date.now();if(now-lock<850)return;lock=now;go(cur+(dy>0?1:-1));
+},{passive:true});
+var tx=0,ty=0;
+window.addEventListener('touchstart',function(e){tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+window.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.4)go(cur+(dx<0?1:-1));},{passive:true});
+
+// mouse effects: light, parallax, tilt, magnetic buttons
+var fine=matchMedia('(pointer:fine)').matches;
+document.addEventListener('mousemove',function(e){
+  document.documentElement.style.setProperty('--mx',e.clientX+'px');document.documentElement.style.setProperty('--my',e.clientY+'px');
+  if(!fine||cur<0)return;
+  var nx=e.clientX/innerWidth-.5,ny=e.clientY/innerHeight-.5;
+  [].forEach.call(S[cur].querySelectorAll('[data-depth]'),function(el){var d=+el.dataset.depth;el.style.transform='translate3d('+(nx*d)+'px,'+(ny*d)+'px,0)';});
+});
+if(fine){
+  document.querySelectorAll('.tilt').forEach(function(el){
+    el.addEventListener('mousemove',function(e){var r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      el.style.transform='rotateY('+(x*9)+'deg) rotateX('+(-y*9)+'deg) translateZ(0)';});
+    el.addEventListener('mouseleave',function(){el.style.transform='';});
+  });
+  document.querySelectorAll('.mag').forEach(function(el){
+    el.addEventListener('mousemove',function(e){var r=el.getBoundingClientRect();el.style.transform='translate('+((e.clientX-r.left-r.width/2)*.25)+'px,'+((e.clientY-r.top-r.height/2)*.35)+'px)';});
+    el.addEventListener('mouseleave',function(){el.style.transform='';});
+  });
+  document.querySelectorAll('.card').forEach(function(el){
+    el.addEventListener('mousemove',function(e){var r=el.getBoundingClientRect();el.style.setProperty('--cx',(e.clientX-r.left)+'px');el.style.setProperty('--cy',(e.clientY-r.top)+'px');});
+  });
+}
+// hovering a step highlights the same part of the picture (auto-cycles otherwise)
+S.forEach(function(s){
+  var items=[].slice.call(s.querySelectorAll('ol.steps li[data-hl]'));if(!items.length)return;
+  function hl(k){[].forEach.call(s.querySelectorAll('[data-k]'),function(el){el.classList.toggle('hl',el.dataset.k===k);});
+    items.forEach(function(li){li.classList.toggle('hot',li.dataset.hl===k);});}
+  var auto=0,idx=0,hover=false;
+  items.forEach(function(li){li.addEventListener('mouseenter',function(){hover=true;hl(li.dataset.hl);});li.addEventListener('mouseleave',function(){hover=false;});});
+  s._auto=function(on){clearInterval(auto);hl('');idx=0;if(on)auto=setInterval(function(){if(hover||!s.classList.contains('on'))return;hl(items[idx%items.length].dataset.hl);idx++;},1800);};
+});
+var _go=go;go=function(i){var p=cur;_go(i);if(p!==cur){if(S[p]&&S[p]._auto)S[p]._auto(false);if(S[cur]._auto)S[cur]._auto(true);}};
+
+// charts (Chart.js): drawn when the slide is shown
+function drawCharts(s){
+  if(!window.Chart)return;
+  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color='#475569';
+  var c1=s.querySelector('#chTasks'),c2=s.querySelector('#chMail');
+  if(c1){if(charts.t){charts.t.reset();charts.t.update();}else charts.t=new Chart(c1,{type:'bar',
+    data:{labels:[['สัปดาห์ที่','1'],['สัปดาห์ที่','2'],['สัปดาห์ที่','3'],['สัปดาห์ที่','4'],'จ.','อ.','พ.','พฤ.','ศ.',['งาน','ต่อเนื่อง']],
+      datasets:[{label:'จำนวนงาน',data:[3,2,2,2,2,1,1,1,1,2],borderRadius:8,maxBarThickness:34,
+        backgroundColor:['#2563EB','#2563EB','#2563EB','#2563EB','#00A6E2','#00A6E2','#00A6E2','#00A6E2','#00A6E2','#94A3B8']}]},
+    options:{maintainAspectRatio:false,animation:{duration:1100,easing:'easeOutQuart',delay:function(c){return c.dataIndex*70;}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:function(i){var x=i[0].dataIndex;return['งานประจำเดือน · สัปดาห์ที่ 1','งานประจำเดือน · สัปดาห์ที่ 2','งานประจำเดือน · สัปดาห์ที่ 3','งานประจำเดือน · สัปดาห์ที่ 4','งานประจำสัปดาห์ · วันจันทร์','งานประจำสัปดาห์ · วันอังคาร','งานประจำสัปดาห์ · วันพุธ','งานประจำสัปดาห์ · วันพฤหัสบดี','งานประจำสัปดาห์ · วันศุกร์','งานต่อเนื่อง'][x];},label:function(i){return' '+i.raw+' งาน';}}}},
+      scales:{y:{beginAtZero:true,ticks:{stepSize:1},grid:{color:'#EEF2F6'},border:{display:false}},x:{grid:{display:false},border:{display:false}}}}});}
+  if(c2){if(charts.m){charts.m.reset();charts.m.update();}else charts.m=new Chart(c2,{type:'bar',
+    data:{labels:['วลีคำขอ','กำหนดส่ง (มีวันที่)','เครื่องหมายสำคัญ','ติดดาว','ยังไม่อ่าน','ส่งถึงฉันโดยตรง'],datasets:[{label:'คะแนน',data:[3,2,2,2,1,1],borderRadius:8,maxBarThickness:30,
+      backgroundColor:['#2563EB','#2563EB','#3B82F6','#60A5FA','#00A6E2','#38BDF8']}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,layout:{padding:{top:22}},animation:{duration:1100,easing:'easeOutQuart',delay:function(c){return c.dataIndex*90;}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(i){return' +'+i.raw+' คะแนน';}}}},
+      scales:{x:{beginAtZero:true,max:4,ticks:{stepSize:1,callback:function(v){return v+' คะแนน';}},grid:{color:'#EEF2F6'},border:{display:false}},y:{grid:{display:false},border:{display:false}}}},
+    plugins:[{id:'cut',afterDatasetsDraw:function(ch){var x=ch.scales.x.getPixelForValue(3),a=ch.chartArea,g=ch.ctx;g.save();g.strokeStyle='#B45309';g.setLineDash([5,5]);g.lineWidth=1.5;
+      g.beginPath();g.moveTo(x,a.top);g.lineTo(x,a.bottom);g.stroke();g.setLineDash([]);g.fillStyle='#B45309';g.font='700 12px '+Chart.defaults.font.family;g.textAlign='center';g.fillText('เกณฑ์แสดง 3 คะแนน',x,a.top-6);g.restore();}}]});}
+}
+
+// theme preview: hover a name to show that theme, otherwise cycle through them
+(function(){
+  var V={ // subset of the app's theme tokens used by the preview
+    classic:{n:'Classic Blue',light:['#FFFFFF','none','#FFFFFF','#E7EAF0','#111827','#8A93A3','#2563EB','#EEF3FF','#2563EB','#fff','14px','',' #8A93A3'],
+             dark:['#0B1020','none','#121829','#253049','#E7EBF3','#6B778D','#6B95FF','#17244A','#6B95FF','#fff','14px','','#6B778D']},
+    sky:{n:'Coway Sky',light:['#F4FAFD','radial-gradient(500px 260px at 10% -10%,#DDF2FB 0,transparent 60%)','#FFFFFF','#DCEAF2','#0B2A3C','#86A0AF','#0097D7','#E3F4FB','#0097D7','#fff','20px','','#0097D7'],
+         dark:['#06141C','radial-gradient(500px 260px at 10% -10%,rgba(0,151,215,.22) 0,transparent 60%)','#0C2230','#1B3A4E','#E4F3FA','#5F8195','#38C2F2','#0D3346','#38C2F2','#04131B','20px','','#38C2F2']},
+    mono:{n:'Mono Minimal',light:['#FAFAFA','none','#FFFFFF','#D9D9D9','#0A0A0A','#8C8C8C','#0A0A0A','#F0F0F0','#0A0A0A','#fff','5px','','#A3A3A3'],
+          dark:['#0A0A0A','none','#121212','#2E2E2E','#F5F5F5','#7A7A7A','#F5F5F5','#1F1F1F','#F5F5F5','#0A0A0A','5px','','#6B6B6B']},
+    paper:{n:'Warm Paper',light:['#F6F1E8','none','#FFFDF8','#E4D9C6','#2B2620','#9A8F80','#B9532C','#F7E6DB','#B9532C','#fff','12px','"Noto Serif Thai",serif','#B9532C'],
+           dark:['#1A1612','none','#231E19','#3A3129','#EFE6D8','#857A6C','#E7845A','#3A2519','#E7845A','#1A1612','12px','"Noto Serif Thai",serif','#E7845A']},
+    aurora:{n:'Aurora Glass',light:['#F7F5FF','radial-gradient(400px 300px at 0 0,#E4DAFF 0,transparent 60%),radial-gradient(400px 300px at 100% 0,#FFE0F0 0,transparent 55%)','rgba(255,255,255,.7)','rgba(124,58,237,.16)','#1E1638','#9A93B3','#7C3AED','rgba(124,58,237,.12)','linear-gradient(120deg,#7C3AED,#DB2777)','#fff','18px','',''],
+            dark:['#0B0918','radial-gradient(400px 300px at 0 0,rgba(124,58,237,.32) 0,transparent 60%),radial-gradient(400px 300px at 100% 0,rgba(219,39,119,.22) 0,transparent 55%)','rgba(26,21,52,.7)','rgba(167,139,250,.2)','#EEEAFE','#7C7499','#A78BFA','rgba(167,139,250,.16)','linear-gradient(120deg,#8B5CF6,#EC4899)','#fff','18px','','']}
+  };
+  var K=['--m-bg','--m-page','--m-sur','--m-line','--m-ink','--m-ink3','--m-acc','--m-soft','--m-btn','--m-on','--m-r','--m-head','--m-span'];
+  var tm=document.getElementById('tm');if(!tm)return;
+  var MOON='<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var names=Object.keys(V),cur={t:'classic',m:'light'},hold=false,i=0;
+  document.getElementById('tmTiles').innerHTML=names.map(function(t){return'<span class="tm-tile" data-t="'+t+'"><i style="background:'+V[t].light[8]+'"></i><b>'+V[t].n+'</b></span>';}).join('');
+  document.getElementById('tmCtl').innerHTML=names.map(function(t){return'<button data-t="'+t+'"><i style="background:'+V[t].light[8]+'"></i>'+V[t].n+'</button>';}).join('')+
+    '<span class="sep"></span><button data-m="light">☀ สว่าง</button><button data-m="dark">☾ มืด</button>';
+  function set(t,m){
+    cur={t:t,m:m};var v=V[t][m];K.forEach(function(k,j){tm.style.setProperty(k,v[j]||(k==='--m-head'?'var(--font)':k==='--m-span'?'var(--m-acc)':'none'));});
+    tm.setAttribute('data-tt',t);document.getElementById('tmMoon').innerHTML=m==='dark'?SUN:MOON;
+    [].forEach.call(document.querySelectorAll('#tmTiles .tm-tile'),function(e){e.classList.toggle('on',e.dataset.t===t);});
+    [].forEach.call(document.querySelectorAll('#tmSeg span'),function(e){e.classList.toggle('on',e.dataset.m===m);});
+    [].forEach.call(document.querySelectorAll('#tmCtl button'),function(e){e.classList.toggle('on',e.dataset.t===t||e.dataset.m===m);});
+  }
+  function pick(e){var b=e.target.closest('[data-t],[data-m]');if(!b)return;set(b.dataset.t||cur.t,b.dataset.m||cur.m);}
+  ['tmCtl','tmTiles'].forEach(function(id){var el=document.getElementById(id);
+    el.addEventListener('mouseover',function(e){hold=true;pick(e);});el.addEventListener('click',function(e){hold=true;pick(e);});
+    el.addEventListener('mouseleave',function(){hold=false;});});
+  document.getElementById('tmMoon').parentNode.addEventListener('click',function(){hold=true;set(cur.t,cur.m==='dark'?'light':'dark');});
+  set('classic','light');
+  // cycle: Classic light -> dark -> Sky light -> dark ...
+  setInterval(function(){if(hold||!tm.closest('.slide').classList.contains('on'))return;i=(i+1)%10;set(names[i>>1],i%2?'dark':'light');},2200);
+})();
+
+// copy prompt
+document.getElementById('copyPrompt').onclick=function(){
+  var t=document.getElementById('promptText').textContent;
+  function ok(){var e=document.getElementById('toast');e.textContent='คัดลอกพรอมต์แล้ว';e.classList.add('on');setTimeout(function(){e.classList.remove('on');},2000);}
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok).catch(function(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok();});
+};
+
+var h=parseInt(location.hash.slice(1),10);go(h>0?h-1:0);
+</script>
+</body>
+</html>
