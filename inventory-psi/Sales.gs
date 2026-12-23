@@ -463,5 +463,5 @@ function salesEmpty_(country, url) {
     kpi: [], trend: { labels: [], series: [] }, table: { cols: [], rows: [] }, basis: msg };
 }
 
-function getSalesInit(country) { return country === 'th' ? getSalesThInit_() : country === 'us' ? getSalesUsInit_() : country === 'id' ? getSalesIdInit_() : getSalesVnInit_(); }
-function getSales(country, filter) { filter = filter || {}; return country === 'th' ? getSalesTh_(filter) : country === 'us' ? getSalesUs_(filter) : country === 'id' ? getSalesId_(filter) : getSalesVn_(filter); }
+function getSalesInit(country) { return country === 'th' ? getSalesThInit_() : country === 'us' ? getSalesUsInit_() : country === 'usr' ? getSalesUsrInit_() : country === 'id' ? getSalesIdInit_() : getSalesVnInit_(); }
+function getSales(country, filter) { filter = filter || {}; return country === 'th' ? getSalesTh_(filter) : country === 'us' ? getSalesUs_(filter) : country === 'usr' ? getSalesUsr_(filter) : country === 'id' ? getSalesId_(filter) : getSalesVn_(filter); }

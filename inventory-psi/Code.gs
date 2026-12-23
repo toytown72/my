@@ -47,6 +47,9 @@ var PSI = {
   vnSheetId: '1Gjy41BgIogGZV-5ry549PuV2hXccOJ2yyIpkQi52WTA',
   vnSheetTab: 'orders',
   vnSalesTypes: ['Rental', 'Outright', 'Outright Plus'],
+  // 미국 시판 판매현황 — 별도 수집 웹앱(us-retail)이 psi.coway.do 셀아웃(판매조회)·셀인(PSI 3지역)을
+  //   일별로 쌓은 누적 시트 '미국시판_판매현황'(탭 sellout·sellin). UsRetail.gs 가 읽어 범용 계약으로 반환.
+  usrSheetId: '1YQT4-sX_lFEqUw6JbQHhfXgLD2Jh48jErT-uPr54rCU',
   // 인니 판매현황(설치 수량) — 별도 수집 웹앱(id-install)이 dashboard.coway.id 월별 설치완료(모델별)를 쌓은 누적 시트.
   //   IdSales.gs 가 install 탭을 읽어 월×모델 설치완료(Complete)·순주문(Net Order)을 집계.
   id: { sheetId: '1GxS129OrFUXidmW4tUXczJtqt0UxvajnImuNrQ4pr3c', sheetTab: 'install' },

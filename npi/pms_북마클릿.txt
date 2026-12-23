@@ -1,0 +1,39 @@
+PMS(제품개발시스템) 대시보드 → 신제품 관제판 수입 북마클릿
+================================================================
+
+[무엇]
+ pms.coway.do 의 신제품 대시보드(프로젝트 현황)에서 북마크 한 번 클릭 →
+ 화면 프로젝트 목록(과제번호·제품군·등급·단계·현재목표·지연·기획PM)을 읽어
+ 신제품 관제판 웹앱(/exec)으로 전송. → 관제판이 과제번호(P26xxx)로 매칭해 반영.
+ (비밀번호 안 다룸. 로그인된 브라우저 세션 그대로 사용)
+
+ * 관제판은 빈 칸만 자동으로 채우고, 값이 다르면 '확인 대기'로 올립니다.
+   단계는 올라갈 때만, 손으로 고정한 칸은 건드리지 않습니다. → 덮어쓰기 걱정 없음.
+
+----------------------------------------------------------------
+[한 번만: 준비]
+ 1) 신제품 관제판 Apps Script 에 Pms.gs 를 추가하고 웹앱을 '새 버전'으로 재배포.
+    (배포 → 배포 관리 → 편집(연필) → 버전 '새 버전' → 배포)
+    실행=나, 액세스=Coway 도메인(또는 모든 사용자). 재배포해도 /exec 주소는 그대로.
+ 2) 아래 "=== 북마클릿 (한 줄) ===" 에서 URL 을 그 /exec 주소로 바꾼다.
+    (SECRET 은 Pms.gs 의 PMS_SECRET 과 이미 맞춰 둠)
+ 3) 크롬 북마크바 빈 곳 우클릭 → '페이지 추가' → 이름 'PMS 수입', URL 에 그 한 줄 붙여넣기.
+
+[쓸 때]
+ 1) pms.coway.do 로그인 → 신제품 대시보드(프로젝트 현황)에서 '조회' 로 목록을 띄운다.
+    (제품군·기간 필터를 원하는 대로 — 해외 과제가 나오도록)
+ 2) 북마크 'PMS 수입' 클릭 → "관제판으로 N건 보낼까요?" 확인
+ 3) "완료 ✓ … 새 과제 n · 반영 n · 확인 대기 n" 알림 → 관제판에서 확인
+    (확인 대기 항목은 관제판 '확인 대기함'에서 반영/무시 결정)
+
+[동작 메모]
+ - 소스: 대시보드 jqxGrid '#dashBoardPjtListGrid' 의 getrows (화면에 조회된 전체 행)
+ - 보내는 값: pjtCd(과제번호) pjtNm(프로젝트명) modelCateNm(제품군) pjtTpNm(유형)
+     pjtGradeNm(등급) grpPjtSttNm(단계:발의/착수/개발/완료) pjtSttCdNm(상태) subPjtSttNm
+     curGoalNm/curGoalDt(현재목표·일자) delayYn/eventDelayYn/eventDelayDays(지연)
+     pmNm/apmNm(기획PM·보조) pjtRev pjtSdt/pjtEdt(시작·종료예정) runPer(진척률)
+ - 단계 매핑: 발의→0 · 착수(대기→1/진행→2) · 개발→3 · 완료→5(양산인정, 확인 대기로 제안)
+
+================================================================
+=== 북마클릿 (한 줄) — URL 을 관제판 /exec 로 바꾼 뒤, 이 줄 전체를 북마크 URL 로 ===
+javascript:(function(){var URL='PASTE_NPI_EXEC_URL_HERE',SECRET='npi-pms-Rw9kLm3Qvx-2026';var $=window.jQuery||window.$;if(!$){alert('이 페이지에서 그리드를 찾지 못했어요(jQuery 없음).');return;}var rows;try{rows=$('#dashBoardPjtListGrid').jqxGrid('getrows');}catch(e){rows=null;}if(!rows||!rows.length){alert('PMS 프로젝트 목록을 찾지 못했어요.\n신제품 대시보드(프로젝트 현황)에서 조회한 뒤 눌러주세요.');return;}var out=rows.map(function(r){return{pjtCd:r.pjtCd,pjtNm:r.pjtNm,modelCateNm:r.modelCateNm,pjtTpNm:r.pjtTpNm,pjtGradeNm:r.pjtGradeNm,grpPjtSttNm:r.grpPjtSttNm,pjtSttCdNm:r.pjtSttCdNm,subPjtSttNm:r.subPjtSttNm,curGoalNm:r.curGoalNm,curGoalDt:r.curGoalDt,delayYn:r.delayYn,eventDelayYn:r.eventDelayYn,eventDelayDays:r.eventDelayDays,pmNm:r.pmNm,apmNm:r.apmNm,pjtRev:r.pjtRev,pjtSdt:r.pjtSdt,pjtEdt:r.pjtEdt,runPer:r.runPer};});if(!confirm('신제품 관제판으로 PMS 프로젝트 '+out.length+'건을 보낼까요?'))return;fetch(URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:SECRET,rows:out})}).then(function(r){return r.text();}).then(function(t){var o;try{o=JSON.parse(t);}catch(e){}if(o&&o.ok)alert('완료 ✓ 받음'+o.received+' · 새 과제'+o.newProj+' · 반영'+o.applied+' · 확인 대기'+o.pending+(o.skipped?(' · 건너뜀'+o.skipped):'')+'\n\n신제품 관제판에서 확인하세요.');else alert('전송 보냄 — 관제판에서 확인하세요.'+(o&&o.error?('\n('+o.error+')'):''));}).catch(function(){alert('전송 보냈어요('+out.length+'건).\n응답은 보안상 못 읽지만 보통 저장됩니다 — 관제판에서 확인하세요.');});})();

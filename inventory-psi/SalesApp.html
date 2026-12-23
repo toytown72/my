@@ -268,7 +268,7 @@
     S.data = d;
     if (!d || d.error) { $('slStatus').classList.add('err'); $('slStatusText').textContent = (d && d.error) || '데이터 없음'; return; }
     $('slStatus').classList.remove('err');
-    var nm = { th: '태국', vn: '베트남', us: '미국', id: '인니' }[d.country] || '베트남';
+    var nm = { th: '태국', vn: '베트남', us: '미국 방판', usr: '미국 시판', id: '인니' }[d.country] || '베트남';
     $('slEyebrow').textContent = '판매현황 · ' + nm;
     $('slTitle').textContent = nm + ' ' + (d.periodLabel || '');
     $('slStatusText').textContent = nm + ' · ' + (d.periodLabel || '') + ' · ' + fmt(d.rows) + '건';
