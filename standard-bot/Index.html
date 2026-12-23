@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCM실 물류기준서 Q&amp;A</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --blue: #007CBA;
+  --light-blue: #4DB2E3;
+  --grad: linear-gradient(135deg, #007CBA 0%, #4DB2E3 100%);
+  --soft: #f0f8ff;
+  --line: #eee;
+  --ink: #222; --ink2: #555; --ink3: #999;
+  --mark: rgba(77,178,227,.25);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body, html { width: 100%; height: 100%; font-family: "Pretendard Variable", Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #fff; color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* 헤더 */
+#header {
+  padding: 20px 60px; border-bottom: 1px solid #f0f0f0; flex-shrink: 0; background: #fff;
+  display: flex; align-items: center; gap: 16px;
+}
+#logo { height: 70px; cursor: pointer; transition: opacity .2s; display: flex; align-items: center; }
+#logo:hover { opacity: .75; }
+#logo img { height: 70px; }
+#logo .txt { font-size: 26px; font-weight: 800; color: var(--light-blue); letter-spacing: -.02em; }
+.hd-sub { font-size: 14px; font-weight: 700; color: var(--ink3); border-left: 1.5px solid #e5e5e5; padding-left: 16px; }
+#reload { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink3); padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 50px; transition: all .2s; }
+#reload:hover { border-color: var(--blue); color: var(--blue); background: var(--soft); }
+
+/* 메인 */
+#main { flex: 1; overflow-y: auto; padding: 40px 10% 20px; }
+.inner { max-width: 900px; width: 100%; margin: 0 auto; }
+
+/* 웰컴 타이틀 */
+.grad-title {
+  font-size: 30px; font-weight: 800; line-height: 1.55;
+  background: var(--grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -.03em; word-break: keep-all;
+}
+#welcome-title { margin-bottom: 36px; }
+.sec-label { font-size: 13px; font-weight: 700; color: #aaa; letter-spacing: .06em; margin-bottom: 14px; }
+
+/* 카테고리 그리드 */
+#category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-bottom: 40px; }
+.cat-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 28px 16px;
+  transition: all .2s ease; box-shadow: 0 2px 8px rgba(0,0,0,.04); min-height: 140px;
+}
+.cat-card:hover { border-color: var(--blue); background: var(--soft); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,124,186,.13); }
+.cat-icon { width: 64px; height: 64px; border-radius: 50%; background: #e9e9e9; display: grid; place-items: center; font-size: 32px; line-height: 1; }
+.cat-name { font-size: 14px; font-weight: 700; color: #333; text-align: center; word-break: keep-all; }
+
+/* 참고링크 */
+#ref-title { font-size: 30px; line-height: 1.4; margin-bottom: 16px; }
+.ref-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 40px; }
+.ref-list a {
+  display: flex; align-items: center; font-size: 18px; font-weight: 600; color: var(--blue); text-decoration: none;
+  padding: 14px 20px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.04); transition: all .2s ease; word-break: keep-all;
+}
+.ref-list a::before { content: '🔗'; margin-right: 12px; flex-shrink: 0; font-size: 18px; }
+.ref-list a:hover { border-color: var(--blue); background: var(--soft); transform: translateX(4px); text-decoration: underline; }
+.ref-list a .upd { margin-left: auto; font-size: 13px; font-weight: 500; color: #aaa; padding-left: 12px; flex-shrink: 0; }
+.meta { font-size: 12px; color: #bbb; text-align: center; margin-bottom: 10px; }
+
+/* 뒤로가기 */
+#back-btn {
+  display: none; align-items: center; gap: 8px; font-size: 35px; font-weight: 700; color: var(--blue);
+  margin-bottom: 24px; width: fit-content; line-height: 1.2;
+}
+#back-btn:hover { opacity: .7; }
+
+/* 질문 목록 */
+#section-header { margin-bottom: 20px; }
+#section-title { font-size: 20px; font-weight: 800; color: var(--ink); }
+.q-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 36px; }
+.q-item {
+  display: flex; align-items: center; width: 100%; text-align: left;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 16px 20px; font-size: 15px; color: #333;
+  transition: all .2s ease; box-shadow: 0 1px 4px rgba(0,0,0,.04); word-break: keep-all;
+}
+.q-item::before { content: 'Q.'; color: var(--blue); font-weight: 800; margin-right: 12px; flex-shrink: 0; }
+.q-item.art::before { content: attr(data-no); min-width: 52px; }
+.q-item:hover { border-color: var(--blue); background: var(--soft); transform: translateX(4px); box-shadow: 0 4px 12px rgba(0,124,186,.1); }
+.q-item .sub { margin-left: auto; padding-left: 12px; font-size: 13px; color: #aaa; flex-shrink: 0; }
+
+/* 답변 */
+#view-answer { display: flex; flex-direction: column; }
+#question-box {
+  background: var(--grad); color: #fff; border-radius: 18px 18px 4px 18px; padding: 14px 20px; font-size: 15px; line-height: 1.7;
+  margin-bottom: 12px; align-self: flex-end; max-width: 80%; word-break: keep-all;
+}
+.answer-box {
+  background: #f4f6f8; border: 1px solid #e8eaed; border-radius: 18px 18px 18px 4px;
+  padding: 20px 24px; font-size: 15px; line-height: 1.8; color: var(--ink); word-break: keep-all; margin-bottom: 16px;
+}
+.answer-box .lead { font-weight: 700; margin-bottom: 14px; }
+.answer-box .lead b { color: var(--blue); }
+
+.card { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 20px 22px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+.card + .card, .card + .acc, .acc + .acc { margin-top: 10px; }
+.src { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ink3); }
+.pill { background: var(--soft); color: var(--blue); font-weight: 700; padding: 3px 10px; border-radius: 50px; border: 1px solid #d6ebf7; }
+.card h3 { font-size: 19px; font-weight: 800; letter-spacing: -.02em; margin: 10px 0 10px; color: var(--ink); word-break: keep-all; }
+.body { color: var(--ink2); font-size: 15px; line-height: 1.8; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.body.clip { max-height: 15em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
+.tablewrap { overflow-x: auto; margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; }
+.body table { border-collapse: collapse; width: 100%; font-size: 14px; white-space: normal; line-height: 1.6; }
+.body th, .body td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.body tr:last-child td { border-bottom: 0; }
+.body th { background: var(--soft); color: var(--blue); font-weight: 700; font-size: 13px; }
+.body td:first-child { color: var(--ink); font-weight: 600; }
+mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+.btn-line { font-size: 13px; font-weight: 700; color: var(--ink2); padding: 7px 14px; border: 1.5px solid var(--line); border-radius: 50px; background: #fff; transition: all .2s; }
+.btn-line:hover { border-color: var(--blue); color: var(--blue); background: var(--soft); }
+.btn-line.ref { color: var(--blue); }
+.doc-link { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--blue); text-decoration: none; }
+.doc-link:hover { text-decoration: underline; }
+
+.note { background: #fff8ec; border: 1px solid #f6e3bc; color: #9a5b0a; border-radius: 12px; padding: 11px 14px; font-size: 14px; line-height: 1.6; margin: 10px 0 0; }
+
+.more-h { font-size: 13px; font-weight: 700; color: #aaa; letter-spacing: .06em; margin: 26px 0 12px; }
+.acc { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; transition: border-color .2s; }
+.acc:hover, .acc.is-open { border-color: var(--blue); }
+.acc > .q-item { border: 0; border-radius: 0; box-shadow: none; }
+.acc > .q-item:hover { transform: none; }
+.acc > .q-item::before { content: '+'; font-size: 18px; width: 14px; }
+.acc.is-open > .q-item::before { content: '−'; }
+.acc .acc-body { display: none; padding: 4px 22px 20px; }
+.acc.is-open .acc-body { display: block; }
+
+.empty { text-align: center; padding: 26px 10px 8px; color: var(--ink2); }
+.empty .big { font-size: 34px; margin-bottom: 6px; }
+
+/* 입력창 */
+#input-wrapper { padding: 16px 10% 28px; border-top: 1px solid #f0f0f0; background: #fff; flex-shrink: 0; }
+.input-label { max-width: 900px; margin: 0 auto 10px; font-size: 14px; font-weight: 700; color: var(--blue); }
+.input-box {
+  max-width: 900px; margin: 0 auto; display: flex; align-items: center;
+  border: 2px solid var(--blue); border-radius: 50px; padding: 8px 20px; box-shadow: 0 4px 16px rgba(0,124,186,.1);
+}
+#user-input { flex: 1; min-width: 0; border: none; outline: none; font: inherit; font-size: 15px; padding: 10px 0; background: transparent; color: #333; }
+#user-input::placeholder { color: #bbb; }
+.send-btn { color: var(--blue); font-size: 24px; margin-left: 12px; transition: transform .15s; flex-shrink: 0; }
+.send-btn:hover { transform: scale(1.15); }
+
+/* 토스트 */
+.toast {
+  position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); background: var(--blue); color: #fff;
+  padding: 16px 28px; border-radius: 16px; font-size: 14px; font-weight: 600; line-height: 1.8; text-align: center;
+  z-index: 999; box-shadow: 0 4px 20px rgba(0,124,186,.3); min-width: 260px;
+}
+.loading { color: #aaa; font-style: italic; font-size: 14px; padding: 20px 0; }
+.hidden { display: none !important; }
+
+@media (max-width: 640px) {
+  #header { padding: 12px 20px; }
+  #logo, #logo img { height: 48px; }
+  .hd-sub { display: none; }
+  #main { padding: 28px 20px 16px; }
+  #input-wrapper { padding: 12px 16px 18px; }
+  .grad-title { font-size: 24px; }
+  #back-btn { font-size: 24px; margin-bottom: 18px; }
+  #category-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .cat-card { min-height: 120px; padding: 20px 10px; }
+  .ref-list a { font-size: 16px; }
+  .ref-list a .upd { display: none; }
+  .card { padding: 18px 16px; }
+  .answer-box { padding: 16px 16px; }
+  #question-box { max-width: 92%; }
+  .q-item .sub { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 헤더 -->
+  <div id="header">
+    <div id="logo" title="처음으로">
+      <img src="https://drive.google.com/thumbnail?id=1UxLsimtj3EAdpxe9y7d5_2ytj6KmP_BR&sz=w1000" alt="COWAY"
+           onerror="this.outerHTML='<span class=&quot;txt&quot;>coway</span>'">
+    </div>
+    <div class="hd-sub">SCM실 물류기준서 Q&amp;A</div>
+    <button id="reload" type="button">기준서 다시 읽기</button>
+  </div>
+
+  <!-- 메인 -->
+  <div id="main">
+    <div class="inner">
+      <button id="back-btn" type="button">← 뒤로</button>
+
+      <!-- 웰컴 -->
+      <div id="view-welcome">
+        <div id="welcome-title" class="grad-title">안녕하세요!<br>SCM실 물류기준서에 대해<br>무엇이든 물어보세요.</div>
+        <div class="sec-label">자주 하시는 질문</div>
+        <div id="category-grid"><div class="loading">기준서 불러오는 중...</div></div>
+        <div id="ref-title" class="grad-title">참고링크</div>
+        <div class="ref-list" id="ref-list"></div>
+        <div class="meta" id="meta"></div>
+      </div>
+
+      <!-- 분류별 질문 -->
+      <div id="view-questions" class="hidden">
+        <div id="section-header">
+          <div class="sec-label">카테고리</div>
+          <div id="section-title"></div>
+        </div>
+        <div class="q-list" id="question-list"></div>
+        <div class="sec-label" id="art-label">관련 조항 전체</div>
+        <div class="q-list" id="article-list"></div>
+      </div>
+
+      <!-- 답변 -->
+      <div id="view-answer" class="hidden">
+        <div id="question-box"></div>
+        <div id="answer"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 입력창 -->
+  <div id="input-wrapper">
+    <div class="input-label">원하는 답변을 찾지 못하셨나요?</div>
+    <form class="input-box" id="f" autocomplete="off">
+      <input type="text" id="user-input" placeholder="예) 파손 배상 기준, 총칙 제24조" enterkeyhint="search">
+      <button class="send-btn" aria-label="검색">➔</button>
+    </form>
+  </div>
+
+</div>
+
+<script>
+/* ===================== 카테고리 (홈 카드 · 검색 범위) ===================== */
+var CATS = [
+  { name: '운영 총칙', icon: '📘', test: function (a) { return a.doc === 'op'; },
+    qs: ['기준서와 계약서 우선순위', '정산 주기와 지급기일', '손상 통보 기한', 'KPI 등급별 페널티', '계약 즉시 해지 사유',
+         '단가 조정 원칙', '정기 회의체 운영 주기', '재위탁 가능 여부'] },
+  { name: '물류센터', icon: '🏭', test: chapterIs('물류센터'),
+    qs: ['물류센터 정산 관리', '물류센터 KPI 및 SLA', '물류센터 클레임·손실비용', '물류센터 입찰 평가 기준', '적격수급인 평가'] },
+  { name: '외부창고', icon: '📦', test: chapterIs('외부창고'),
+    qs: ['외부창고 보관료 정산', '외부창고 재고 실사', '외부창고 클레임·손실비용', '외부창고 소싱 경로'] },
+  { name: '설치물류', icon: '🔧', test: chapterIs('설치물류'),
+    qs: ['설치물류 하자 관리', '설치물류 정산 관리', '설치물류 KPI 및 SLA', '설치물류 입찰 평가 기준'] },
+  { name: '수출입 포워더', icon: '🚢', test: chapterIs('포워더'),
+    qs: ['포워더 SCFI 요율 관리', '신규 노선 입찰 절차', '포워더 정산 관리', '포워더 클레임·손실비용', 'LCL 소량 화물 처리'] },
+  { name: '파손·멸실 배상', icon: '⚖️', test: function (a) { return a.doc === 'claim'; },
+    qs: ['배상액 산정 원칙', '품목·등급별 배상 기준', '손율 산정', 'LOSS율 인정', '초과 손해 및 면책'] },
+  { name: '입찰·선정', icon: '📝', test: function (a) { return a.doc === 'bid' || a.doc === 'bid_cat'; },
+    qs: ['입찰 참가자격 및 제출서류', '입찰 방식 및 낙찰자 선정', '신규 물류 파트너사 등록 심의', '계약 체결 및 결재 절차'] }
+];
+var ALL = function () { return true; };
+function chapterIs(word) {
+  return function (a) { return (a.doc === 'op_cat' || a.doc === 'bid_cat') && a.chapter.indexOf(word) >= 0; };
+}
+
+/* ===================== 검색 사전 ===================== */
+// 같은 묶음 단어는 서로 바꿔 찾는다 (가중치 0.6)
+var SYN = [
+  ['정산','대금','청구','지급','세금계산서','결제'],
+  ['페널티','패널티','감액','인센티브'],
+  ['배상','손해배상','손실비용','클레임','변상'],
+  ['파손','훼손','멸실','분실','손상','loss'],
+  ['해지','계약해지','해약','종료','거래중단'],
+  ['kpi','성과평가','sla','등급'],
+  ['포워더','수출입','해운','항공','scfi','선적','부킹'],
+  ['외부창고','창고','보관료','임차'],
+  ['설치물류','설치','하자','cdc','rdc'],
+  ['물류센터','센터','물류대행'],
+  ['단가','요율','요율표','tariff','운임'],
+  ['지연','연착','납기','리드타임','l/t'],
+  ['재위탁','하도급'],
+  ['비밀유지','nda','비밀정보'],
+  ['갱신','연장','계약기간','만료'],
+  ['상계','공제'],
+  ['입찰','낙찰','선정','견적','rfp'],
+  ['통지','통보','보고'],
+  ['재고','실사','재고정확도'],
+  ['안전','중대재해','산업재해','사고'],
+  ['우선순위','상충','우선'],
+  ['역할','책임','담당','r&r','주관'],
+  ['회의','회의체'],
+  ['면책','불가항력','천재지변','청구제외'],
+  ['실비','atcost','매입증명서'],
+  ['언제','기한','이내','주기'],
+  ['누가','누구','담당','주관'],
+  ['얼마','금액','요율','비율']
+];
+var STOP = ['어떻게','어떤','무엇','뭐야','뭔가요','뭐','알려줘','알려주세요','있나요','되나요','하나요','관련','대한','대해',
+  '무엇인가요','얼마나','자주','가능','가능한가요','해야','하는지','되는지','인지','궁금','궁금해요','설명','설명해줘','정리','정리해줘','내용','규정','기준서','조항','좀'];
+var SUFFIX = ['하려면','되려면','하는지','되는지','인가요','합니까','하나요','되나요','에서는','으로는','에게는','이란','이라','에서',
+  '으로','에게','까지','부터','하면','되면','하는','되는','해야','할때','은요','는요','란','은','는','이','가','을','를','의','에',
+  '도','와','과','로','만','할','한','요'];
+// 질문 속 문서 지칭 → 문서 키
+var DOC_HINT = [
+  [/별첨|배상\s*기준/, 'claim'], [/분류별.*입찰|분류별.*선정/, 'bid_cat'], [/분류별/, 'op_cat'],
+  [/입찰|선정\s*기준서/, 'bid'], [/총칙|운영\s*관리\s*기준서/, 'op']
+];
+
+/* ===================== 상태 · 불러오기 ===================== */
+var IDX = null, BY_ID = {}, DOC = {}, CORPUS = '';
+var $ = function (id) { return document.getElementById(id); };
+
+function compact(s) { return String(s || '').toLowerCase().replace(/[\s「」『』“”"'·.,]/g, ''); }
+
+function load(force) {
+  $('reload').textContent = '읽는 중...';
+  var done = function () { $('reload').textContent = '기준서 다시 읽기'; };
+  if (window.google && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function (json) { done(); setIndex(JSON.parse(json), force); })
+      .withFailureHandler(function (e) {
+        done();
+        $('category-grid').innerHTML = '<div class="loading" style="color:#d33">기준서를 읽지 못했어요: ' + esc(e.message || e) + '</div>';
+      })
+      .getIndex(!!force);
+  } else {
+    setTimeout(function () { done(); setIndex(SAMPLE, force); }, 300); // 파일을 브라우저로 직접 열었을 때 (미리보기)
+  }
+}
+
+function setIndex(idx, refreshed) {
+  IDX = idx; BY_ID = {}; DOC = {};
+  idx.docs.forEach(function (d) { DOC[d.key] = d; });
+  idx.articles.forEach(function (a) {
+    a._t = compact(a.title); a._c = compact(a.chapter); a._b = compact(a.body);
+    BY_ID[a.id] = a;
+  });
+  CORPUS = idx.articles.map(function (a) { return a._t + ' ' + a._b; }).join(' ');
+  home();
+  if (refreshed) { toast('기준서를 다시 읽었어요 · 조항 ' + idx.articles.length + '개'); resetAll(); }
+}
+
+/* ===================== 검색 ===================== */
+function tokenize(q) {
+  var raw = q.toLowerCase().replace(/제\s*\d+\s*조/g, ' ').split(/[\s,.?!·/()「」\[\]~]+/);
+  var out = [];
+  raw.forEach(function (w) {
+    if (!w || STOP.indexOf(w) >= 0) return;
+    // 조사·어미를 떼되, 뗀 말이 원문에 있거나 원래 말이 원문에 없을 때만 뗀다
+    var t = w, guard = 0;
+    while (guard++ < 3) {
+      var cut = null;
+      for (var i = 0; i < SUFFIX.length; i++) {
+        var s = SUFFIX[i];
+        if (t.length - s.length >= 2 && t.slice(-s.length) === s) { cut = t.slice(0, -s.length); break; }
+      }
+      if (!cut || (CORPUS.indexOf(cut) < 0 && CORPUS.indexOf(t) >= 0)) break;
+      t = cut;
+    }
+    if (STOP.indexOf(t) >= 0) return;
+    if (t.length >= 2 || /^[a-z]$/.test(t)) out.push(t);
+  });
+  return out.filter(function (t, i) { return out.indexOf(t) === i; });
+}
+
+function variants(t) {
+  var v = [{ w: t, k: 1 }];
+  SYN.forEach(function (g) {
+    var hit = g.some(function (m) { return m === t || (m.length >= 2 && t.length >= 2 && (m.indexOf(t) >= 0 || t.indexOf(m) >= 0)); });
+    if (hit) g.forEach(function (m) { if (m !== t && !v.some(function (x) { return x.w === m; })) v.push({ w: m, k: 0.6 }); });
+  });
+  return v;
+}
+
+function count(hay, needle) {
+  var n = 0, i = 0;
+  while ((i = hay.indexOf(needle, i)) >= 0) { n++; i += needle.length; }
+  return n;
+}
+
+function bigramHit(hay, t) {
+  if (t.length < 3) return 0;
+  var hit = 0;
+  for (var i = 0; i < t.length - 1; i++) if (hay.indexOf(t.substr(i, 2)) >= 0) hit++;
+  return hit / (t.length - 1) >= 0.67 ? 0.5 : 0;
+}
+
+function search(q, test) {
+  var pool = IDX.articles.filter(test || ALL);
+  var hintDoc = null;
+  DOC_HINT.some(function (h) { if (h[0].test(q)) { hintDoc = h[1]; return true; } });
+
+  // 1) 조항 번호 직접 조회
+  var nos = (q.match(/제\s*\d+\s*조/g) || []).map(function (m) { return +m.replace(/\D/g, ''); });
+  if (nos.length) {
+    var direct = pool.filter(function (a) {
+      return nos.indexOf(a.no) >= 0 && a.chapter !== '부칙' && (!hintDoc || a.doc === hintDoc);
+    });
+    if (direct.length) return { list: direct.slice(0, 6), terms: [], direct: true };
+  }
+
+  // 2) 키워드 점수
+  var toks = tokenize(q);
+  if (!toks.length) return { list: [], terms: [] };
+  var groups = toks.map(variants), terms = [];
+  groups.forEach(function (g) { g.forEach(function (v) { terms.push(v.w); }); });
+
+  var scored = pool.map(function (a) {
+    var s = 0, matched = 0;
+    groups.forEach(function (g, gi) {
+      var best = 0;
+      g.forEach(function (v) {
+        var x = (a._t.indexOf(v.w) >= 0 ? 6 : 0) + (a._c.indexOf(v.w) >= 0 ? 2 : 0) + Math.min(count(a._b, v.w), 4);
+        best = Math.max(best, x * v.k);
+      });
+      if (!best) best = bigramHit(a._t + a._b, toks[gi]);
+      if (best) matched++;
+      s += best;
+    });
+    s *= (1 + matched / groups.length);
+    if (hintDoc && a.doc === hintDoc) s *= 1.5;
+    if (a.chapter === '부칙') s *= 0.5;
+    return { a: a, s: s };
+  }).filter(function (x) { return x.s > 0; });
+
+  scored.sort(function (x, y) { return y.s - x.s; });
+  var top = scored.length ? scored[0].s : 0;
+  return {
+    list: scored.filter(function (x) { return x.s >= top * 0.35; }).slice(0, 5).map(function (x) { return x.a; }),
+    terms: terms
+  };
+}
+
+/* ===================== 교차 참조 ===================== */
+function docByTitle(name) {
+  var n = compact(name), hit = null;
+  IDX.docs.forEach(function (d) {
+    d.title.forEach(function (t) { if (compact(t) === n) hit = d.key; });
+  });
+  return hit;
+}
+
+function refsOf(a) {
+  var out = [], seen = {}, body = a.body;
+  var re = /(「([^」]+)」\s*)?제\s*(\d+)\s*조/g, m;
+  while ((m = re.exec(body))) {
+    var dk = m[2] ? docByTitle(m[2]) : /별첨\s*$/.test(body.slice(Math.max(0, m.index - 6), m.index)) ? 'claim' : a.doc;
+    if (!dk) continue;
+    var target = IDX.articles.filter(function (x) { return x.doc === dk && x.no === +m[3] && x.chapter !== '부칙'; })[0];
+    if (!target || target.id === a.id || seen[target.id]) continue;
+    seen[target.id] = 1;
+    out.push(target);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/* ===================== 그리기 ===================== */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+}
+
+function highlight(html, terms) {
+  var ws = terms.filter(function (t) { return t.length >= 2 || /^[a-z]$/.test(t); })
+    .sort(function (x, y) { return y.length - x.length; })
+    .map(function (t) { return t.split('').map(function (c) { return c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s*'); });
+  if (!ws.length) return html;
+  var re = new RegExp('(' + ws.join('|') + ')', 'gi');
+  return html.split(/(<[^>]+>)/).map(function (part) {
+    return part.charAt(0) === '<' ? part : part.replace(re, '<mark>$1</mark>');
+  }).join('');
+}
+
+function renderBody(body, terms) {
+  var lines = body.split('\n'), html = [], tbl = [];
+  function flush() {
+    if (!tbl.length) return;
+    var rows = tbl.map(function (l) { return l.replace(/^\|\s?/, '').split(' | '); });
+    var h = '<div class="tablewrap"><table><tr>' + rows[0].map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
+    rows.slice(1).forEach(function (r) { h += '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; });
+    html.push(h + '</table></div>');
+    tbl = [];
+  }
+  lines.forEach(function (l) {
+    if (/^\|\s?/.test(l)) tbl.push(l);
+    else { flush(); html.push(esc(l) + '\n'); }
+  });
+  flush();
+  return highlight(html.join('').replace(/\n+$/, ''), terms);
+}
+
+function artLabel(a) { return (a.chapter === '부칙' ? '부칙 ' : '') + '제' + a.no + '조 ' + a.title; }
+function chapterName(a) { return (a.chapter || '').replace(/^제\d+장\s*/, ''); }
+function shortDoc(key) { return DOC[key].name.replace(/^\[별첨\]\s*/, '').replace(/\(총칙\)/, ''); }
+
+function articleInner(a, terms, withHead) {
+  var d = DOC[a.doc], refs = refsOf(a);
+  var long = a.body.split('\n').length > 9 || a.body.length > 480;
+  return (withHead
+      ? '<div class="src"><span class="pill">' + esc(d.name) + '</span>' + (a.chapter ? '<span>' + esc(a.chapter) + '</span>' : '') + '</div>' +
+        '<h3>' + highlight(esc(artLabel(a)), terms) + '</h3>'
+      : '') +
+    '<div class="body' + (long ? ' clip' : '') + '">' + renderBody(a.body || '(본문 없음)', terms) + '</div>' +
+    '<div class="actions">' +
+    (long ? '<button class="btn-line" data-act="expand">전체 보기</button>' : '') +
+    refs.map(function (r) {
+      return '<button class="btn-line ref" data-id="' + esc(r.id) + '">→ ' + esc((r.doc === a.doc ? '' : shortDoc(r.doc) + ' ') + '제' + r.no + '조') + '</button>';
+    }).join('') +
+    '<a class="doc-link" href="' + esc(d.url) + '" target="_blank" rel="noopener">원문 보기 ↗</a>' +
+    '</div>';
+}
+
+function card(a, terms) { return '<div class="card">' + articleInner(a, terms, true) + '</div>'; }
+
+function accordion(a, terms) {
+  return '<div class="acc"><button class="q-item" data-act="acc"><span>' + esc(artLabel(a)) + '</span>' +
+    '<span class="sub">' + esc(shortDoc(a.doc) + (a.chapter ? ' · ' + chapterName(a) : '')) + '</span></button>' +
+    '<div class="acc-body">' + articleInner(a, terms, false) + '</div></div>';
+}
+
+var NOTE = '<div class="note">💡 정산·손실비용은 <b>개별 계약서가 우선</b> 적용돼요. (운영 관리 기준서 제3조)</div>';
+
+/* ===================== 화면 전환 ===================== */
+var VIEW = 'welcome', HISTORY = [];
+
+function showView(name) {
+  ['welcome', 'questions', 'answer'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== name); });
+  $('back-btn').style.display = name === 'welcome' ? 'none' : 'flex';
+  VIEW = name;
+  $('main').scrollTop = 0;
+}
+
+// 화면 상태를 기록해 두고 '뒤로'에서 다시 그린다
+function go(render) {
+  if (VIEW !== 'welcome') HISTORY.push(CURRENT);
+  CURRENT = render;
+  render();
+}
+var CURRENT = null;
+
+function goBack() {
+  var prev = HISTORY.pop();
+  if (prev) { CURRENT = prev; prev(); }
+  else resetAll();
+}
+
+function resetAll() {
+  HISTORY = []; CURRENT = null;
+  $('user-input').value = '';
+  showView('welcome');
+}
+
+function home() {
+  $('category-grid').innerHTML = CATS.map(function (c, i) {
+    return '<button class="cat-card" data-cat="' + i + '"><span class="cat-icon">' + c.icon + '</span><span class="cat-name">' + esc(c.name) + '</span></button>';
+  }).join('');
+  $('ref-list').innerHTML = IDX.docs.map(function (d) {
+    return '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.name) + '<span class="upd">' + esc(d.updated) + ' 수정</span></a>';
+  }).join('');
+  $('meta').textContent = '기준서 ' + IDX.docs.length + '종 · 조항 ' + IDX.articles.length + '개 · 색인 ' + IDX.built;
+}
+
+function showCategory(i) {
+  var c = CATS[i];
+  $('section-title').textContent = c.name;
+  $('question-list').innerHTML = c.qs.map(function (q) {
+    return '<button class="q-item" data-q="' + esc(q) + '" data-scope="' + i + '">' + esc(q) + '</button>';
+  }).join('');
+  var arts = IDX.articles.filter(c.test).filter(function (a) { return a.chapter !== '부칙'; });
+  $('art-label').classList.toggle('hidden', !arts.length);
+  $('article-list').innerHTML = arts.map(function (a) {
+    return '<button class="q-item art" data-no="제' + a.no + '조" data-id="' + esc(a.id) + '">' + esc(a.title) +
+      '<span class="sub">' + esc(shortDoc(a.doc)) + '</span></button>';
+  }).join('');
+  showView('questions');
+}
+
+function showAnswer(q, scope) {
+  var cat = scope != null ? CATS[scope] : null;
+  var r = search(q, cat ? cat.test : ALL);
+  if (!r.list.length && cat) { r = search(q, ALL); cat = null; }
+  $('question-box').textContent = q;
+  var html;
+  if (!r.list.length) {
+    html = '<div class="answer-box"><div class="empty"><div class="big">🔍</div>관련 조항을 찾지 못했어요.<br>다른 단어로 물어보시거나 조항 번호(예: 총칙 제24조)로 찾아보세요.</div></div>';
+  } else {
+    var first = r.list[0], rest = r.list.slice(1);
+    var needNote = r.list.some(function (a) { return /정산|대금|배상|손실|상계|페널티|파손|멸실/.test(a.title + a.chapter); });
+    html = '<div class="answer-box"><div class="lead">' +
+      (r.direct ? '요청하신 조항이에요.' : (cat ? '<b>' + esc(cat.name) + '</b>에서 ' : '') + '가장 관련 있는 조항이에요.') + '</div>' +
+      card(first, r.terms) + (needNote ? NOTE : '') + '</div>' +
+      (rest.length ? '<div class="more-h">' + (r.direct ? '같은 번호의 다른 조항' : '함께 보면 좋은 조항') + ' ' + rest.length + '</div>' +
+        rest.map(function (a) { return accordion(a, r.terms); }).join('') : '');
+  }
+  $('answer').innerHTML = html;
+  showView('answer');
+}
+
+function showArticle(id) {
+  var a = BY_ID[id];
+  if (!a) return;
+  $('question-box').textContent = shortDoc(a.doc) + ' ' + artLabel(a);
+  $('answer').innerHTML = '<div class="answer-box">' + card(a, []) + '</div>';
+  showView('answer');
+}
+
+function toast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 2500);
+}
+
+/* ===================== 이벤트 ===================== */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button,#logo');
+  if (!b || !IDX && b.id !== 'reload') return;
+  var ds = b.dataset;
+  if (b.id === 'logo') { resetAll(); return; }
+  if (b.id === 'back-btn') { goBack(); return; }
+  if (b.id === 'reload') { load(true); return; }
+  if (ds.cat != null) { var ci = +ds.cat; go(function () { showCategory(ci); }); return; }
+  if (ds.q) { var q = ds.q, sc = ds.scope; go(function () { showAnswer(q, sc); }); return; }
+  if (ds.id) { var id = ds.id; go(function () { showArticle(id); }); return; }
+  if (ds.act === 'expand') {
+    var body = b.closest('.card,.acc-body').querySelector('.body');
+    b.textContent = body.classList.toggle('clip') ? '전체 보기' : '접기';
+    return;
+  }
+  if (ds.act === 'acc') { b.parentNode.classList.toggle('is-open'); return; }
+});
+$('f').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var input = $('user-input'), q = input.value.trim();
+  if (!q || !IDX) return;
+  input.value = '';
+  go(function () { showAnswer(q, null); });
+});
+
+/* ===================== 미리보기용 예시 (웹앱에서는 쓰지 않음) ===================== */
+var SAMPLE = {
+  built: '미리보기', docs: [
+    { key: 'op', name: '물류 운영 관리 기준서(총칙)', title: ['물류 운영 관리 기준서'], url: '#', updated: '예시' },
+    { key: 'claim', name: '[별첨] 파손·멸실 배상 기준', title: ['물류 파트너사 파손·멸실 배상 기준'], url: '#', updated: '예시' }
+  ],
+  articles: [
+    { id: 'op-3', doc: 'op', chapter: '제2장 적용범위 및 우선순위', no: 3, title: '기준서와 계약서의 우선순위',
+      body: '① 본 기준서와 개별 계약서의 내용이 상충하는 경우, 특히 대금 정산관리(제8장) 및 손실비용 청구(제9장)에 관하여는 계약서를 우선 적용한다.' },
+    { id: 'op-29', doc: 'op', chapter: '제9장 손실비용 청구 및 배상', no: 29, title: '배상 기준',
+      body: '제28조에 따른 청구 대상별 손실비용 및 배상액 산정 기준은 다음과 같다.\n| 구분 | 기준 (계약서 우선)\n| 멸실·훼손 | 배상액은 별첨 「물류 파트너사 파손·멸실 배상 기준」에 따라 산정한다.\n| KPI 페널티 | 계약서·SLA에 정한 감액 산식 및 상한 적용\n| 대체 수행 비용 | 실제 발생한 대체 수행 실비 및 부대비용 합산' },
+    { id: 'op-30', doc: 'op', chapter: '제9장 손실비용 청구 및 배상', no: 30, title: '손상 통보 기한',
+      body: '다음 각 호의 손상 유형에 따른 통보 기한은 아래와 같다.\n1. 외관상 명백한 손상: 인도·검수일로부터 7일 이내 서면 통보\n2. 외관상 발견하기 어려운 손상(은닉 손해): 인도·검수일로부터 30일 이내 서면 통보' },
+    { id: 'claim-5', doc: 'claim', chapter: '', no: 5, title: '배상액 산정의 원칙',
+      body: '배상액은 제6조의 품목·등급별 배상 기준에 따라 산정하며, 손율은 제7조에 따른다.' }
+  ]
+};
+
+load(false);
+</script>
+</body>
+</html>
