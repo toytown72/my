@@ -2,8 +2,8 @@
  * 인니 판매현황 — 설치 수량(월×모델 설치완료) 집계.
  *   별도 수집 웹앱(id-install)이 dashboard.coway.id 의 월별 설치완료(모델별)를 받아 쌓은
  *   누적 시트(install 탭)를 읽어, 태국·베트남·미국과 같은 범용 계약을 돌려줌.
- *   - '설치 수량' = Complete(설치 완료). 참고로 순주문(Net Order, 전월이월 포함)=task 를 보조 선으로.
- *   - 재고 데이터는 없어 총재고선은 그리지 않음(설치/순주문만).
+ *   - '설치 수량' = Complete(설치 완료). 순주문(Net Order, 전월이월 포함)=task 는 표·KPI 로만.
+ *   - 추이 꺾은선 = 재고(수불부 기말+Intransit, corpStockSeries_('인도네시아')). 모델 선택 시 그 모델 재고.
  *
  *   시트 열: ym · period · group · model · verified · task(net order) · complete(설치완료) · updatedAt
  *   PSI.id = { sheetId, sheetTab:'install' }  (Code.gs)
@@ -64,9 +64,10 @@ function getSalesId_(filter) {
   function ymKey(ym) { return unit === 'y' ? ym.slice(0, 4) : ym; }
 
   var perKey = {}, taskKey = {}; keys.forEach(function (k) { perKey[k] = 0; taskKey[k] = 0; });
-  var bySku = {}, taskSku = {}, catSku = {}, total = 0, taskTotal = 0, rows = 0;
+  var bySku = {}, taskSku = {}, catSku = {}, instByMonthM = {}, total = 0, taskTotal = 0, rows = 0;
   raw.recs.forEach(function (r) {
     if (r.ym > nowYm) return;
+    instByMonthM[r.ym] = (instByMonthM[r.ym] || 0) + r.complete;   // 총재고 차감 투영용(월별 설치완료)
     var k = ymKey(r.ym); if (!keySet[k]) return;
     bySku[r.model] = (bySku[r.model] || 0) + r.complete;
     taskSku[r.model] = (taskSku[r.model] || 0) + r.task;
@@ -78,13 +79,16 @@ function getSalesId_(filter) {
     }
   });
 
+  var stock = corpStockSeries_('인도네시아');
+  var curStock = vnCurrentStock_(stock, instByMonthM);
+  var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    return { rank: i + 1, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0 };
+    var st = stock.cached ? latestMm[tsNorm_(s)] : null;
+    return { rank: i + 1, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st) };
   });
 
   var series = [{ name: '설치완료', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
-  var hasTask = keys.some(function (k) { return taskKey[k] > 0; });
-  if (hasTask) series.push({ name: '순주문(Net)', data: keys.map(function (k) { return taskKey[k] || null; }), color: '#D70015', type: 'line', axis: 'y' });
+  var stockNote = stockLine_(series, keys, unit, model, stock, instByMonthM, '인도네시아');
 
   return {
     ok: true, country: 'id', sheetUrl: raw.url, rows: rows, model: model,
@@ -92,7 +96,7 @@ function getSalesId_(filter) {
     kpi: [
       { k: '설치완료', v: total, s: '설치 수량(Complete)' + (model ? ' · ' + model : '') },
       { k: '순주문(Net)', v: taskTotal, s: '전월이월 포함' },
-      { k: '월평균', v: keys.length ? Math.round(total / keys.length) : 0, s: unit === 'y' ? '연 평균' : '월 평균' },
+      { k: '현재고', v: curStock, s: stock.cached ? ('기준 ' + stock.latestYm + ' − 이후 설치') : '②캐시 필요', color: stock.cached ? null : 'mute' },
       { k: '모델 수', v: skuRows.length, s: '선택 기간' }
     ],
     trend: { labels: keys, series: series },
@@ -102,12 +106,13 @@ function getSalesId_(filter) {
         { key: 'name', label: '모델', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '설치완료', align: 'right' },
-        { key: 'task', label: '순주문', align: 'right', mute: true }
+        { key: 'task', label: '순주문', align: 'right', mute: true },
+        { key: 'stock', label: '재고', align: 'right', mute: true }
       ],
       rows: skuRows
     },
-    basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별. \'설치 수량\' 기준.<br>' +
-      '· <b>순주문(Net)</b> = Task(Net Order, 전월이월 포함) — 참고 선·열.<br>' +
-      '· 데이터 출처: 별도 수집 웹앱(id-install)이 쌓은 누적 시트. 모델을 누르면 그 모델만 추이로 봐요.'
+    basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별.<br>' +
+      '· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 총재고는 최신 이후 설치완료 차감 투영(월 단위).<br>' +
+      '· <b>순주문(Net)</b>=Task(전월이월 포함)는 표·KPI 로만. 모델을 누르면 그 모델의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }

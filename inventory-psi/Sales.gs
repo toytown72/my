@@ -160,21 +160,15 @@ function getSalesVn_(filter) {
     if (!model || sku === model) { total++; perKey[k] = (perKey[k] || 0) + 1; }
   });
 
-  var stock = vnStockSeries_();
+  var stock = corpStockSeries_('베트남');
   var curStock = vnCurrentStock_(stock, comByMonth);
   var series = [{ name: '판매실적(설치완료)', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
-  var stockNote = '';
-  if (stock.cached && unit === 'm' && !model) {
-    var sv = keys.map(function (k) { return vnStockAt_(k, stock, comByMonth); });
-    series.push({ name: '총재고', data: sv, color: '#D70015', type: 'line', axis: 'y1' });
-  } else if (!stock.cached) {
-    stockNote = '총재고는 재고·PSI 탭에서 베트남을 한 번 열어 캐시를 만든 뒤 나와요.';
-  } else if (unit !== 'm') {
-    stockNote = '총재고(수불부)는 월 단위예요. 단위를 "월"로 바꾸면 총재고 선이 나와요.';
-  }
+  var stockNote = stockLine_(series, keys, unit, model, stock, comByMonth, '베트남');
 
+  var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    return { rank: i + 1, name: s, sales: bySku[s], stock: null };
+    var st = stock.cached ? latestMm[tsNorm_(s)] : null;
+    return { rank: i + 1, name: s, sales: bySku[s], stock: (st == null ? null : st) };
   });
 
   return {
@@ -195,7 +189,7 @@ function getSalesVn_(filter) {
       ],
       rows: skuRows
     },
-    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환.<br>· <b>총재고</b> = 최신 수불부(기말+Intransit) − 이후 COM 설치 누계(월 단위).<br>· 제품을 누르면 그 제품만 추이로 봐요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환.<br>· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 총재고는 최신 이후 COM 설치 차감 투영(월 단위).<br>· 제품을 누르면 그 제품의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 function pickSkuStock_(bySku, model) {
@@ -289,6 +283,64 @@ function thStockComputed_() {
   });
   var cached = Object.keys(byMonth).length > 0;
   return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+}
+
+/* ───────── 공용: 법인 수불부 모델별 재고 (전 국가 판매현황 재고선) ─────────
+ *   재고·PSI 수불부 캐시(listLedgers_/readSkus_)에서 법인별 월×모델 재고(기말+Intransit, 제품만)를 뽑음.
+ *   byMonth[ym]=총재고, byMonthModel[ym]={정규모델:재고}. 코드·제품명 둘 다 키로 넣어 매칭률↑. */
+function corpStockSeries_(corp) {
+  var cache = CacheService.getUserCache(), key = 'corpstk_' + PSI.parser + '_' + corp;
+  var hit = cache.get(key); if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  var out = corpStockComputed_(corp);
+  try { cache.put(key, JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
+function corpStockComputed_(corp) {
+  var list;
+  try { list = listLedgers_(corp); } catch (e) { return { cached: false }; }
+  if (!list || !list.length) return { cached: false };
+  var ids = list.map(function (x) { return x.id; }), map;
+  try { map = readSkus_(ids); } catch (e) { return { cached: false }; }
+  var byMonth = {}, byMonthModel = {}, latestYm = '';
+  list.forEach(function (x) {
+    var j = map[x.id]; if (j == null) return;
+    var sk; try { sk = JSON.parse(j).skus || []; } catch (e) { return; }
+    var ym = x.folderYm;
+    if (byMonth[ym] != null) return;                 // 같은 달 여러 파일이면 최신(mod desc) 먼저 → 유지
+    var tot = 0, mm = {};
+    sk.forEach(function (s) {
+      if (s.cat !== 'product') return;               // 제품만(필터·부품 제외)
+      var q = (+s.e || 0) + (+s.t || 0); tot += q;
+      var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || '');
+      if (kc) mm[kc] = (mm[kc] || 0) + q;
+      if (kn && kn !== kc) mm[kn] = (mm[kn] || 0) + q;
+    });
+    byMonth[ym] = tot; byMonthModel[ym] = mm; if (ym > latestYm) latestYm = ym;
+  });
+  var cached = Object.keys(byMonth).length > 0;
+  return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+}
+/** 추이 series 에 재고 꺾은선 추가 — 모델 미선택=총재고, 선택=그 모델 재고.
+ *   instByMonth = 설치완료(차감) 월별 총합('YYYY-MM' 키) → 최신 수불부 이후 투영. 반환 = 안내문(없으면 ''). */
+function stockLine_(series, keys, unit, model, stock, instByMonth, corpLabel) {
+  if (!stock || !stock.cached) return '재고선은 재고·PSI 탭에서 ' + (corpLabel || '해당 법인') + '을(를) 한 번 열어 캐시를 만든 뒤 나와요.';
+  if (unit !== 'm') return '재고(수불부)는 월 단위예요. 단위를 "월"로 바꾸면 재고 선이 나와요.';
+  if (!model) {
+    series.push({ name: '총재고', data: keys.map(function (k) { return vnStockAt_(k, stock, instByMonth || {}); }), color: '#D70015', type: 'line', axis: 'y1' });
+    return '';
+  }
+  var nmSel = tsNorm_(model), bmm = stock.byMonthModel || {}, baseStock = (bmm[stock.latestYm] || {})[nmSel];
+  var mData = keys.map(function (k) {
+    var mm = bmm[k];
+    if (mm && mm[nmSel] != null) return mm[nmSel];                 // 수불부 있는 달: 실측
+    if (baseStock != null && k > stock.latestYm) return baseStock; // 최신 이후: 그 제품 최신 재고 유지
+    return null;                                                  // 수불부 없는 과거 달: 공백
+  });
+  if (mData.some(function (v) { return v != null; })) {
+    series.push({ name: '재고(' + model + ')', data: mData, color: '#D70015', type: 'line', axis: 'y1' });
+    return '';
+  }
+  return '선택 제품은 수불부에서 매칭되는 재고가 없어요(코드·제품명 불일치).';
 }
 
 /* 태국 판매실적 = 월중판매_누적(건별)의 설치완료(Active Month · Net Order) 월별 집계.

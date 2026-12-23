@@ -356,8 +356,9 @@ function getSalesUs_(filter) {
   function ymKey(ym) { return unit === 'y' ? ym.slice(0, 4) : ym; }
 
   var perKey = {}, tgtKey = {}; keys.forEach(function (k) { perKey[k] = 0; tgtKey[k] = 0; });
-  var bySku = {}, tgtSku = {}, secSku = {}, total = 0, tgtTotal = 0, rows = 0;
+  var bySku = {}, tgtSku = {}, secSku = {}, instByMonthM = {}, total = 0, tgtTotal = 0, rows = 0;
   raw.recs.forEach(function (r) {
+    instByMonthM[r.ym] = (instByMonthM[r.ym] || 0) + (+r.actual || 0);   // 총재고 차감 투영용(월별 실적)
     var k = ymKey(r.ym); if (!keySet[k]) return;
     bySku[r.model] = (bySku[r.model] || 0) + r.actual;
     if (r.target != null) tgtSku[r.model] = (tgtSku[r.model] || 0) + r.target;
@@ -369,16 +370,19 @@ function getSalesUs_(filter) {
     }
   });
 
+  var stock = corpStockSeries_('미국 방판');
+  var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var matMap = usMatMap_();
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var t = tgtSku[s] || 0;
+    var t = tgtSku[s] || 0, st = stock.cached ? latestMm[tsNorm_(s)] : null;
     return { rank: i + 1, name: s, code: usCodeOf_(matMap, s), cat: secSku[s] || '', sales: bySku[s],
-      target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null };
+      target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null, stock: (st == null ? null : st) };
   });
 
   var series = [{ name: '판매실적', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
   var hasTgt = keys.some(function (k) { return tgtKey[k] > 0; });
-  if (hasTgt) series.push({ name: '목표', data: keys.map(function (k) { return tgtKey[k] || null; }), color: '#D70015', type: 'line', axis: 'y' });
+  if (hasTgt) series.push({ name: '목표', data: keys.map(function (k) { return tgtKey[k] || null; }), color: '#F5A623', type: 'line', axis: 'y' });
+  var stockNote = stockLine_(series, keys, unit, model, stock, instByMonthM, '미국 방판');
 
   var rate = tgtTotal ? Math.round(total / tgtTotal * 1000) / 10 : null;
   return {
@@ -399,11 +403,12 @@ function getSalesUs_(filter) {
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '실적', align: 'right' },
         { key: 'target', label: '목표', align: 'right', mute: true },
-        { key: 'rate', label: '달성%', align: 'right' }
+        { key: 'rate', label: '달성%', align: 'right' },
+        { key: 'stock', label: '재고', align: 'right', mute: true }
       ],
       rows: skuRows
     },
-    basis: '· <b>판매실적</b> = 메일(미국법인 영업본부 실적현황)의 <b>실적</b>(방문+자가), 월 기준. 당월은 매일 누계 갱신·전월은 확정.<br>· <b>목표</b> = 메일 당월 목표(선). <b>자재코드</b> = 통합 자재마스터(국가코드 US) 사용모델 매칭.<br>· 제품을 누르면 그 제품만 추이로 봐요.'
+    basis: '· <b>판매실적</b> = 메일(미국법인 영업본부 실적현황)의 <b>실적</b>(방문+자가), 월 기준. 당월은 매일 누계 갱신·전월은 확정.<br>· <b>목표</b>(주황선) = 메일 당월 목표. <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b>(빨강선) = 미국 방판 수불부(기말+Intransit), 캐시 있을 때만.<br>· 제품을 누르면 그 제품만 추이로 봐요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 
