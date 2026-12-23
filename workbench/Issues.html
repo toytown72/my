@@ -1,0 +1,155 @@
+<!-- 포워더 이슈사항 탭 (Index.html 의 .wrap 안에서 include)
+     데이터: 점검결과 시트 '이슈사항' 탭 — KpiData.gs updateForwarderIssues 가 매일 07시 Gmail 을 검색해 다시 작성 -->
+<style>
+ #p-fi .card{margin-bottom:14px} #p-fi table{margin-left:0}
+ .fi-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+ .fi-chip{font-family:inherit;font-size:12.5px;padding:4px 12px;border-radius:14px;border:1px solid #D3DEEE;background:var(--sub);color:var(--navy);cursor:pointer}
+ .fi-chip:hover{border-color:var(--blue);background:var(--sub)} .fi-chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+ .fi-lb{font-size:12px;color:var(--gray);font-weight:bold;margin-right:2px}
+ .kpi.fi-k-open{border-top:3px solid var(--over)} .kpi.fi-k-open .v{color:var(--over)}
+ .kpi.fi-k-watch{border-top:3px solid var(--gold)} .kpi.fi-k-done{border-top:3px solid #2E8B57} .kpi.fi-k-all{border-top:3px solid var(--blue)}
+ #fiMatrix td:first-child{text-align:left;font-weight:bold;color:var(--navy)}
+ #fiMatrix td.on{color:var(--over);font-weight:bold}
+ .fi-log{margin:0;padding:0;list-style:none}
+ .fi-log>li{padding:6px 0;border-bottom:1px dashed var(--line)} .fi-log>li:last-child{border-bottom:0}
+ .fi-log .d{font-size:12px;font-weight:bold;color:var(--blue)}
+ .fi-log ul{margin:2px 0 0;padding-left:18px;line-height:1.7;color:#333}
+ .fi-card{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;background:#fff;margin-bottom:10px;overflow:hidden}
+ .fi-card.open{border-left-color:var(--over)} .fi-card.watch{border-left-color:var(--gold)} .fi-card.done{border-left-color:#2E8B57}
+ .fi-ch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px 4px}
+ .fi-ch h4{margin:0;font-size:14px;color:var(--navy);flex:1 1 280px}
+ .fi-tag{font-size:11px;padding:1px 8px;border-radius:8px;background:var(--sub);color:var(--navy);white-space:nowrap}
+ .fi-tag.fw{background:var(--blue);color:#fff;font-weight:bold}
+ .fi-tag.s-open{background:#FDECEC;color:var(--over);font-weight:bold} .fi-tag.s-watch{background:var(--gold-bg);color:#8A6500;font-weight:bold}
+ .fi-tag.s-done{background:#EAF7EF;color:#1B7A3D;font-weight:bold} .fi-tag.new{background:var(--gold);color:#222;font-weight:bold}
+ .fi-cb{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;padding:2px 14px 10px}
+ .fi-cb>div{min-width:0} .fi-cb h5{margin:6px 0 2px;font-size:12px;color:var(--gray)}
+ .fi-cb ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;color:#333}
+ .fi-next{background:var(--gold-bg);border-top:1px dashed var(--line);padding:6px 14px;font-size:12.5px;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+ .fi-next b{color:#8A6500}
+ .fi-next a{color:var(--blue);font-weight:bold;text-decoration:none}
+ ol.fi-ck{margin:0;padding-left:20px;line-height:1.8;color:#333}
+ .fi-empty{color:var(--gray);text-align:center;padding:24px 0}
+ @media (max-width:720px){.fi-cb{grid-template-columns:1fr}}
+</style>
+
+<section class="panel" id="p-fi">
+  <div class="bar">
+    <b>월</b><select id="fiMon"><option value="">전체</option></select>
+    <span class="fi-chips" id="fiFw"><span class="fi-lb">포워더</span></span>
+    <span class="fi-chips" id="fiSt"><span class="fi-lb">상태</span></span>
+    <button onclick="fiLoad(true)">새로고침</button>
+    <button class="sec-btn" id="fiRe" onclick="fiRefresh()" title="지금 Gmail 을 다시 검색해 이슈사항 시트를 다시 작성 (30초~1분)">메일 다시 검색</button>
+    <span id="fiLinks"></span><span id="fiMsg" style="color:var(--gray);font-size:12px"></span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi fi-k-all"><div class="k">전체 이슈</div><div class="v" id="fiKAll">–</div></div>
+    <div class="kpi fi-k-open"><div class="k">진행중 (최근 7일 내 메일)</div><div class="v" id="fiKOpen">–</div></div>
+    <div class="kpi fi-k-watch"><div class="k">모니터링 (7일 넘게 회신 없음)</div><div class="v" id="fiKWatch">–</div></div>
+    <div class="kpi fi-k-done"><div class="k">종결</div><div class="v" id="fiKDone">–</div></div>
+  </div>
+
+  <div class="card"><h2>포워더별 · 유형별 요약</h2>
+    <div class="unit" style="margin:0 0 6px" id="fiMeta">불러오는 중…</div>
+    <div style="overflow-x:auto"><table id="fiMatrix"></table></div></div>
+
+  <div class="card"><h2>최근 업데이트</h2><ul class="fi-log" id="fiLog"></ul></div>
+
+  <div class="card"><h2>이슈 상세</h2><div id="fiList"><div class="fi-empty">포워더 이슈사항 탭을 열면 불러옵니다.</div></div></div>
+
+  <div class="card"><h2>운영회의 점검 포인트</h2>
+    <p class="unit" style="margin:0 0 6px">진행중·모니터링 이슈 중 마지막 메일이 오래된 순</p><ol class="fi-ck" id="fiCheck"></ol></div>
+</section>
+
+<script>
+// ================= 포워더 이슈사항 =================
+(function(){
+  var FW = [['all','전체'],['한솔','한솔로지스틱스'],['글로비스','현대글로비스'],['판토스','LX판토스'],['KCI','KCI']];
+  var STS = [['all','전체'],['open','진행중'],['watch','모니터링'],['done','종결']];
+  var TYPES = ['선적·스케줄','화물 손상','운임·비용','프로세스·서류'], SO = { open: 0, watch: 1, done: 2 }, STN = { open: '진행중', watch: '모니터링', done: '종결' };
+  var D = null, fw = 'all', st = 'all';
+  function q(id){ return document.getElementById(id); }
+  function chips(id, list, get, set){
+    var box = q(id);
+    list.forEach(function (x) { var b = document.createElement('button'); b.className = 'fi-chip' + (x[0] === get() ? ' on' : ''); b.dataset.v = x[0]; b.textContent = x[1]; box.appendChild(b); });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.fi-chip'); if (!b) return;
+      box.querySelectorAll('.fi-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); set(b.dataset.v); if (D) render();
+    });
+  }
+  chips('fiFw', FW, function(){ return fw; }, function(v){ fw = v; });
+  chips('fiSt', STS, function(){ return st; }, function(v){ st = v; });
+  q('fiMon').onchange = function(){ if (D) render(); };
+
+  function list(arr){ return '<ul>' + (arr || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>'; }
+  function inMonth(i){ var m = q('fiMon').value; return !m || i.month === m || (i.status !== 'done' && i.month < m); }
+
+  function render(){
+    var mon = q('fiMon').value, base = (D.issues || []).filter(inMonth), c = { open: 0, watch: 0, done: 0 };
+    base.forEach(function (i) { c[i.status]++; });
+    q('fiKAll').textContent = base.length; q('fiKOpen').textContent = c.open; q('fiKWatch').textContent = c.watch; q('fiKDone').textContent = c.done;
+    q('fiMeta').textContent = '이슈사항 시트 업데이트 ' + (D.lastRunLabel || '-') + ' (매일 07시 Gmail 자동 검색) · 대상 ' + (D.period || '-') + (mon ? ' · ' + mon + ' 선택 (이전 달 미결 포함)' : '');
+    // 포워더 × 유형
+    var h = '<tr><th>포워더</th>' + TYPES.map(function (t) { return '<th>' + t + '</th>'; }).join('') + '<th>합계</th><th>진행중</th><th>모니터링</th></tr>', tot = [0,0,0,0,0,0,0];
+    FW.slice(1).forEach(function (f) {
+      var r = base.filter(function (i) { return i.fw === f[0]; });
+      var cells = TYPES.map(function (t) { return r.filter(function (i) { return i.type === t; }).length; });
+      var o = r.filter(function (i) { return i.status === 'open'; }).length, w = r.filter(function (i) { return i.status === 'watch'; }).length;
+      [].concat(cells, [r.length, o, w]).forEach(function (n, k) { tot[k] += n; });
+      h += '<tr><td>' + f[1] + '</td>' + cells.map(function (n) { return '<td class="c">' + (n || '-') + '</td>'; }).join('') +
+           '<td class="c"><b>' + r.length + '</b></td><td class="c' + (o ? ' on' : '') + '">' + o + '</td><td class="c">' + w + '</td></tr>';
+    });
+    h += '<tr class="tot"><td>합계</td>' + tot.map(function (n) { return '<td class="c">' + n + '</td>'; }).join('') + '</tr>';
+    q('fiMatrix').innerHTML = h;
+    // 최근 업데이트
+    var logs = (D.log || []).map(function (g) {
+      var items = g.items.filter(function (s) { return fw === 'all' || s.indexOf('[' + (FW.filter(function (f) { return f[0] === fw; })[0] || [])[1] + ']') === 0; });
+      return items.length ? '<li><div class="d">' + esc(g.when) + '</div>' + list(items) + '</li>' : '';
+    }).join('');
+    q('fiLog').innerHTML = logs || '<li class="fi-empty">최근 업데이트가 없습니다.</li>';
+    // 점검 포인트
+    var ck = (D.checklist || []).filter(function (s) { return fw === 'all' || s.indexOf('[' + (FW.filter(function (f) { return f[0] === fw; })[0] || [])[1] + ']') === 0; });
+    q('fiCheck').innerHTML = ck.length ? ck.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') : '<li class="fi-empty" style="list-style:none">미결 이슈가 없습니다.</li>';
+    renderList(base);
+  }
+  function renderList(base){
+    var day = (D.issues || []).reduce(function (m, i) { return i.updatedAt > m ? i.updatedAt : m; }, '');
+    var rows = base.filter(function (i) { return (fw === 'all' || i.fw === fw) && (st === 'all' || i.status === st); })
+      .sort(function (a, b) { return (SO[a.status] - SO[b.status]) || String(b.sortDate).localeCompare(String(a.sortDate)); });
+    if (!rows.length) { q('fiList').innerHTML = '<div class="fi-empty">선택한 조건에 해당하는 이슈가 없습니다.</div>'; return; }
+    q('fiList').innerHTML = rows.map(function (i) {
+      return '<div class="fi-card ' + i.status + '"><div class="fi-ch">' +
+        '<span class="fi-tag fw">' + esc(i.fwName) + '</span><span class="fi-tag">' + esc(i.type) + '</span><span class="fi-tag">' + esc(i.date) + ' 시작 · 메일 ' + esc(i.count) + '통</span>' +
+        (i.updatedAt === day ? '<span class="fi-tag new">업데이트</span>' : '') +
+        '<h4>' + esc(i.title) + '</h4><span class="fi-tag s-' + i.status + '">' + STN[i.status] + '</span></div>' +
+        '<div class="fi-cb"><div><h5>발생 내용 (첫 메일)</h5>' + list(i.facts) + '</div><div><h5>원인 · 조치 (최근 메일)</h5>' + (i.actions.length ? list(i.actions) : list(['첫 메일 이후 추가 메일 없음'])) + '</div></div>' +
+        '<div class="fi-next"><span>' + (i.next ? '<b>후속: </b>' + esc(i.next) : '<b>종결</b>') + '</span>' +
+        (i.id ? '<a href="https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(i.id) + '" target="_blank" rel="noopener">메일 열기 ↗</a>' : '') + '</div></div>';
+    }).join('');
+  }
+  function show(res){
+    if (!res || !res.ok) { q('fiList').innerHTML = '<div class="fi-empty">' + esc((res && res.message) || '데이터를 불러오지 못했습니다.') + '</div>'; return; }
+    D = res;
+    var cur = q('fiMon').value;
+    q('fiMon').innerHTML = '<option value="">전체</option>' + (D.months || []).map(function (m) { return '<option value="' + m + '"' + (m === cur ? ' selected' : '') + '>' + m.replace('-', '년 ') + '월</option>'; }).join('');
+    q('fiLinks').innerHTML = D.sheetUrl ? '<a class="lnk" href="' + esc(D.sheetUrl) + '" target="_blank" rel="noopener">이슈사항 시트 ↗</a>' : '';
+    if (!(D.issues || []).length) q('fiMeta').textContent = "이슈사항 시트가 비어 있습니다. [메일 다시 검색]을 누르거나, 편집기에서 installIssueTrigger 를 한 번 실행해 주세요.";
+    render();
+  }
+  window.fiLoad = function(force){
+    if (D && !force) return;
+    q('fiMsg').textContent = '불러오는 중...';
+    google.script.run.withSuccessHandler(function (r) { q('fiMsg').textContent = ''; show(r); })
+      .withFailureHandler(function (e) { q('fiMsg').textContent = ''; q('fiList').innerHTML = '<div class="fi-empty">불러오기 실패: ' + esc(e && e.message || e) + '</div>'; })
+      .getForwarderIssues();
+  };
+  window.fiRefresh = function(){
+    var b = q('fiRe'); b.disabled = true; q('fiMsg').textContent = 'Gmail 다시 검색 중... (30초~1분)';
+    google.script.run.withSuccessHandler(function (r) { b.disabled = false; q('fiMsg').textContent = '메일 다시 검색 완료'; show(r); })
+      .withFailureHandler(function (e) { b.disabled = false; q('fiMsg').textContent = '다시 검색 실패: ' + (e && e.message || e); })
+      .refreshForwarderIssues();
+  };
+  document.querySelector('.tab[data-panel="p-fi"]').addEventListener('click', function () { fiLoad(false); });
+})();
+</script>

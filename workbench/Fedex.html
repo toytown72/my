@@ -1,0 +1,366 @@
+<!-- FedEx 미납 관리 탭 (Index.html 의 .wrap 안에서 include)
+     서버: FedexData.gs  /  데이터: FedEx관련 시트 (미납장부·월별내역·담당자마스터·업로드이력·발송이력·설정·월별현황) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+ #p-fx table{margin-left:0}
+ .fx-views{display:flex;gap:6px;flex-wrap:wrap}
+ .fx-v{font-family:inherit;font-size:13px;padding:5px 14px;border-radius:14px;border:1px solid #D3DEEE;background:var(--sub);color:var(--navy);cursor:pointer}
+ .fx-v.on{background:var(--blue);border-color:var(--blue);color:#fff}
+ .fx-view{display:none} .fx-view.on{display:block}
+ .kpi.fx-k-red{border-top:3px solid var(--over)} .kpi.fx-k-red .v{color:var(--over)}
+ .kpi.fx-k-blue{border-top:3px solid var(--blue)} .kpi.fx-k-gold{border-top:3px solid var(--gold)} .kpi.fx-k-green{border-top:3px solid #2E8B57}
+ .fx-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+ .fx-act .sp{flex:1}
+ button.fx-me{background:#fff;color:var(--navy);border:1px solid var(--line)} button.fx-me:hover{background:var(--sub)}
+ button.fx-sm{font-size:12.5px;padding:4px 12px}
+ .fx-card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;margin-bottom:10px;overflow:hidden}
+ .fx-card.sent{border-left-color:#2E8B57}
+ .fx-ch{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px}
+ .fx-ch .who{flex:1 1 260px} .fx-ch .who b{font-size:14px;color:var(--navy)} .fx-ch .who small{display:block;color:var(--gray);font-size:12px}
+ .fx-ch .amt{font-weight:bold;color:var(--navy);min-width:150px;text-align:right}
+ .fx-tag{font-size:11px;padding:1px 8px;border-radius:8px;background:var(--sub);color:var(--navy);white-space:nowrap}
+ .fx-tag.ok{background:#EAF7EF;color:#1B7A3D;font-weight:bold} .fx-tag.warn{background:#FDECEC;color:var(--over);font-weight:bold}
+ .fx-prev{display:none;border-top:1px dashed var(--line);padding:10px 14px;background:#FAFBFD}
+ .fx-prev.on{display:block}
+ .fx-prev iframe{width:100%;border:0;background:#fff;min-height:420px}
+ .fx-warn{background:#FFF4CC;border:1px solid #F0D98A;border-radius:8px;padding:10px 14px;margin-bottom:12px;color:#6B5200;font-size:12.5px}
+ .fx-warn a{color:var(--blue);font-weight:bold;cursor:pointer}
+ .fx-empty{color:var(--gray);padding:24px;text-align:center;background:#fff;border:1px dashed var(--line);border-radius:8px}
+ #fxTbl td,#fxTbl th{font-size:12.5px} #fxTbl td.l{text-align:left}
+ .st{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:8px;font-weight:bold}
+ .st-미납{background:#FDECEC;color:var(--over)} .st-확인중{background:var(--gold-bg);color:#8A6500}
+ .st-결제완료{background:#EAF7EF;color:#1B7A3D} .st-안내제외{background:#EEF0F3;color:#666}
+ #p-fx input[type=text],#p-fx input[type=email],#p-fx input[type=month]{font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+ #fxMasTbl input{width:100%;min-width:120px}
+ tr.nomail td{background:#FFFBEA}
+ .fx-drop{border:2px dashed #B9C7DA;border-radius:10px;background:#fff;padding:26px;text-align:center;color:var(--navy);cursor:pointer}
+ .fx-drop.hov{background:var(--sub);border-color:var(--blue)}
+ .fx-sum{line-height:1.9;margin:10px 0}
+ .fx-sum b{color:var(--blue)}
+ .fx-row2{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media(max-width:1000px){.fx-row2{grid-template-columns:1fr}}
+</style>
+
+<section class="panel" id="p-fx">
+  <div class="bar">
+    <b>업로드 월</b><select id="fxMon"></select>
+    <span class="fx-views" id="fxViews">
+      <button class="fx-v on" data-v="mail">✉️ 메일 발송</button>
+      <button class="fx-v" data-v="mgmt">📋 미납 관리</button>
+      <button class="fx-v" data-v="up">⬆️ 월별 업로드</button>
+      <button class="fx-v" data-v="mas">👤 담당자</button>
+    </span>
+    <button class="sec-btn" onclick="fxLoad(true)">새로고침</button>
+    <span id="fxLinks"></span><span id="fxMsg" style="color:var(--gray);font-size:12px"></span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi fx-k-red"><div class="k">현재 미납 건수</div><div class="v" id="fxK1">-</div></div>
+    <div class="kpi fx-k-red"><div class="k">현재 미납 금액</div><div class="v" id="fxK2">-</div></div>
+    <div class="kpi fx-k-blue"><div class="k">선택 월 업로드 건수</div><div class="v" id="fxK3">-</div></div>
+    <div class="kpi fx-k-gold"><div class="k">이메일 없는 미납</div><div class="v" id="fxK4">-</div></div>
+    <div class="kpi fx-k-green"><div class="k">누적 결제완료</div><div class="v" id="fxK5">-</div></div>
+  </div>
+
+  <!-- ✉️ 메일 발송 -->
+  <div class="fx-view on" id="fxV-mail">
+    <div class="fx-act">
+      <label><input type="checkbox" id="fxAll" checked onchange="fxCheckAll(this.checked)"> 전체 선택</label>
+      <span id="fxDraftInfo" style="color:var(--gray);font-size:12.5px"></span>
+      <span class="sp"></span>
+      <button class="fx-me" onclick="fxSendSel('me')" title="선택한 초안을 내 메일로 보내 미리 확인">📩 선택 나에게 보내기</button>
+      <button onclick="fxSendSel('send')">📨 선택 단체 발송</button>
+    </div>
+    <div id="fxNoMail"></div>
+    <div id="fxDrafts"><div class="fx-empty">불러오는 중...</div></div>
+    <div class="card" style="margin-top:14px"><h2>최근 발송 이력</h2><div id="fxLogs"></div></div>
+  </div>
+
+  <!-- 📋 미납 관리 -->
+  <div class="fx-view" id="fxV-mgmt">
+    <div class="card" style="margin-bottom:14px"><h2>월별 현황 <small style="color:var(--gray);font-weight:normal;font-size:12px">업로드 월 기준 · 현재 상태</small></h2><div id="fxMonthSum"></div></div>
+    <div class="card">
+      <div class="fx-act">
+        <b>범위</b>
+        <select id="fxScope"><option value="month">선택 월 업로드분</option><option value="all">전체 장부</option></select>
+        <b>상태</b>
+        <select id="fxStF"><option value="">전체</option><option>미납</option><option>확인중</option><option>결제완료</option><option>안내제외</option></select>
+        <input type="text" id="fxQ" placeholder="청구서번호 / 담당자 / 이메일 검색">
+        <span class="sp"></span>
+        <b>선택 건 →</b>
+        <select id="fxSetSt"><option>결제완료</option><option>미납</option><option>확인중</option><option>안내제외</option></select>
+        <button onclick="fxApplyStatus()">상태 변경</button>
+      </div>
+      <div style="overflow-x:auto"><table id="fxTbl"></table></div>
+      <div class="unit" id="fxTblInfo"></div>
+    </div>
+  </div>
+
+  <!-- ⬆️ 월별 업로드 -->
+  <div class="fx-view" id="fxV-up">
+    <div class="fx-row2">
+      <div class="card">
+        <h2>FedEx 청구 파일 업로드</h2>
+        <div class="fx-act"><b>업로드 월</b><input type="month" id="fxUpMon"><span style="color:var(--gray);font-size:12px">같은 월을 다시 올리면 그 월 내역만 교체됩니다.</span></div>
+        <div class="fx-drop" id="fxDrop">FedEx에서 받은 청구 파일(.xlsx / .csv)을 여기에 끌어다 놓거나 클릭해서 선택<br><small style="color:var(--gray)">'FedEX 청구서 번호' 열이 있는 원본 그대로</small></div>
+        <input type="file" id="fxFile" accept=".xlsx,.xls,.csv" style="display:none">
+        <div id="fxUpPrev"></div>
+      </div>
+      <div class="card"><h2>업로드 이력</h2><div id="fxUpHist"></div></div>
+    </div>
+  </div>
+
+  <!-- 👤 담당자 -->
+  <div class="fx-view" id="fxV-mas">
+    <div class="card">
+      <div class="fx-act"><label><input type="checkbox" id="fxMasOnly" onchange="fxRenderMas()"> 이메일 없는 담당자만</label><input type="text" id="fxMasQ" placeholder="이름 / 이메일 검색" oninput="fxRenderMas()"><span class="sp"></span>
+        <span style="color:var(--gray);font-size:12px">저장하면 장부의 같은 담당자 미납 건에도 이메일이 자동 반영됩니다.</span></div>
+      <div style="overflow-x:auto"><table id="fxMasTbl"></table></div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ================= FedEx 미납 관리 =================
+(function(){
+  var D = null, DR = null, PARSED = null;
+  function q(id){ return document.getElementById(id); }
+  function e(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function won(n){ return (Number(n) || 0).toLocaleString('ko-KR'); }
+  function msg(t){ q('fxMsg').textContent = t || ''; }
+  function curMon(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function run(fn, args, ok, busyText){
+    msg(busyText || '처리 중...');
+    var r = google.script.run.withSuccessHandler(function(x){ msg(''); ok(x); })
+      .withFailureHandler(function(err){ msg(''); alert('오류: ' + (err && err.message || err)); });
+    r[fn].apply(r, args || []);
+  }
+
+  // ---- 화면 전환 ----
+  q('fxViews').addEventListener('click', function(ev){
+    var b = ev.target.closest('.fx-v'); if (!b) return;
+    document.querySelectorAll('#fxViews .fx-v').forEach(function(x){ x.classList.toggle('on', x === b); });
+    document.querySelectorAll('#p-fx .fx-view').forEach(function(x){ x.classList.toggle('on', x.id === 'fxV-' + b.dataset.v); });
+  });
+  q('fxMon').onchange = function(){ renderAll(); loadDrafts(); };
+  ['fxScope','fxStF'].forEach(function(id){ q(id).onchange = renderTbl; });
+  q('fxQ').oninput = renderTbl;
+
+  // ---- 데이터 로드 ----
+  window.fxLoad = function(force, want){
+    if (D && !force) return;
+    run('fxGetData', [], function(r){
+      D = r;
+      var sel = q('fxMon'), prev = sel.value;
+      sel.innerHTML = (r.months.length ? '' : '<option value="">(업로드 없음)</option>') +
+        r.months.map(function(m){ return '<option>' + e(m) + '</option>'; }).join('');
+      if (want && r.months.indexOf(want) !== -1) sel.value = want;
+      else if (prev && r.months.indexOf(prev) !== -1) sel.value = prev;
+      q('fxLinks').innerHTML = '<a class="lnk" href="' + e(r.sheetUrl) + '" target="_blank" rel="noopener">FedEx관련 시트 ↗</a>';
+      if (!q('fxUpMon').value) q('fxUpMon').value = curMon();
+      renderAll(); loadDrafts();
+    }, '불러오는 중...');
+  };
+  function renderAll(){
+    if (!D) return;
+    var open = D.ledger.filter(function(x){ return x.st === '미납'; });
+    var mon = q('fxMon').value, inMon = D.monthInv[mon] || [];
+    q('fxK1').textContent = won(open.length) + '건';
+    q('fxK2').textContent = won(open.reduce(function(s,x){ return s + x.amt; }, 0)) + '원';
+    q('fxK3').textContent = won(inMon.length) + '건';
+    q('fxK4').textContent = won(open.filter(function(x){ return x.email.indexOf('@') === -1; }).length) + '건';
+    q('fxK5').textContent = won(D.ledger.filter(function(x){ return x.st === '결제완료'; }).length) + '건';
+    renderMonthSum(); renderTbl(); renderUpHist(); renderMas(); renderLogs();
+  }
+
+  // ---- ✉️ 메일 초안 ----
+  function loadDrafts(){
+    var mon = q('fxMon').value;
+    if (!mon) { q('fxDrafts').innerHTML = '<div class="fx-empty">업로드된 월이 없습니다. [월별 업로드]에서 FedEx 파일을 올려 주세요.</div>'; return; }
+    q('fxDrafts').innerHTML = '<div class="fx-empty">초안 만드는 중...</div>';
+    run('fxDrafts', [mon], function(r){ DR = r; renderDrafts(); }, '초안 만드는 중...');
+  }
+  function renderDrafts(){
+    var r = DR, h = '';
+    q('fxDraftInfo').textContent = r.month + ' 업로드분 미납 · 수신자 ' + r.drafts.length + '명 · ' +
+      won(r.drafts.reduce(function(s,g){ return s + g.count; }, 0)) + '건 · 나에게 보내기 → ' + r.me;
+    q('fxNoMail').innerHTML = r.noMail.length ?
+      '<div class="fx-warn">⚠️ 이메일이 없어 초안에서 빠진 미납 ' + r.noMail.length + '건: ' +
+      r.noMail.map(function(x){ return e(x.kor || x.eng) + '(' + e(x.inv) + ')'; }).join(', ') +
+      ' → <a onclick="fxGoMas()">담당자에서 이메일 입력</a></div>' : '';
+    if (!r.drafts.length) { q('fxDrafts').innerHTML = '<div class="fx-empty">보낼 미납 안내가 없습니다.</div>'; return; }
+    r.drafts.forEach(function(g, i){
+      h += '<div class="fx-card' + (g.lastSent ? ' sent' : '') + '">' +
+        '<div class="fx-ch"><input type="checkbox" class="fx-ck" data-k="' + e(g.key) + '" checked>' +
+        '<div class="who"><b>' + e(g.names) + '</b> <span class="fx-tag">' + g.count + '건</span> ' +
+        (g.lastSent ? '<span class="fx-tag ok">발송됨 ' + e(g.lastSent) + '</span>' : '<span class="fx-tag warn">미발송</span>') +
+        '<small>받는 사람: ' + e(g.email) + (g.cc ? ' · 참조: ' + e(g.cc) : '') + '</small></div>' +
+        '<div class="amt">' + won(g.total) + ' 원</div>' +
+        '<button class="sec-btn fx-sm" onclick="fxTogglePrev(' + i + ')">미리보기</button>' +
+        '<button class="fx-me fx-sm" onclick="fxSendOne(' + i + ',\'me\')">나에게</button>' +
+        '<button class="fx-sm" onclick="fxSendOne(' + i + ',\'send\')">발송</button></div>' +
+        '<div class="fx-prev" id="fxPrev' + i + '"><div style="font-size:12px;color:var(--gray);margin-bottom:6px">제목: <b style="color:var(--navy)">' + e(g.subject) + '</b></div><iframe id="fxIf' + i + '"></iframe></div></div>';
+    });
+    q('fxDrafts').innerHTML = h;
+    q('fxAll').checked = true;
+  }
+  window.fxTogglePrev = function(i){
+    var p = q('fxPrev' + i), f = q('fxIf' + i);
+    p.classList.toggle('on');
+    if (p.classList.contains('on') && !f.dataset.done) {
+      f.srcdoc = '<html><body style="margin:0;padding:8px">' + DR.drafts[i].html + '</body></html>';
+      f.onload = function(){ try { f.style.height = (f.contentDocument.body.scrollHeight + 20) + 'px'; } catch(x){} };
+      f.dataset.done = 1;
+    }
+  };
+  window.fxCheckAll = function(v){ document.querySelectorAll('#fxDrafts .fx-ck').forEach(function(c){ c.checked = v; }); };
+  function doSend(keys, mode){
+    var gs = DR.drafts.filter(function(g){ return keys.indexOf(g.key) !== -1; });
+    var cnt = gs.reduce(function(s,g){ return s + g.count; }, 0);
+    var txt = mode === 'me'
+      ? gs.length + '개 초안을 내 메일(' + DR.me + ')로 보냅니다. (담당자에게는 가지 않음)'
+      : gs.length + '명에게 미납 안내 ' + cnt + '건을 지금 발송합니다.\n\n' + gs.map(function(g){ return '· ' + g.names + ' <' + g.email + '> ' + g.count + '건'; }).join('\n');
+    if (!confirm(txt + '\n\n진행할까요?')) return;
+    run('fxSend', [DR.month, keys, mode], function(r){
+      alert((mode === 'me' ? '나에게 보내기 완료: ' : '발송 완료: ') + r.ok + '건' + (r.fail.length ? '\n\n실패:\n' + r.fail.join('\n') : ''));
+      fxLoad(true);
+    }, mode === 'me' ? '내 메일로 보내는 중...' : '발송 중...');
+  }
+  window.fxSendOne = function(i, mode){ doSend([DR.drafts[i].key], mode); };
+  window.fxSendSel = function(mode){
+    var keys = [].slice.call(document.querySelectorAll('#fxDrafts .fx-ck:checked')).map(function(c){ return c.dataset.k; });
+    if (!keys.length) { alert('선택한 초안이 없습니다.'); return; }
+    doSend(keys, mode);
+  };
+  function renderLogs(){
+    var L = D.logs;
+    q('fxLogs').innerHTML = !L.length ? '<div class="none">발송 이력이 없습니다.</div>' :
+      '<table><tr><th>발송일시</th><th>업로드월</th><th>유형</th><th>받는 사람</th><th>담당자</th><th>건수</th><th>금액</th><th>결과</th></tr>' +
+      L.map(function(x){ return '<tr><td>' + e(x.at) + '</td><td class="c">' + e(x.month) + '</td><td class="c">' + e(x.type) + '</td><td class="l">' + e(x.to) +
+        '</td><td class="l">' + e(x.kor) + '</td><td class="n">' + x.cnt + '</td><td class="n">' + won(x.amt) + '</td><td class="c">' + e(x.result) + '</td></tr>'; }).join('') + '</table>';
+  }
+
+  // ---- 📋 미납 관리 ----
+  function renderMonthSum(){
+    var rows = D.months.slice().reverse().map(function(m){
+      var set = {}; (D.monthInv[m] || []).forEach(function(i){ set[i] = 1; });
+      var xs = D.ledger.filter(function(x){ return set[x.inv]; });
+      var f = function(st){ var a = xs.filter(function(x){ return x.st === st; }); return [a.length, a.reduce(function(s,x){ return s + x.amt; }, 0)]; };
+      var o = f('미납'), p = f('결제완료'), c = f('확인중'), ex = f('안내제외');
+      var tot = xs.reduce(function(s,x){ return s + x.amt; }, 0), nw = xs.filter(function(x){ return x.first === m; }).length;
+      return '<tr><td class="c"><b>' + m + '</b></td><td class="n">' + xs.length + '</td><td class="n">' + nw + '</td><td class="n">' + won(tot) +
+        '</td><td class="n over">' + o[0] + '</td><td class="n over">' + won(o[1]) + '</td><td class="n">' + c[0] + '</td><td class="n">' + p[0] + '</td><td class="n">' + won(p[1]) + '</td><td class="n">' + ex[0] + '</td></tr>';
+    }).join('');
+    q('fxMonthSum').innerHTML = rows ? '<table><tr><th>업로드 월</th><th>청구서</th><th>신규</th><th>청구 금액</th><th>미납</th><th>미납 금액</th><th>확인중</th><th>결제완료</th><th>결제완료 금액</th><th>안내제외</th></tr>' + rows + '</table>' : '<div class="none">업로드 이력이 없습니다.</div>';
+  }
+  function renderTbl(){
+    if (!D) return;
+    var mon = q('fxMon').value, scope = q('fxScope').value, st = q('fxStF').value, kw = q('fxQ').value.trim().toLowerCase();
+    var set = {}; (D.monthInv[mon] || []).forEach(function(i){ set[i] = 1; });
+    var xs = D.ledger.filter(function(x){
+      if (scope === 'month' && !set[x.inv]) return false;
+      if (st && x.st !== st) return false;
+      if (kw && (x.inv + ' ' + x.kor + ' ' + x.eng + ' ' + x.email).toLowerCase().indexOf(kw) === -1) return false;
+      return true;
+    }).sort(function(a,b){ return (a.st === '미납' ? 0 : 1) - (b.st === '미납' ? 0 : 1) || (b.date > a.date ? 1 : -1); });
+    q('fxTbl').innerHTML = '<tr><th><input type="checkbox" onchange="fxTblAll(this.checked)"></th><th>청구서번호</th><th>상태</th><th>유형</th><th>청구일</th><th>결제기한</th><th>금액</th><th>담당자</th><th>이메일</th><th>최초/최근 업로드</th><th>안내</th><th>마지막 안내</th><th>결제확인</th><th>비고</th></tr>' +
+      xs.map(function(x){
+        return '<tr' + (x.st === '미납' && x.email.indexOf('@') === -1 ? ' class="nomail"' : '') + '><td class="c"><input type="checkbox" class="fx-tk" value="' + e(x.inv) + '"></td><td class="c">' + e(x.inv) +
+          '</td><td class="c"><span class="st st-' + e(x.st) + '">' + e(x.st) + '</span></td><td class="c">' + e(x.type) + '</td><td class="c">' + e(x.date) + '</td><td class="c">' + e(x.due) +
+          '</td><td class="n">' + won(x.amt) + '</td><td class="l">' + e(x.kor || x.eng) + '</td><td class="l">' + (e(x.email) || '<span class="over">없음</span>') +
+          '</td><td class="c">' + e(x.first) + (x.last && x.last !== x.first ? ' ~ ' + e(x.last) : '') + '</td><td class="n">' + (x.cnt || 0) + '회</td><td class="c">' + e(x.sent) + '</td><td class="c">' + e(x.paid) + '</td><td class="l">' + e(x.note) + '</td></tr>';
+      }).join('');
+    q('fxTblInfo').textContent = xs.length + '건 · 금액 ' + won(xs.reduce(function(s,x){ return s + x.amt; }, 0)) + '원';
+  }
+  window.fxTblAll = function(v){ document.querySelectorAll('#fxTbl .fx-tk').forEach(function(c){ c.checked = v; }); };
+  window.fxApplyStatus = function(){
+    var invs = [].slice.call(document.querySelectorAll('#fxTbl .fx-tk:checked')).map(function(c){ return c.value; });
+    if (!invs.length) { alert('선택한 청구서가 없습니다.'); return; }
+    var st = q('fxSetSt').value, note = st === '결제완료' ? '' : prompt('비고(선택, 비워도 됨)', '') || '';
+    if (!confirm(invs.length + '건을 [' + st + ']로 변경할까요?')) return;
+    run('fxSetStatus', [invs, st, note], function(n){ msg(n + '건 변경 완료'); fxLoad(true); }, '저장 중...');
+  };
+
+  // ---- ⬆️ 업로드 ----
+  var drop = q('fxDrop'), file = q('fxFile');
+  drop.onclick = function(){ file.click(); };
+  drop.ondragover = function(ev){ ev.preventDefault(); drop.classList.add('hov'); };
+  drop.ondragleave = function(){ drop.classList.remove('hov'); };
+  drop.ondrop = function(ev){ ev.preventDefault(); drop.classList.remove('hov'); if (ev.dataTransfer.files[0]) readFile(ev.dataTransfer.files[0]); };
+  file.onchange = function(){ if (file.files[0]) readFile(file.files[0]); file.value = ''; };
+
+  var COLS = { type: ['청구서 유형'], inv: ['FedEX 청구서 번호', '청구서 번호'], date: ['청구 날짜'], due: ['결제 기한'], amt: ['원 청구 금액'],
+    party: ['요금 청구 대상'], sc: ['발송인 국가 주소 /지역'], sn: ['발송인 연락 담당자 이름'], cc: ['수취인 국가 주소 /지역'], cn: ['수취인 연락 담당자 이름'] };
+  function norm(s){ return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+  function readFile(f){
+    if (typeof XLSX === 'undefined') { alert('엑셀 읽기 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.'); return; }
+    msg('파일 읽는 중...');
+    var rd = new FileReader();
+    rd.onload = function(ev){
+      try {
+        var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: false });
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        var A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+        var hr = -1;
+        for (var i = 0; i < Math.min(A.length, 20); i++) if (A[i].some(function(c){ return norm(c).indexOf('청구서번호') !== -1; })) { hr = i; break; }
+        if (hr === -1) throw new Error("'FedEX 청구서 번호' 제목 행을 찾지 못했습니다.");
+        var H = A[hr].map(norm), ix = {}, miss = [];
+        Object.keys(COLS).forEach(function(k){
+          var p = -1; COLS[k].some(function(n){ p = H.indexOf(norm(n)); return p !== -1; }); ix[k] = p;
+          if (p === -1 && k !== 'due') miss.push(COLS[k][0]);
+        });
+        if (miss.length) throw new Error('필요한 열이 없습니다:\n' + miss.join('\n'));
+        var items = A.slice(hr + 1).map(function(r){
+          var o = {}; Object.keys(ix).forEach(function(k){ o[k] = ix[k] === -1 ? '' : String(r[ix[k]] == null ? '' : r[ix[k]]).trim(); }); return o;
+        }).filter(function(o){ return o.inv; });
+        PARSED = { name: f.name, items: items };
+        run('fxUpload', [q('fxUpMon').value, f.name, items, true], showPreview, '내용 확인 중...');
+      } catch (x) { msg(''); alert(x.message || x); }
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  function showPreview(r){
+    q('fxUpPrev').innerHTML = '<div class="fx-sum">📄 <b>' + e(PARSED.name) + '</b> → <b>' + e(r.month) + '</b> 업로드' +
+      (r.replaceMonth ? ' <span class="fx-tag warn">이미 올린 월 → 교체</span>' : '') +
+      '<br>청구서 <b>' + r.total + '</b>건 (신규 <b>' + r.added + '</b> · 기존 장부에 있음 ' + r.existing + ')' +
+      '<br>신규 담당자 ' + r.newPeople.length + '명' + (r.newPeople.length ? ' (' + r.newPeople.map(e).join(', ') + ')' : '') +
+      '<br>이메일 없는 미납 ' + r.noMail + '건' + (r.noMail ? ' → 저장 후 [담당자]에서 입력하세요' : '') + '</div>' +
+      '<button onclick="fxCommit()">저장 (장부·월별내역에 반영)</button> <button class="sec-btn" onclick="fxCancelUp()">취소</button>';
+  }
+  window.fxCancelUp = function(){ PARSED = null; q('fxUpPrev').innerHTML = ''; };
+  window.fxCommit = function(){
+    if (!PARSED) return;
+    var mon = q('fxUpMon').value;
+    run('fxUpload', [mon, PARSED.name, PARSED.items, false], function(r){
+      q('fxUpPrev').innerHTML = '<div class="fx-sum">✅ ' + e(r.month) + ' 저장 완료 · 신규 ' + r.added + '건' + (r.noMail ? ' · 이메일 없는 미납 ' + r.noMail + '건' : '') + '</div>';
+      PARSED = null;
+      fxLoad(true, r.month);
+    }, '저장 중...');
+  };
+  function renderUpHist(){
+    q('fxUpHist').innerHTML = !D.uploads.length ? '<div class="none">업로드 이력이 없습니다.</div>' :
+      '<table><tr><th>업로드 월</th><th>업로드 일시</th><th>파일</th><th>전체</th><th>신규</th></tr>' +
+      D.uploads.slice().reverse().map(function(u){ return '<tr><td class="c"><b>' + e(u.month) + '</b></td><td class="c">' + e(u.at) + '</td><td class="l">' + e(u.file) + '</td><td class="n">' + u.total + '</td><td class="n">' + u.added + '</td></tr>'; }).join('') + '</table>';
+  }
+
+  // ---- 👤 담당자 ----
+  window.fxGoMas = function(){ document.querySelector('#fxViews .fx-v[data-v="mas"]').click(); q('fxMasOnly').checked = true; renderMas(); };
+  function renderMas(){
+    if (!D) return;
+    var only = q('fxMasOnly').checked, kw = q('fxMasQ').value.trim().toLowerCase();
+    var xs = D.master.filter(function(m){ return (!only || !m.email) && (!kw || (m.eng + m.kor + m.email).toLowerCase().indexOf(kw) !== -1); });
+    q('fxMasTbl').innerHTML = '<tr><th>담당자(영문)</th><th>담당자(한글)</th><th>수신 이메일</th><th>참조(CC)</th><th>비고</th><th></th></tr>' +
+      xs.map(function(m){ var i = D.master.indexOf(m);
+        return '<tr' + (m.email ? '' : ' class="nomail"') + '><td class="l">' + e(m.eng) + '</td><td><input type="text" id="fxMk' + i + '" value="' + e(m.kor) + '"></td>' +
+          '<td><input type="email" id="fxMe' + i + '" value="' + e(m.email) + '" placeholder="필수"></td><td><input type="text" id="fxMc' + i + '" value="' + e(m.cc) + '"></td>' +
+          '<td class="l" style="font-size:12px;color:var(--gray)">' + e(m.note) + '</td><td><button class="fx-sm" onclick="fxSaveMas(' + i + ')">저장</button></td></tr>'; }).join('');
+  }
+  window.fxRenderMas = renderMas;
+  window.fxSaveMas = function(i){
+    var m = D.master[i], kor = q('fxMk' + i).value.trim(), em = q('fxMe' + i).value.trim(), cc = q('fxMc' + i).value.trim();
+    if (em && em.indexOf('@') === -1) { alert('이메일 형식을 확인해 주세요.'); return; }
+    run('fxSaveMaster', [m.eng, kor, em, cc], function(n){ msg('저장 완료 · 장부 ' + n + '건 반영'); fxLoad(true); }, '저장 중...');
+  };
+
+  document.querySelector('.tab[data-panel="p-fx"]').addEventListener('click', function(){ fxLoad(false); });
+})();
+</script>

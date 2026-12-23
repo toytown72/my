@@ -1,0 +1,515 @@
+<!-- FCST 요약 탭 (Index.html 의 .wrap 안에서 include) · 서버: FcstData.gs
+     지난주 배포 파일(…_confirmed W.. & FCST update_EMS_YYMMDD.xlsx) 서식은 그대로 두고 구글 시트 값만 넣어 새 파일 저장 -->
+<style>
+ #p-fc .card{margin-bottom:14px} #p-fc table{margin-left:0}
+ .fcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+ .fcslot{border:1px dashed #AFC0D6;border-radius:8px;padding:14px;background:var(--sub)}
+ .fcslot b.t{color:var(--blue);display:block;margin-bottom:4px;font-size:14px}
+ .fcslot small{color:var(--gray);display:block;margin-bottom:8px;line-height:1.6}
+ .fcslot select{width:100%;margin-top:3px} .fcslot input[type=file]{width:100%;font-family:inherit;font-size:12px}
+ .fcst{font-size:12px;margin-top:6px;color:var(--navy);word-break:break-all} .fcst.err{color:var(--over)}
+ .fcrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+ .fcrow input[type=text]{font-family:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;width:90px}
+ .fcmsg{color:var(--gray);font-size:12px} .fcmsg.err{color:var(--over);font-weight:bold}
+ .fcsel{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 8px;font-weight:bold;color:var(--navy);font-size:12.5px}
+ .fcsel label{display:flex;gap:4px;align-items:center;cursor:pointer}
+ ul.fcchk{margin:6px 0 0;padding-left:18px;line-height:1.8} ul.fcchk li.ok{color:#1B7A3D} ul.fcchk li.ng{color:var(--over);font-weight:bold} ul.fcchk li.info{color:#555}
+ .fcname{font-weight:bold;color:var(--blue);word-break:break-all}
+ table.fcmt{width:100%;border-collapse:collapse} table.fcmt th{width:90px;text-align:left;color:var(--navy);font-size:12.5px;padding:3px 6px;background:none;border:0}
+ table.fcmt td{padding:3px 0;border:0;text-align:left} table.fcmt input{width:100%;box-sizing:border-box;font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+</style>
+
+<section class="panel" id="p-fc">
+  <div class="card">
+    <h2>1. 데이터 · 지난주 파일</h2>
+    <div class="fcgrid">
+      <div class="fcslot"><b class="t">① 구글 시트 (SAP ZEXR1205)</b>
+        <small>W주차_월별판매계획 / W주차_세부시트 탭을 붙여넣으면 가장 최근 주차가 자동 선택됩니다.</small>
+        <select id="fcWeek"></select>
+        <a class="lnk" id="fcLink" target="_blank" rel="noopener" style="margin-left:0" hidden>구글 시트 열기 ↗</a>
+        <button class="sec-btn" id="fcWeekRe" style="font-size:12px;padding:3px 10px;margin-top:6px">↻ 주차 다시 읽기</button>
+        <div class="fcst" id="fcWeekSt"></div></div>
+      <div class="fcslot"><b class="t">② 양식</b>
+        <div class="fcsel">
+          <label><input type="radio" name="fcBMode" value="tpl" checked> 고정 양식 (웹앱 내장)</label>
+          <label><input type="radio" name="fcBMode" value="file"> 다른 양식 파일 첨부</label>
+        </div>
+        <div id="fcTplBox"><small>W43 배포 파일 서식(폰트·테두리·열 너비·병합·수식)을 그대로 쓰고 값만 넣습니다. 메일·드라이브를 찾지 않습니다.</small></div>
+        <div id="fcFileBox" hidden><small>양식을 바꿨을 때만 사용 — 요약 시트(W00)·데이터 시트(W00 Confirmed W00& FCST)가 있는 파일을 첨부합니다.</small><input type="file" id="fcFile" accept=".xlsx"></div>
+        <div class="fcst" id="fcBaseSt"></div></div>
+    </div>
+    <div class="fcrow"><b style="color:var(--navy)">출력 파일 날짜</b><input type="text" id="fcYmd" placeholder="YYMMDD">
+      <button id="fcGo" disabled>불러오기 · 검증</button><span class="fcmsg" id="fcMsg"></span></div>
+  </div>
+
+  <div class="card" id="fcRes" hidden>
+    <h2>2. 요약 확인</h2>
+    <div class="kpis" id="fcKpi"></div>
+    <div style="overflow-x:auto"><table id="fcTbl"></table></div>
+    <ul class="fcchk" id="fcChk"></ul>
+    <div class="fcrow">저장 파일 <span class="fcname" id="fcOut"></span></div>
+    <div class="fcrow"><button id="fcBuild" style="background:#FFC000;color:#222">엑셀 만들기</button><span class="fcmsg" id="fcMsg2"></span></div>
+  </div>
+
+  <div class="card" id="fcMailCard">
+    <h2>3. 목요일 메일 발송 (RTP + FCST)</h2>
+    <div class="fcgrid">
+      <div class="fcslot"><b class="t">RTP 파일</b><div class="fcst" id="fcAttR"></div>
+        <small style="margin-top:6px">RTP 작성 탭에서 [엑셀 만들기]를 하면 자동으로 들어옵니다. 이미 만든 파일이면 첨부하세요.</small><input type="file" id="fcAttRf" accept=".xlsx"></div>
+      <div class="fcslot"><b class="t">FCST 파일</b><div class="fcst" id="fcAttF"></div>
+        <small style="margin-top:6px">위 [엑셀 만들기]를 하면 자동으로 들어옵니다. 이미 만든 파일이면 첨부하세요.</small><input type="file" id="fcAttFf" accept=".xlsx"></div>
+    </div>
+    <div class="fcrow"><button id="fcMailOpen" disabled>메일 쓰기</button><span class="fcmsg" id="fcMsg3">두 파일이 모두 준비되면 활성화됩니다.</span></div>
+    <div id="fcMailBox2" hidden>
+      <p class="unit" style="margin:10px 0 6px">지난번 보낸 메일(<span id="fcMailFrom"></span>)의 받는 사람·참조·본문·서명을 그대로 가져와 주차만 바꿨습니다. 본문은 아래에서 바로 고칠 수 있습니다.</p>
+      <table class="fcmt">
+        <tr><th>받는 사람</th><td><input type="text" id="fcTo"></td></tr>
+        <tr><th>참조</th><td><input type="text" id="fcCc"></td></tr>
+        <tr><th>숨은참조</th><td><input type="text" id="fcBcc"></td></tr>
+        <tr><th>제목</th><td><input type="text" id="fcSubj"></td></tr>
+        <tr><th>첨부</th><td id="fcAttList"></td></tr>
+      </table>
+      <iframe id="fcBody" style="width:100%;min-height:260px;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:8px"></iframe>
+      <div class="fcrow"><button class="fx-me" id="fcMailTest" style="background:#fff;color:var(--navy);border:1px solid var(--line)">📩 나에게 테스트</button>
+        <button id="fcMailSend" style="background:#FFC000;color:#222">📨 보내기</button><span class="fcmsg" id="fcMsg4"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>사용 방법</h2>
+    <ol class="rhow">
+      <li>SAP ZEXR1205 결과를 구글 시트에 <code>W44_월별판매계획</code>(부분합 포함 화면), <code>W44_세부시트</code>(자재별 5행) 탭으로 붙여넣습니다.</li>
+      <li>②는 웹앱에 들어 있는 고정 양식(W43 파일 서식)을 씁니다. 서식·열 너비·병합은 그대로 두고 값만 넣습니다.</li>
+      <li>요약 시트: 공급처×PJT 상세 = 월별판매계획에서 부분합(*)·합계(**)·프로젝트 없는 행을 빼고 합친 값 (금주 / 전주 / 증감).
+        <b>금주·전주 모두 0인 PJT는 제외</b>하고, 나중에 수량이 생기면 자동으로 다시 들어갑니다. 행 수는 PJT 수에 맞춰 늘거나 줍니다.</li>
+      <li>데이터 시트: 세부시트 값을 그대로 넣습니다. 시트 이름은 <code>W44</code>, <code>W44 Confirmed W47&amp; FCST</code>처럼 주차에 맞게 바뀝니다.</li>
+      <li>검증: 공급처 요약 합계 = 상세 합계 = SAP 합계(**) = 세부시트 금주/전주계획 합계를 확인합니다.</li>
+    </ol>
+  </div>
+</section>
+
+<script>
+// ================= FCST 요약 =================
+var FCF = { weeks: null, data: null, tpl: null, base: null, bmode: 'tpl', plan: null }, FC_LIB = null;
+function fq(id){ return document.getElementById(id); }
+function fmsg(t, er, id){ var m = fq(id || 'fcMsg'); m.textContent = t || ''; m.className = 'fcmsg' + (er ? ' err' : ''); }
+function fcToday(){ var d = new Date(Date.now() + 9 * 3600e3); return String(d.getUTCFullYear()).slice(2) + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2); }   // 한국 날짜 YYMMDD
+fq('fcYmd').value = fcToday();
+
+var FCST = (function(){
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function tr(s){ return String(s == null ? '' : s).trim(); }
+  function sum(a){ return a.reduce(function(s, x){ return s + (+x || 0); }, 0); }
+  function monLabel(m){ var x = String(m).match(/(\d{4})\.(\d{1,2})/); return x ? MON[+x[2] - 1] + '.' + x[1].slice(2) : String(m); }
+  function cellText(c){ var v = c.value; if (v && typeof v === 'object') v = v.richText ? v.richText.map(function(t){ return t.text; }).join('') : (v.result != null ? v.result : ''); return tr(v); }
+
+  // 지난주 파일에서 요약 시트 구조 읽기
+  function layout(ws){
+    var L = {};
+    ws.eachRow({ includeEmpty: false }, function(row, r){
+      var c = cellText(row.getCell(3)), d = cellText(row.getCell(4));
+      if (!L.hS && d === 'Supplier') L.hS = r;
+      if (!L.tot && d === 'TOTAL') L.tot = r;
+      if (!L.hD && c === 'Supplier' && d === 'PJT') L.hD = r;
+      if (L.hD && r > L.hD + 1 && !L.dEnd && c === '**') L.dEnd = r;
+    });
+    if (!L.hS || !L.tot || !L.hD || !L.dEnd) throw new Error('지난주 파일 요약 시트에서 Supplier / TOTAL / PJT / ** 행을 찾지 못했습니다.');
+    L.s0 = L.hS + 2; L.d0 = L.hD + 2;
+    L.sup = []; for (var r = L.s0; r < L.tot; r++) L.sup.push(ws.getCell(r, 4).value == null ? '' : String(ws.getCell(r, 4).value));
+    L.det = []; for (r = L.d0; r < L.dEnd; r++) L.det.push({ sup: cellText(ws.getCell(r, 3)), pjt: tr(ws.getCell(r, 4).value), pjtRaw: String(ws.getCell(r, 4).value || '') });
+    return L;
+  }
+  function sheets(wb){
+    var S = null, D = null;
+    wb.worksheets.forEach(function(ws){ if (/^W\d+$/i.test(ws.name.trim())) S = ws; else if (/^W\d+\s*Confirmed/i.test(ws.name.trim())) D = ws; });
+    if (!S || !D) throw new Error('지난주 파일에 요약 시트(W43 등)와 데이터 시트(W43 Confirmed W46& FCST 등)가 모두 있어야 합니다.');
+    return { S: S, D: D };
+  }
+
+  // 요약 계산 + 검증
+  function plan(d, L){
+    var n = d.months.length || 4, by = {}, order = [];
+    d.rows.forEach(function(r){
+      if (!r.pjt) return;
+      var k = r.sup + '|' + r.pjt;
+      if (!by[k]) { by[k] = { sup: r.sup, pjt: r.pjt, cur: Array(n).fill(0), prev: Array(n).fill(0) }; order.push(k); }
+      r.cur.forEach(function(v, i){ by[k].cur[i] += v; }); r.prev.forEach(function(v, i){ by[k].prev[i] += v; });
+    });
+    // 금주·전주 모두 0인 PJT는 제외 → 수량이 생기면 다음 주부터 자동으로 다시 포함
+    var all = order.map(function(k){ return by[k]; });
+    var det = all.filter(function(x){ return x.cur.some(Boolean) || x.prev.some(Boolean); });
+    var drop = all.filter(function(x){ return det.indexOf(x) < 0; }).map(function(x){ return x.pjt + ' (' + x.sup + ')'; });
+    var nm = function(x){ return x.pjt + ' (' + x.sup + ')'; };
+    var born = det.filter(function(x){ return !x.prev.some(Boolean); }).map(nm);   // 전주 0 → 이번 주 수량 생김
+    var zero = det.filter(function(x){ return !x.cur.some(Boolean); }).map(nm);    // 이번 주 0 (전주만 있음)
+    // 공급처: 지난주 순서 유지 + 새 공급처 뒤에 추가
+    var sups = (L ? L.sup : []).map(tr).filter(String);
+    det.forEach(function(x){ if (sups.indexOf(x.sup) < 0) sups.push(x.sup); });
+    var sumRows = sups.map(function(s){
+      var xs = det.filter(function(x){ return x.sup === s; }), c = Array(n).fill(0), p = Array(n).fill(0);
+      xs.forEach(function(x){ x.cur.forEach(function(v, i){ c[i] += v; }); x.prev.forEach(function(v, i){ p[i] += v; }); });
+      return { sup: s, cur: c, prev: p };
+    });
+    var T = { cur: Array(n).fill(0), prev: Array(n).fill(0) };
+    det.forEach(function(x){ x.cur.forEach(function(v, i){ T.cur[i] += v; }); x.prev.forEach(function(v, i){ T.prev[i] += v; }); });
+    // 세부시트 금주/전주계획 (프로젝트 있는 행) 합계
+    var H = (d.detail[0] || []).map(tr), mc = [], cB = H.indexOf('프로젝트'), cH = H.indexOf('구분');
+    H.forEach(function(h, j){ if (/\(월\)$/.test(h)) mc.push(j); });
+    var DT = { cur: Array(n).fill(0), prev: Array(n).fill(0) }, wk = String(d.week), pw = String(d.week - 1);
+    d.detail.slice(1).forEach(function(r){
+      if (!tr(r[cB])) return;
+      var g = tr(r[cH]), t = /^금주계획/.test(g) ? 'cur' : /^전주계획/.test(g) ? 'prev' : '';
+      if (t) mc.forEach(function(j, i){ DT[t][i] += +r[j] || 0; });
+    });
+    var chk = [];
+    function same(a, b){ return a.every(function(v, i){ return Math.round(v) === Math.round(b[i]); }); }
+    function line(ok, t){ chk.push({ c: ok ? 'ok' : 'ng', t: (ok ? '✔ ' : '✖ ') + t }); }
+    // SAP 합계(**)에는 프로젝트 없는 품목도 들어 있으므로 상세 + 프로젝트 없는 품목 = ** 로 비교
+    var NP = d.noProj || { n: 0, cur: Array(n).fill(0), prev: Array(n).fill(0) };
+    var TC = T.cur.map(function(v, i){ return v + (NP.cur[i] || 0); }), TP = T.prev.map(function(v, i){ return v + (NP.prev[i] || 0); });
+    if (d.total) {
+      line(same(TC, d.total.cur) && same(TP, d.total.prev), '상세 합계' + (NP.n ? ' + 프로젝트 없는 품목' : '') + ' = SAP 합계(**) · 금주 ' + sum(TC).toLocaleString() + ' / ' + sum(d.total.cur).toLocaleString() +
+        ', 전주 ' + sum(TP).toLocaleString() + ' / ' + sum(d.total.prev).toLocaleString());
+    }
+    line(same(T.cur, DT.cur) && same(T.prev, DT.prev), '상세 합계 = 세부시트 금주·전주계획 합계 (프로젝트 있는 품목) · 금주 ' + sum(DT.cur).toLocaleString() + ', 전주 ' + sum(DT.prev).toLocaleString());
+    chk.push({ c: 'info', t: 'ℹ 표시 PJT ' + det.length + '개 · 공급처 ' + sups.length + '개' +
+      (NP.n ? ' · 프로젝트 없는 품목 ' + NP.n + '개 제외 (금주 ' + sum(NP.cur).toLocaleString() + ', 전주 ' + sum(NP.prev).toLocaleString() + ')' : '') });
+    // 탭 주차(자동으로 이번 주로 바뀜)와 붙여넣은 데이터 주차가 다르면 = 이번 주 SAP 결과를 아직 안 붙여넣음
+    [['월별판매계획', d.monWeek], ['세부시트', d.detWeek]].forEach(function(x){
+      if (x[1] && x[1] !== d.week) line(false, x[0] + ' 데이터는 W' + x[1] + ' 인데 탭은 W' + d.week + ' 입니다. 이번 주 SAP 결과를 붙여넣었는지 확인해 주세요.');
+    });
+    if (d.pipe) chk.push({ c: 'info', t: 'ℹ 월별판매계획 탭은 A열에 SAP 화면 글자(|로 구분)로 붙어 있어 그 내용으로 읽었습니다 (B열 이후 지난주 잔여 값은 무시)' });
+    if (born.length) chk.push({ c: 'info', t: 'ℹ 이번 주 새로 수량이 생긴 PJT (전주 0): ' + born.join(', ') });
+    if (zero.length) chk.push({ c: 'info', t: 'ℹ 이번 주 0 (전주 수량만 있어 증감 표시용으로 남김): ' + zero.join(', ') });
+    if (drop.length) chk.push({ c: 'info', t: 'ℹ 금주·전주 모두 0이라 제외: ' + drop.join(', ') });
+    return { n: n, det: det, sups: sups, sumRows: sumRows, T: T, chk: chk, labels: d.months.map(monLabel) };
+  }
+
+  function fileName(tplName, w, ymd){
+    var nm = tplName || '1) 26년 W43_confirmed W45 & FCST update_EMS_000000.xlsx', m = nm.match(/W(\d+)(_?\s*confirmed\s*W)(\d+)/i);
+    var off = m ? +m[3] - +m[1] : 2;
+    nm = nm.replace(/W\d+(_?\s*confirmed\s*W)\d+/i, 'W' + w + '$1' + (w + off));
+    nm = nm.replace(/_\d{6}(\s*\(\d+\))?(\.xlsx)$/i, '_' + ymd + '$2').replace(/\s*\(\d+\)(\.xlsx)$/i, '$1');
+    return nm.replace(/(\d{2})년/, ymd.slice(0, 2) + '년');
+  }
+
+  async function build(ExcelJS, buf, d, P){
+    var wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+    var sh = sheets(wb), S = sh.S, D = sh.D, L = layout(S), n = P.n;
+    var oldW = +S.name.trim().slice(1), cm = D.name.match(/Confirmed\s*W(\d+)/i), off = cm ? +cm[1] - oldW : 3;
+    if (P.sups.length > L.sup.length) throw new Error('공급처가 ' + P.sups.length + '개로 지난주 양식(' + L.sup.length + '칸)보다 많습니다. 지난주 파일 요약 시트 공급처 행을 하나 추가한 뒤 다시 시도해 주세요.');
+    var col = function(i){ return String.fromCharCode(64 + i); };   // 1→A
+    var E = 5, cS = E + n, J = cS + 1, cN = J + n, O = cN + 1, cS2 = O + n;   // E..H, I(SUM), J..M, N(SUM), O..R, S(SUM)
+    // ── 상세 행 수 맞추기 (지난주 행 서식 복사) ──
+    var have = L.dEnd - L.d0, need = Math.max(1, P.det.length);
+    if (need > have) S.duplicateRow(L.d0, need - have, true);
+    else if (need < have) S.spliceRows(L.d0 + 1, have - need);
+    var d0 = L.d0, d1 = d0 + need - 1, dT = d1 + 1;
+    // 공급처 이름 원래 표기(앞뒤 공백 포함) 유지
+    var pad = {}; L.sup.forEach(function(s){ if (tr(s)) pad[tr(s)] = s; });
+    var pjtW = Math.max.apply(null, L.det.map(function(x){ return x.pjtRaw.length; }).concat([0]));
+    var bMark = S.getCell(L.d0, 2).value;
+    function f(s){ return { formula: s }; }
+    P.det.forEach(function(x, k){
+      var r = d0 + k;
+      S.getCell(r, 2).value = bMark;
+      S.getCell(r, 3).value = pad[x.sup] || x.sup;
+      S.getCell(r, 4).value = pjtW > x.pjt.length ? x.pjt + Array(pjtW - x.pjt.length + 1).join(' ') : x.pjt;
+      for (var i = 0; i < n; i++) {
+        S.getCell(r, E + i).value = x.cur[i]; S.getCell(r, J + i).value = x.prev[i];
+        S.getCell(r, O + i).value = f(col(E + i) + r + '-' + col(J + i) + r);
+      }
+      S.getCell(r, cS).value = f('SUM(' + col(E) + r + ':' + col(cS - 1) + r + ')');
+      S.getCell(r, cN).value = f('SUM(' + col(J) + r + ':' + col(cN - 1) + r + ')');
+      S.getCell(r, cS2).value = f('SUM(' + col(O) + r + ':' + col(cS2 - 1) + r + ')');
+    });
+    for (var c = E; c <= cS2; c++) S.getCell(dT, c).value = f('SUM(' + col(c) + d0 + ':' + col(c) + d1 + ')');
+    // ── 공급처 요약 ──
+    var sNames = P.sups.slice(); while (sNames.length < L.sup.length) sNames.push('');
+    sNames.forEach(function(s, k){
+      var r = L.s0 + k;
+      if (s) S.getCell(r, 4).value = pad[s] || s;
+      for (var c = E; c <= cS2; c++) S.getCell(r, c).value = f('SUMIFS(' + col(c) + '$' + d0 + ':' + col(c) + '$' + d1 + ',$C$' + d0 + ':$C$' + d1 + ',$D' + r + ')');
+    });
+    for (c = E; c <= cS2; c++) S.getCell(L.tot, c).value = f('SUM(' + col(c) + L.s0 + ':' + col(c) + (L.tot - 1) + ')');
+    // 월 머리글 · 주차
+    for (var i = 0; i < n; i++) [E, J, O].forEach(function(b){ S.getCell(L.hS + 1, b + i).value = P.labels[i]; });
+    S.getCell('W6').value = d.week;
+    S.name = 'W' + d.week;
+    // ── 데이터 시트: 세부시트 값 그대로 ──
+    var rows = d.detail, nC = Math.max.apply(null, rows.map(function(r){ return r.length; })), oldR = D.rowCount, oldC = Math.max(D.columnCount, nC);
+    var styleRow = D.getRow(Math.min(2, oldR));
+    rows.forEach(function(r, k){
+      var R = D.getRow(k + 1);
+      for (var j = 0; j < oldC; j++) {
+        var v = j < r.length ? r[j] : null, cell = R.getCell(j + 1);
+        if (v === '' || v == null) v = null;
+        else if (k > 0 && j >= 10 && typeof v === 'string' && /^-?[\d,]+(\.\d+)?$/.test(v.trim())) v = +v.replace(/,/g, '');   // 수량 → 숫자
+        else if (k > 0 && j < 10 && typeof v === 'number') v = String(v);                                                          // 자재·납품처 코드 → 글자 (지난주 파일과 같게)
+        cell.value = v;
+        if (k > 1) cell.style = styleRow.getCell(j + 1).style;   // 데이터 행 서식 = 양식 2행 서식
+      }
+    });
+    for (var k2 = rows.length + 1; k2 <= oldR; k2++) { var R2 = D.getRow(k2); for (var j2 = 1; j2 <= oldC; j2++) R2.getCell(j2).value = null; }
+    D.name = D.name.replace(/^W\d+/i, 'W' + d.week).replace(/(Confirmed\s*W)\d+/i, '$1' + (d.week + off));
+    wb.calcProperties = wb.calcProperties || {}; wb.calcProperties.fullCalcOnLoad = true;
+    return { buf: await wb.xlsx.writeBuffer(), summary: S.name, data: D.name };
+  }
+  return { layout: layout, sheets: sheets, plan: plan, build: build, fileName: fileName, monLabel: monLabel };
+})();
+
+function fcLib(){
+  if (FC_LIB) return FC_LIB;
+  FC_LIB = new Promise(function(ok, no){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    s.onload = ok; s.onerror = function(){ no(new Error('엑셀 라이브러리를 불러오지 못했습니다(사내망 차단 가능)')); }; document.head.appendChild(s); });
+  FC_LIB.catch(function(e){ FC_LIB = null; fmsg(e.message, true); });
+  return FC_LIB;
+}
+function fcReady(){ fq('fcGo').disabled = !(FCF.weeks && FCF.weeks.length && (FCF.bmode === 'tpl' || FCF.base)); }
+function fcLoadWeeks(){
+  var st = fq('fcWeekSt'); st.className = 'fcst'; st.textContent = '주차 탭 읽는 중...'; FCF.weeks = null; fcReady();
+  google.script.run.withSuccessHandler(function(r){
+    FCF.weeks = r.weeks;
+    fq('fcWeek').innerHTML = r.weeks.map(function(w, i){ return '<option value="' + w.w + '"' + (i ? '' : ' selected') + '>W' + w.w + (i ? '' : ' (최신)') + ' · ' + esc(w.mon) + '</option>'; }).join('');
+    var a = fq('fcLink'); a.href = r.url; a.hidden = false;
+    if (!r.weeks.length) { st.className = 'fcst err'; st.textContent = 'W주차_월별판매계획 + W주차_세부시트 탭이 모두 있는 주차가 없습니다.'; }
+    else st.textContent = r.name + ' · 주차 ' + r.weeks.length + '개 · 조회 ' + r.updated;
+    fcReady();
+  }).withFailureHandler(function(x){ st.className = 'fcst err'; st.textContent = '불러오기 실패: ' + (x.message || x); }).getFcstWeeks();
+}
+fq('fcWeekRe').onclick = fcLoadWeeks;
+fq('fcWeek').onchange = function(){ fq('fcRes').hidden = true; };
+
+// ── 양식: 고정 양식(서버 FcstTpl) 또는 첨부 파일 ──
+function fcLoadTpl(){
+  if (FCF.tpl) return Promise.resolve(FCF.tpl);
+  return new Promise(function(ok, no){ google.script.run.withSuccessHandler(ok).withFailureHandler(no).getFcstTemplate(); }).then(function(b64){
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    FCF.tpl = { buf: u.buffer, name: '' }; return FCF.tpl;
+  });
+}
+fq('fcYmd').addEventListener('input', function(){ if (FCF.plan) fq('fcOut').textContent = fcOutName(); });
+document.querySelectorAll('input[name="fcBMode"]').forEach(function(r){ r.onchange = function(){
+  FCF.bmode = this.value; FCF.base = null; fq('fcBaseSt').textContent = ''; fq('fcRes').hidden = true;
+  fq('fcTplBox').hidden = FCF.bmode !== 'tpl'; fq('fcFileBox').hidden = FCF.bmode !== 'file'; fq('fcFile').value = '';
+  fcReady();
+}; });
+fq('fcFile').onchange = function(){
+  var file = this.files[0]; FCF.base = null; fq('fcRes').hidden = true; fcReady(); if (!file) return;
+  var rd = new FileReader();
+  rd.onload = function(){ FCF.base = { buf: rd.result, name: file.name }; fq('fcBaseSt').className = 'fcst'; fq('fcBaseSt').textContent = '양식 파일: ' + file.name; fcReady(); };
+  rd.readAsArrayBuffer(file);
+};
+function fcOutName(){ var y = fq('fcYmd').value.trim(); return FCST.fileName('', FCF.data.week, /^\d{6}$/.test(y) ? y : '000000'); }
+
+// ── 불러오기 · 검증 ──
+fq('fcGo').onclick = async function(){
+  var b = this; b.disabled = true; fq('fcRes').hidden = true;
+  try {
+    await fcLib();
+    if (FCF.bmode === 'tpl') FCF.base = await fcLoadTpl();
+    fmsg('구글 시트 W' + fq('fcWeek').value + ' 읽는 중...');
+    FCF.data = await new Promise(function(ok, no){ google.script.run.withSuccessHandler(ok).withFailureHandler(no).getFcstData(fq('fcWeek').value); });
+    if (!fq('fcYmd').dataset.touched) fq('fcYmd').value = fcToday();   // 기본: 엑셀 만드는 날 (직접 고친 경우만 그 값)
+    var wb = new ExcelJS.Workbook(); await wb.xlsx.load(FCF.base.buf.slice(0));
+    var L = FCST.layout(FCST.sheets(wb).S);
+    FCF.plan = FCST.plan(FCF.data, L);
+    fcShow(); fmsg('W' + FCF.data.week + ' 불러오기 완료');
+  } catch (e) { fmsg('오류: ' + (e.message || e), true); }
+  b.disabled = false;
+};
+fq('fcYmd').addEventListener('input', function(){ this.dataset.touched = 1; });
+function fcShow(){
+  var P = FCF.plan, d = FCF.data, n = P.n;
+  function K(k, v, c){ return '<div class="kpi"><div class="k">' + k + '</div><div class="v ' + (c || '') + '">' + v + '</div></div>'; }
+  var tc = P.T.cur.reduce(function(s, x){ return s + x; }, 0), tp = P.T.prev.reduce(function(s, x){ return s + x; }, 0);
+  fq('fcKpi').innerHTML = K('금주 W' + d.week, f(tc)) + K('전주 W' + (d.week - 1), f(tp)) + K('증감', sg(tc - tp), tc > tp ? 'up' : tc < tp ? 'dn' : '') + K('PJT / 공급처', P.det.length + ' / ' + P.sups.length);
+  var mh = P.labels.map(function(m){ return '<th>' + esc(m) + '</th>'; }).join('') + '<th>SUM</th>';
+  var t = '<tr><th rowspan="2">Supplier</th><th rowspan="2">PJT</th><th colspan="' + (n + 1) + '">FCST(M)_W' + d.week + '</th><th colspan="' + (n + 1) + '">FCST(M)_W' + (d.week - 1) + '</th><th colspan="' + (n + 1) + '">+/- Compared to Last Week</th></tr><tr>' + mh + mh + mh + '</tr>';
+  function row(a, b, cur, prev, cls){
+    var g = cur.map(function(x, i){ return x - prev[i]; }), s = function(a){ return a.reduce(function(p, x){ return p + x; }, 0); };
+    var h = '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + esc(a) + '</td><td class="l">' + esc(b) + '</td>';
+    cur.forEach(function(v){ h += Z(v); }); h += Z(s(cur)); prev.forEach(function(v){ h += Z(v); }); h += Z(s(prev));
+    g.forEach(function(v){ h += G(v); }); return h + G(s(g)) + '</tr>';
+  }
+  P.sumRows.forEach(function(x){ t += row(x.sup, '', x.cur, x.prev); });
+  t += row('TOTAL', '', P.T.cur, P.T.prev, 'tot');
+  t += '<tr><td colspan="' + (2 + 3 * (n + 1)) + '" style="background:#fff;border:0;height:10px"></td></tr>';
+  P.det.forEach(function(x){ t += row(x.sup, x.pjt, x.cur, x.prev); });
+  t += row('**', '', P.T.cur, P.T.prev, 'tot');
+  fq('fcTbl').innerHTML = t;
+  fq('fcChk').innerHTML = P.chk.map(function(c){ return '<li class="' + c.c + '">' + esc(c.t) + '</li>'; }).join('');
+  fq('fcOut').textContent = fcOutName();
+  fq('fcRes').hidden = false; fmsg('', false, 'fcMsg2');
+}
+fq('fcBuild').onclick = async function(){
+  if (!fq('fcYmd').dataset.touched) { fq('fcYmd').value = fcToday(); fq('fcOut').textContent = fcOutName(); }   // 창을 며칠 열어 둬도 만드는 날 기준
+  var y = fq('fcYmd').value.trim();
+  if (!/^\d{6}$/.test(y)) { fmsg('출력 파일 날짜를 YYMMDD 6자리로 입력해 주세요.', true, 'fcMsg2'); return; }
+  if (FCF.plan.chk.some(function(c){ return c.c === 'ng'; }) && !confirm('합계 검증에 불일치가 있습니다. 그래도 만들까요?')) return;
+  var b = this; b.disabled = true; fmsg('엑셀 만드는 중...', false, 'fcMsg2');
+  try {
+    var r = await FCST.build(ExcelJS, FCF.base.buf.slice(0), FCF.data, FCF.plan), name = fcOutName();
+    var blob = new Blob([r.buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    FCF.out = { name: name, blob: blob, week: FCF.data.week }; fcMailState();
+    fmsg('완료: ' + name + ' · 시트 ' + r.summary + ' / ' + r.data, false, 'fcMsg2');
+  } catch (e) { fmsg('오류: ' + (e.message || e), true, 'fcMsg2'); }
+  b.disabled = false;
+};
+// ── 3. 목요일 메일 발송 ──
+// 첨부: RTP 탭에서 만든 파일(window.RTP_OUT) / 이 탭에서 만든 파일(FCF.out) — 없으면 직접 첨부
+function fcAtt(){ return { r: window.RTP_OUT || null, f: FCF.out || null }; }
+window.fcMailState = function(){
+  var A = fcAtt();
+  function st(el, x, what){ el.className = 'fcst' + (x ? '' : ' err'); el.textContent = x ? '✔ ' + x.name : '✖ ' + what + ' 파일 없음'; }
+  st(fq('fcAttR'), A.r, 'RTP'); st(fq('fcAttF'), A.f, 'FCST');
+  fq('fcMailOpen').disabled = !(A.r && A.f);
+  fq('fcMsg3').textContent = A.r && A.f ? '두 파일 준비 완료 · [메일 쓰기]로 지난번 메일 양식을 불러옵니다.' : '두 파일이 모두 준비되면 활성화됩니다.';
+  if (!fq('fcMailBox2').hidden) fcAttList();
+};
+function fcPickAtt(input, key){
+  input.onchange = function(){
+    var file = this.files[0]; if (!file) return;
+    if (key === 'r') window.RTP_OUT = { name: file.name, blob: file }; else FCF.out = { name: file.name, blob: file };
+    fcMailState();
+  };
+}
+fcPickAtt(fq('fcAttRf'), 'r'); fcPickAtt(fq('fcAttFf'), 'f');
+function fcAttList(){ var A = fcAtt(); fq('fcAttList').textContent = [A.f, A.r].filter(Boolean).map(function(x){ return x.name; }).join('  ·  '); }
+// 주차 바꾸기: 지난번 제목의 첫 주차(W43)를 기준으로 W43→W44, W45→W46, W46→W47 처럼 같은 간격 유지
+function fcSwapWeek(s, oldW, newW){
+  return String(s || '').replace(/W(\d{1,2})(?!\d)/g, function(m, n){ var d = +n - oldW; return d >= 0 && d <= 6 ? 'W' + (newW + d) : m; });
+}
+fq('fcMailOpen').onclick = function(){
+  var b = this, t0 = Date.now(), done = false; b.disabled = true;
+  var m3 = function(t, er){ fmsg(t, er, 'fcMsg3'); };
+  m3('지난번 메일 불러오는 중... (보낸편지함 검색)');
+  var tick = setInterval(function(){
+    if (done) return clearInterval(tick);
+    var s = Math.round((Date.now() - t0) / 1000);
+    m3('지난번 메일 불러오는 중... ' + s + '초' + (s >= 30 ? ' · 오래 걸리면 편집기에서 checkFcstMail 을 실행해 권한·검색 결과를 확인해 주세요 (새 버전 배포 여부도 확인)' : ''), s >= 30);
+  }, 1000);
+  function end(){ done = true; clearInterval(tick); b.disabled = false; }
+  google.script.run.withSuccessHandler(function(m){
+    end();
+    try {
+      var A = fcAtt(), oldW = +((m.subject.match(/W(\d{1,2})/) || [])[1] || 0);
+      var newW = (A.f && A.f.week) || +(((A.f && A.f.name || '').match(/W(\d{1,2})/) || [])[1] || oldW + 1);
+      fq('fcTo').value = m.to || ''; fq('fcCc').value = m.cc || ''; fq('fcBcc').value = m.bcc || '';
+      fq('fcSubj').value = fcSwapWeek(m.subject, oldW, newW);
+      fq('fcMailBox2').hidden = false;   // iframe 은 화면에 보인 뒤에 내용 쓰기
+      var fr = fq('fcBody'), doc = fr.contentDocument || fr.contentWindow.document;
+      doc.open(); doc.write('<html><body style="font-family:\'맑은 고딕\',sans-serif;font-size:14px">' + fcSwapWeek(m.html, oldW, newW) + '</body></html>'); doc.close();
+      var img = fcPutSumImage(doc);
+      doc.designMode = 'on';
+      setTimeout(function(){ try { fr.style.height = Math.max(260, doc.body.scrollHeight + 30) + 'px'; } catch (x) {} }, 300);
+      fq('fcMailFrom').textContent = m.date + ' · ' + m.subject; FCF.fromName = m.fromName || '';
+      fcAttList();
+      m3('불러오기 완료 (' + Math.round((Date.now() - t0) / 1000) + '초) · W' + oldW + ' → W' + newW +
+        (img ? ' · 본문 그림 자리 = 이번 주 요약 표' : ' · ⚠ 요약 표 없음: 위 1·2단계 [불러오기 · 검증]을 먼저 해 주세요'), !img);
+    } catch (e) { m3('화면 표시 오류: ' + (e.message || e), true); }
+  }).withFailureHandler(function(x){ end(); m3('불러오기 실패: ' + (x.message || x), true); }).getFcstMailDraft();
+};
+// 이번 주 요약 표를 메일 본문용 HTML 표로 (그림 대신 — 첨부·차단 없이 Gmail·Outlook 모두 그대로 보임)
+function fcSumHtml(){
+  var P = FCF.plan, d = FCF.data; if (!P || !d) return '';
+  var n = P.n, y = fq('fcYmd').value.trim(), dt = /^\d{6}$/.test(y) ? new Date(2000 + +y.slice(0, 2), +y.slice(2, 4) - 1, +y.slice(4, 6)) : new Date();
+  function md(x){ return ('0' + (x.getMonth() + 1)).slice(-2) + '/' + ('0' + x.getDate()).slice(-2); }
+  var g = ['FCST(M)_W' + d.week + '(' + md(dt) + ')', 'FCST(M)_W' + (d.week - 1) + '(' + md(new Date(dt.getTime() - 7 * 864e5)) + ')', '+/- Compared to Last Week'];
+  function sm(a){ return a.reduce(function(s, x){ return s + x; }, 0); }
+  // 한 화면에 들어가도록 작게: 글자 7.5pt · 줄 높이 1.15 · 여백 최소 (가로 약 900px, 세로 약 550px)
+  var B = 'border:1px solid #8C8C8C;padding:0 3px;font-size:7.5pt;line-height:1.15;font-family:\'맑은 고딕\',\'Malgun Gothic\',sans-serif;white-space:nowrap;';
+  var HD = B + 'background:#D9D9D9;font-weight:bold;text-align:center;';
+  function td(t, st){ return '<td style="' + B + (st || '') + '">' + esc(t == null ? '' : t) + '</td>'; }
+  function num(v, diff, tot){
+    v = Math.round(v || 0); var st = 'text-align:right;' + (tot ? 'font-weight:bold;background:#F2F2F2;' : '');
+    if (!v) return td(diff ? '-' : '0', st);
+    return v < 0 ? td('(' + (-v).toLocaleString('en-US') + ')', st + 'color:#D00000;') : td(v.toLocaleString('en-US'), st);
+  }
+  function table(rows, pjt){
+    var h = '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:2px 0 8px">';
+    h += '<tr><th rowspan="2" style="' + HD + '">*</th><th rowspan="2" style="' + HD + '">Supplier</th>' +
+      (pjt ? '<th rowspan="2" style="' + HD + '">PJT</th>' : '');
+    g.forEach(function(t){ h += '<th colspan="' + n + '" style="' + HD + '">' + esc(t) + '</th><th rowspan="2" style="' + HD + '">SUM</th>'; });
+    h += '</tr><tr>';
+    for (var k = 0; k < 3; k++) P.labels.forEach(function(m){ h += '<th style="' + HD + 'min-width:36px">' + esc(m) + '</th>'; });
+    h += '</tr>';
+    rows.forEach(function(r){
+      var gp = r.cur.map(function(x, i){ return x - r.prev[i]; }), v = r.cur.concat([sm(r.cur)], r.prev, [sm(r.prev)], gp, [sm(gp)]);
+      var st = r.tot ? 'font-weight:bold;background:#F2F2F2;' : '';
+      h += '<tr>' + td(r.a, 'text-align:center;' + st) + td(r.b, st) + (pjt ? td(r.c, st) : '') +
+        v.map(function(x, j){ return num(x, j >= 2 * (n + 1), r.tot); }).join('') + '</tr>';
+    });
+    return h + '</table>';
+  }
+  var b1 = P.sumRows.map(function(r){ return { a: '', b: r.sup, cur: r.cur, prev: r.prev }; }).concat([{ a: '**', b: 'TOTAL', cur: P.T.cur, prev: P.T.prev, tot: 1 }]);
+  var b2 = P.det.map(function(x){ return { a: '*', b: x.sup, c: x.pjt, cur: x.cur, prev: x.prev }; }).concat([{ a: '**', b: '', c: '', cur: P.T.cur, prev: P.T.prev, tot: 1 }]);
+  return '<div data-fc="1"><p style="font-weight:bold;font-size:8.5pt;font-family:\'맑은 고딕\',sans-serif;margin:6px 0 2px">▼ FCST for W' + d.week + ' Confirmed W' + (d.week + 3) + ' Update FCST</p>' +
+    table(b1, false) + table(b2, true) + '</div>';
+}
+// 지난번 메일의 요약 그림 자리(본문 그림)를 이번 주 요약 표로 교체 (그림이 없으면 본문 끝에 추가)
+// 지난번 메일 본문에 이미 들어 있는 요약 표(웹앱으로 보낸 메일) 찾기 → [제목 줄, 표…] (문서 순서)
+function fcOldSum(doc){
+  var isSum = function(t){ return /FCST\(M\)_W\d+/.test(t.textContent) && /Supplier/.test(t.textContent); };
+  var tbl = [].filter.call(doc.querySelectorAll('table'), isSum);
+  tbl = tbl.filter(function(t){ return !tbl.some(function(o){ return o !== t && o.contains(t); }); });   // 가장 바깥 표만
+  var ttl = [].filter.call(doc.querySelectorAll('p,div,span,b'), function(e){
+    return /^\s*▼\s*FCST for W\d+/.test(e.textContent) && e.textContent.trim().length < 80 && !e.querySelector('table');
+  });
+  ttl = ttl.filter(function(t){ return !ttl.some(function(o){ return o !== t && o.contains(t); }); });
+  return ttl.concat(tbl).sort(function(a, b){ return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+}
+function fcPutSumImage(doc){
+  var html = fcSumHtml(); if (!html) return false;
+  var box = doc.createElement('div'); box.innerHTML = html; box = box.firstChild;
+  var mine = [].slice.call(doc.querySelectorAll('[data-fc]'));   // 이 화면에서 이미 넣은 표 → 같은 자리에서 교체
+  if (mine.length) { mine[0].parentNode.insertBefore(box, mine[0]); mine.forEach(function(e){ e.remove(); }); return true; }
+  var old = fcOldSum(doc), imgs = [].slice.call(doc.images);
+  if (old.length) {   // 지난번 표 자리에 이번 주 표 (옛 표·제목은 모두 지움)
+    old[0].parentNode.insertBefore(box, old[0]);
+    old.forEach(function(e){ if (e.isConnected) e.remove(); });
+    imgs.forEach(function(im){ if (im.isConnected && /image\.png|cid:|attid=/i.test((im.alt || '') + (im.getAttribute('src') || ''))) im.remove(); });
+  } else if (imgs.length) {
+    var first = imgs[0], host = first.closest('a') || first;
+    host.parentNode.replaceChild(box, host);
+    imgs.slice(1).forEach(function(im){ if (im.isConnected && /image\.png|cid:|attid=|mail\.google\.com/i.test((im.alt || '') + (im.getAttribute('src') || ''))) im.remove(); });
+  } else doc.body.appendChild(box);
+  return true;
+}
+function fcB64(blob){ return new Promise(function(ok, no){ var r = new FileReader(); r.onload = function(){ ok(String(r.result).split(',')[1]); }; r.onerror = no; r.readAsDataURL(blob); }); }
+async function fcSend(test){
+  var A = fcAtt(), msg = function(t, er){ fmsg(t, er, 'fcMsg4'); };
+  if (!A.r || !A.f) { msg('첨부 파일이 2개 모두 있어야 합니다.', true); return; }
+  var doc = fq('fcBody').contentDocument;
+  // 요약 표가 본문에 없으면(1·2단계 [불러오기 · 검증] 전) 지금 넣어 봄 → 그래도 없으면 확인
+  if (!doc.querySelector('[data-fc]')) fcPutSumImage(doc);
+  if (!doc.querySelector('[data-fc]') && !confirm('본문에 이번 주 요약 표가 없습니다.\n위 [불러오기 · 검증]을 먼저 하면 표가 들어갑니다.\n\n표 없이 보낼까요?')) return;
+  [].slice.call(doc.images).forEach(function(im){ if (!im.getAttribute('src')) im.remove(); });   // 주소 없는 깨진 그림 제거
+  var o = { to: fq('fcTo').value.trim(), cc: fq('fcCc').value.trim(), bcc: fq('fcBcc').value.trim(), subject: fq('fcSubj').value.trim(),
+            html: doc.body.innerHTML, test: !!test, fromName: FCF.fromName || '' };
+  if (!test) {
+    var n = (o.to + ',' + o.cc + ',' + o.bcc).split(/[,;]/).filter(function(x){ return x.trim(); }).length;
+    if (!confirm('아래 내용으로 ' + n + '명에게 지금 발송합니다.\n\n제목: ' + o.subject + '\n받는 사람: ' + o.to + (o.cc ? '\n참조: ' + o.cc : '') +
+      '\n첨부: ' + A.f.name + ', ' + A.r.name + '\n\n진행할까요?')) return;
+  }
+  [fq('fcMailTest'), fq('fcMailSend')].forEach(function(x){ x.disabled = true; });
+  try {
+    msg('첨부 준비 중...');
+    o.files = [{ name: A.f.name, b64: await fcB64(A.f.blob) }, { name: A.r.name, b64: await fcB64(A.r.blob) }];
+    msg(test ? '나에게 보내는 중...' : '발송 중...');
+    var r = await new Promise(function(ok, no){ google.script.run.withSuccessHandler(ok).withFailureHandler(no).sendFcstMail(o); });
+    msg(test ? '테스트 메일 발송 완료 → ' + r.to : '발송 완료 ' + r.at + ' · ' + o.subject);
+  } catch (e) { msg('발송 실패: ' + (e.message || e), true); }
+  [fq('fcMailTest'), fq('fcMailSend')].forEach(function(x){ x.disabled = false; });
+}
+fq('fcMailTest').onclick = function(){ fcSend(true); };
+fq('fcMailSend').onclick = function(){ fcSend(false); };
+fcMailState();
+
+document.querySelector('.tab[data-panel="p-fc"]').addEventListener('click', function(){
+  fcLib(); if (!FCF.weeks) fcLoadWeeks();
+});
+</script>
