@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--navy:#0B4DA2;--deep:#0E2240;--amber:#FFC000;--ink:#13233D;--muted:#5E6E86;--line:#D6DEE8;--soft:#F3F6FA;--ice:#E8F0FA}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#E9EDF3;color:var(--ink);font-family:"IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+.bar{height:58px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--deep);color:#fff;border-bottom:4px solid var(--amber)}
+.logo{font-family:"Black Han Sans",sans-serif;font-size:21px;white-space:nowrap}
+.logo em{font-style:normal;color:var(--amber)}
+.sp{flex:1}
+select,.b{font-family:inherit;font-size:14px;font-weight:700;border-radius:999px;border:0;padding:8px 14px;cursor:pointer}
+select{background:#fff;color:var(--deep);min-width:170px}
+.b{background:rgba(255,255,255,.12);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.b:hover{background:rgba(255,255,255,.22)}
+.b.amber{background:var(--amber);color:var(--deep)}
+.b[hidden]{display:none}
+#frame{display:block;width:100%;height:calc(100% - 62px);border:0;background:#E9EDF3}
+.msg{position:absolute;inset:62px 0 0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:15px}
+/* modal: dim only, no blur */
+.dim{position:fixed;inset:0;background:rgba(10,20,38,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.dim.on{display:flex}
+.sheet{background:#fff;width:min(640px,100%);border-radius:18px 18px 0 0;padding:22px 24px 26px;animation:up .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.sheet h3{margin:0 0 6px;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:22px;color:var(--deep)}
+.sheet p.s{margin:0 0 14px;color:var(--muted);font-size:13px}
+.sheet label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+.sheet input[type=text],.sheet textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
+.sheet textarea{min-height:70px;resize:vertical}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:14px;cursor:pointer}
+.drop.over{border-color:var(--navy);background:var(--ice)}
+.list{margin:10px 0 0;padding:0;list-style:none;font-size:13px}
+.list li{padding:4px 0;border-bottom:1px solid var(--soft)}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.row button{font-family:inherit;font-size:14px;font-weight:700;border-radius:999px;border:0;padding:10px 18px;cursor:pointer}
+.ok{background:var(--navy);color:#fff}.no{background:var(--soft);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:20}
+@media (max-width:720px){.logo span{display:none}.bar{gap:8px}select{min-width:0}.b .t{display:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="logo">글로벌SCM <em>주간 시황</em> <span></span></div>
+  <div class="sp"></div>
+  <select id="week" aria-label="주차 선택"><option>불러오는 중…</option></select>
+  <button class="b" id="newTab" title="새 창으로 열기">⤢ <span class="t">크게 보기</span></button>
+  <button class="b" id="upBtn" hidden>⬆ <span class="t">올리기</span></button>
+  <button class="b amber" id="mailBtn" hidden>✉ <span class="t">메일 발송</span></button>
+</div>
+<iframe id="frame" title="주간 시황 슬라이드" allow="fullscreen"></iframe>
+<div class="msg" id="msg">시황을 불러오는 중입니다…</div>
+
+<!-- upload sheet -->
+<div class="dim" id="upDim"><div class="sheet" role="dialog" aria-modal="true">
+  <h3>새 주차 올리기</h3>
+  <p class="s">시황 슬라이드 HTML을 올리세요. 파일명에 날짜(2026-10-27)와 주차(W44)가 들어가야 자동으로 정리됩니다.</p>
+  <div class="drop" id="drop">여기로 파일을 끌어오거나 눌러서 선택<input type="file" id="fileIn" multiple accept=".html,.htm" hidden></div>
+  <ul class="list" id="fileList"></ul>
+  <div class="row"><button class="no" data-close>취소</button><button class="ok" id="upGo">올리기</button></div>
+</div></div>
+
+<!-- mail sheet -->
+<div class="dim" id="mailDim"><div class="sheet" role="dialog" aria-modal="true">
+  <h3>메일 발송</h3>
+  <p class="s" id="mailWk"></p>
+  <label for="mailTo">받는 사람 (쉼표로 구분)</label><input type="text" id="mailTo" placeholder="a@coway.com, b@coway.com">
+  <label for="mailNote">추가 메시지 (선택)</label><textarea id="mailNote" placeholder="예) 이번 주는 태풍 영향 구간 확인 부탁드립니다."></textarea>
+  <div class="row"><button class="no" data-close>취소</button><button class="ok" id="mailGo">보내기</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const INITIAL = <?= initialWeek ?>;
+let WEEKS=[], picked=[];
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3200);}
+function fail(e){$('msg').style.display='flex';$('msg').textContent='오류: '+(e.message||e);toast('오류: '+(e.message||e));}
+
+function fill(weeks, keep){
+  WEEKS=weeks;const sel=$('week');
+  if(!weeks.length){sel.innerHTML='<option>등록된 시황 없음</option>';$('msg').textContent='아직 올라온 시황이 없습니다.';return;}
+  sel.innerHTML=weeks.map((w,i)=>'<option value="'+w.id+'">'+w.label+(i===0?' (최신)':'')+'</option>').join('');
+  sel.value=keep&&weeks.some(w=>w.id===keep)?keep:weeks[0].id; load(sel.value);
+}
+function load(id){
+  const w=WEEKS.find(x=>x.id===id); if(!w) return;
+  $('msg').style.display='flex';$('msg').textContent=w.label+' 시황을 불러오는 중…';
+  google.script.run.withSuccessHandler(html=>{$('frame').srcdoc=html;$('msg').style.display='none';}).withFailureHandler(fail).getWeekHtml(id);
+}
+$('week').addEventListener('change',e=>load(e.target.value));
+$('newTab').onclick=()=>{const w=WEEKS.find(x=>x.id===$('week').value);if(!w)return;
+  google.script.run.withSuccessHandler(html=>{const win=window.open('','_blank');win.document.open();win.document.write(html);win.document.close();}).getWeekHtml(w.id);};
+
+// sheets
+document.querySelectorAll('.dim').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d||e.target.hasAttribute('data-close'))d.classList.remove('on');});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dim.on').forEach(d=>d.classList.remove('on'));});
+
+// upload
+$('upBtn').onclick=()=>{picked=[];$('fileList').innerHTML='';$('upDim').classList.add('on');};
+const drop=$('drop');drop.onclick=()=>$('fileIn').click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files);};
+$('fileIn').onchange=e=>addFiles(e.target.files);
+function addFiles(fl){[...fl].forEach(f=>{if(!/\.html?$/i.test(f.name))return;picked.push(f);});
+  $('fileList').innerHTML=picked.map(f=>'<li>'+f.name+' · '+Math.round(f.size/1024)+'KB'+(/\d{4}-\d{2}-\d{2}/.test(f.name)?'':' <b style="color:#D03B3B">(날짜 없음)</b>')+'</li>').join('');}
+$('upGo').onclick=async()=>{if(!picked.length){toast('파일을 선택하세요');return;}
+  const files=await Promise.all(picked.map(f=>new Promise(r=>{const rd=new FileReader();rd.onload=()=>r({name:f.name,b64:rd.result.split(',')[1]});rd.readAsDataURL(f);})));
+  $('upGo').disabled=true;$('upGo').textContent='올리는 중…';
+  google.script.run.withSuccessHandler(res=>{$('upGo').disabled=false;$('upGo').textContent='올리기';$('upDim').classList.remove('on');toast(res.saved.length+'개 파일을 올렸습니다');fill(res.weeks);})
+    .withFailureHandler(e=>{$('upGo').disabled=false;$('upGo').textContent='올리기';toast('오류: '+e.message);}).uploadWeek({files});};
+
+// mail
+$('mailBtn').onclick=()=>{const w=WEEKS.find(x=>x.id===$('week').value);if(!w)return;$('mailWk').textContent=w.label+' 시황 링크와 핵심 5가지를 보냅니다.';$('mailDim').classList.add('on');};
+$('mailGo').onclick=()=>{const to=$('mailTo').value.trim();if(!to){toast('받는 사람을 입력하세요');return;}
+  $('mailGo').disabled=true;$('mailGo').textContent='보내는 중…';
+  google.script.run.withSuccessHandler(()=>{$('mailGo').disabled=false;$('mailGo').textContent='보내기';$('mailDim').classList.remove('on');toast('메일을 보냈습니다');})
+    .withFailureHandler(e=>{$('mailGo').disabled=false;$('mailGo').textContent='보내기';toast('오류: '+e.message);}).sendWeekMail($('week').value,to,$('mailNote').value);};
+
+google.script.run.withSuccessHandler(info=>{
+  if(info.isAdmin){$('upBtn').hidden=false;$('mailBtn').hidden=false;}
+  if(info.mailTo)$('mailTo').value=info.mailTo;
+  fill(info.weeks, INITIAL);
+}).withFailureHandler(fail).getInfo();
+</script>
+</body>
+</html>
