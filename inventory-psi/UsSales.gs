@@ -16,6 +16,8 @@ var US_PROP = 'US_SHEET_ID';
 var US_HEAD = ['ym', 'model', 'section', 'target', 'actual', 'visit', 'self', 'kind', 'asof'];
 var US_DAY_HEAD = ['asof', 'ym', 'model', 'section', 'cum'];     // 일별: 날짜별 당월 누계 실적 스냅샷
 var US_CATS = { '정수기': 1, '청정기': 1, '비데': 1, '기타': 1 };
+/* 메일 표에 섞여 들어오는 비제품(조직·등급) 행 제외 — 예: D-3 ~ D-12 */
+function usSkipModel_(m) { return /^\s*D\s*-?\s*\d{1,2}\s*$/i.test(String(m == null ? '' : m)); }
 
 /* ── 누적 시트: 없으면 자동 생성 ── */
 function usSheet_() {
@@ -292,6 +294,7 @@ function getSalesUsDaily_(filter) {
   var perKey = {}; keys.forEach(function (k) { perKey[k] = 0; });
   var bySku = {}, secSku = {}, total = 0, rows = 0;
   deltas.forEach(function (r) {
+    if (usSkipModel_(r.model)) return;              // D-3~D-12 등 비제품(조직) 행 제외
     if (!keySet[r.asof]) return;
     bySku[r.model] = (bySku[r.model] || 0) + r.sales;
     if (r.section) secSku[r.model] = r.section;
@@ -321,7 +324,7 @@ function getSalesUsDaily_(filter) {
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '일별판매', align: 'right' }
       ],
-      rows: skuRows
+      rows: salesCatRows_(skuRows, null, filter.cat)
     },
     basis: '· <b>일별 판매</b> = 매일 받은 "미국법인 영업본부 실적현황" 메일의 <b>당월 누계 실적</b>의 전일(직전 스냅샷) 대비 증분.<br>· 주말 등 메일이 없는 날의 판매는 다음 스냅샷 날짜에 합산돼요.<br>· 데이터가 <b>달 중간부터</b> 시작하면 그 첫날은 <b>누계 기준일</b>로만 쓰고 막대에선 빼서, 그 다음날부터 진짜 하루치만 보여줘요(그만큼 그달 일별 합은 월 실적보다 적을 수 있어요).<br>· 제품을 누르면 그 제품만 일별로 봐요.'
   };
@@ -357,6 +360,7 @@ function getSalesUs_(filter) {
   var perKey = {}, tgtKey = {}; keys.forEach(function (k) { perKey[k] = 0; tgtKey[k] = 0; });
   var bySku = {}, tgtSku = {}, secSku = {}, instByMonthM = {}, total = 0, tgtTotal = 0, rows = 0;
   raw.recs.forEach(function (r) {
+    if (usSkipModel_(r.model)) return;              // D-3~D-12 등 비제품(조직) 행 제외
     instByMonthM[r.ym] = (instByMonthM[r.ym] || 0) + (+r.actual || 0);   // 총재고 차감 투영용(월별 실적)
     var k = ymKey(r.ym); if (!keySet[k]) return;
     bySku[r.model] = (bySku[r.model] || 0) + r.actual;
@@ -371,11 +375,12 @@ function getSalesUs_(filter) {
 
   var stock = corpStockSeries_('미국 방판');
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
-  var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
+  var uitr = getThIntransit('미국'), uilk = (uitr && uitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var matMap = usMatMap_();
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), t = tgtSku[s] || 0, st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
-    return { rank: i + 1, name: s, code: usCodeOf_(matMap, s), cat: secSku[s] || '', sales: bySku[s],
+    var nk = tsNorm_(s), t = tgtSku[s] || 0, st = stock.cached ? latestMm[nk] : null, code = usCodeOf_(matMap, s);
+    var tr = uilk[nk]; if (tr == null && code) tr = uilk[tsNorm_(code)];
+    return { rank: i + 1, name: s, code: code, cat: secSku[s] || '', sales: bySku[s],
       target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
@@ -405,7 +410,7 @@ function getSalesUs_(filter) {
         { key: 'rate', label: '달성%', align: 'right' },
         { key: 'stock', label: '재고', align: 'right', mute: true }
       ],
-      rows: skuRows
+      rows: salesCatRows_(skuRows, stock, filter.cat)
     },
     basis: '· <b>판매실적</b> = 메일(미국법인 영업본부 실적현황)의 <b>실적</b>(방문+자가), 월 기준. 당월은 매일 누계 갱신·전월은 확정.<br>· <b>목표</b>(주황선) = 메일 당월 목표. <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b>(빨강선) = 미국 방판 수불부(기말+Intransit), 캐시 있을 때만.<br>· 제품을 누르면 그 제품만 추이로 봐요.' + (stockNote ? '<br>· ' + stockNote : '')
   };

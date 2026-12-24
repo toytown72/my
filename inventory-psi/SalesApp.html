@@ -218,7 +218,7 @@
     S.country = country; S.model = '';
     applyCountryUI(country);
     $('slScope').hidden = country !== 'vn';
-    if ($('slCat')) { $('slCat').hidden = country !== 'usr'; S.cat = 'all'; [].forEach.call($('slCat').children, function (x) { x.classList.toggle('on', x.dataset.g === 'all'); }); }
+    if ($('slCat')) { $('slCat').hidden = false; S.cat = 'all'; [].forEach.call($('slCat').children, function (x) { x.classList.toggle('on', x.dataset.g === 'all'); }); }   // 전 법인: 전체/제품/부품(부품=수불부 재고)
     S.unit = 'm';
     [].forEach.call($('slUnit').children, function (x) { x.classList.toggle('on', x.dataset.u === S.unit); });
     $('slStatus').classList.remove('err');
@@ -357,17 +357,16 @@
     if (!row) { m.style.display = 'none'; return; }
     var nm = { th: '태국', vn: '베트남', us: '미국 방판', usr: '미국 시판', id: '인니' }[d.country] || '';
     var salesVal = row.sales != null ? row.sales : (row.out != null ? row.out : (row.actual != null ? row.actual : null));
-    var total = (row.stock == null ? null : row.stock), tr = (row.transit == null ? null : row.transit);
-    var onHand = total == null ? null : (total - (tr || 0));
-    var isUsr = d.country === 'usr', noTransit = (d.country === 'us' || d.country === 'usr');
+    var stk = (row.stock == null ? null : row.stock), tr = (row.transit == null ? null : row.transit);
+    var isUsr = d.country === 'usr';
     function tile(k, v, s, mute) {
       return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v num"' + (mute ? ' style="color:var(--mute)"' : '') +
         '>' + (v == null ? '자료 없음' : fmt(v)) + '</div><div class="s">' + esc(s || '') + '</div></div>';
     }
     var extra = isUsr ? tile('셀인(PSI)', (row.inq == null ? null : row.inq), 'PSI 판매 수량') : '';
     var n = 3 + (extra ? 1 : 0);
-    var stkSub = onHand == null ? (noTransit && d.country === 'us' ? '수불부 캐시 필요' : (isUsr ? '실사 미수집' : '②수불부 캐시 필요'))
-      : (isUsr ? '실사 스냅샷 기준' : '현재 · 기말(운송중 제외)');
+    var stkSub = stk == null ? (isUsr ? '실사 미수집' : '수불부 미매칭') : (isUsr ? '실사 스냅샷' : '수불부 재고');
+    var trSub = tr == null ? (isUsr ? '운송중 자료 없음' : '운송중 요약 미매칭') : '법인_운송중_요약';
     document.getElementById('slModalCard').innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">' +
         '<div><div class="note" style="margin:0;color:var(--mute)">' + esc(nm) + ' · ' + esc(d.periodLabel || '') + ' 세부</div>' +
@@ -378,10 +377,10 @@
       '<div style="display:grid;grid-template-columns:repeat(' + n + ',1fr);gap:10px">' +
         tile(isUsr ? '셀아웃(판매)' : '판매현황', salesVal, (d.periodLabel || '선택 기간')) +
         extra +
-        tile('재고현황', onHand, stkSub, onHand == null) +
-        tile('인트랜짓', tr, tr == null ? (noTransit ? '운송중 자료 없음' : '—') : '운송중(수불부)', tr == null) +
+        tile('재고현황', stk, stkSub, stk == null) +
+        tile('인트랜짓', tr, trSub, tr == null) +
       '</div>' +
-      '<div class="note" style="margin:12px 0 0;color:var(--mute)">· 재고현황=기말(운송중 제외) · 인트랜짓=운송중' + (isUsr ? ' · 미국 시판은 실사 재고만(운송중 없음)' : '') + '. 추이 그래프도 이 SKU로 필터돼요.</div>';
+      '<div class="note" style="margin:12px 0 0;color:var(--mute)">· 재고현황=수불부 재고 · 인트랜짓=수출현황 법인_운송중_요약' + (isUsr ? ' · 미국 시판은 실사 재고만' : '') + '. 추이 그래프도 이 SKU로 필터돼요.</div>';
     m.style.display = 'flex';
     var cb = document.getElementById('slDetClose'); if (cb) cb.onclick = closeDetail;
   }

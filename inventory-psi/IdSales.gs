@@ -82,10 +82,13 @@ function getSalesId_(filter) {
   var stock = corpStockSeries_('인도네시아');
   var curStock = vnCurrentStock_(stock, instByMonthM);
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
-  var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
+  var idCbm = (stock.cached && stock.codeByModel) || {};
+  var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
-    return { rank: i + 1, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    var nk = tsNorm_(s), cd = idCbm[nk] || '';
+    var st = stock.cached ? latestMm[nk] : null;
+    var tr = iilk[nk]; if (tr == null && cd) tr = iilk[tsNorm_(cd)];
+    return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   var series = [{ name: '설치완료', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
@@ -103,13 +106,14 @@ function getSalesId_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
+        { key: 'code', label: '코드', align: 'left', mute: true },
         { key: 'name', label: '모델', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '설치완료', align: 'right' },
         { key: 'task', label: '순주문', align: 'right', mute: true },
         { key: 'stock', label: '재고', align: 'right', mute: true }
       ],
-      rows: skuRows
+      rows: salesCatRows_(skuRows, stock, filter.cat)
     },
     basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별.<br>' +
       '· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 총재고는 최신 이후 설치완료 차감 투영(월 단위).<br>' +
