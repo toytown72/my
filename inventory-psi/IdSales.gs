@@ -82,9 +82,10 @@ function getSalesId_(filter) {
   var stock = corpStockSeries_('인도네시아');
   var curStock = vnCurrentStock_(stock, instByMonthM);
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var st = stock.cached ? latestMm[tsNorm_(s)] : null;
-    return { rank: i + 1, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st) };
+    var nk = tsNorm_(s), st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
+    return { rank: i + 1, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   var series = [{ name: '설치완료', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];

@@ -166,9 +166,10 @@ function getSalesVn_(filter) {
   var stockNote = stockLine_(series, keys, unit, model, stock, comByMonth, '베트남');
 
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var st = stock.cached ? latestMm[tsNorm_(s)] : null;
-    return { rank: i + 1, name: s, sales: bySku[s], stock: (st == null ? null : st) };
+    var nk = tsNorm_(s), st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
+    return { rank: i + 1, name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   return {
@@ -265,24 +266,24 @@ function thStockComputed_() {
   if (!list || !list.length) return { cached: false };
   var ids = list.map(function (x) { return x.id; }), map;
   try { map = readSkus_(ids); } catch (e) { return { cached: false }; }
-  var byMonth = {}, byMonthModel = {}, latestYm = '';
+  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, latestYm = '';
   list.forEach(function (x) {
     var j = map[x.id]; if (j == null) return;
     var sk; try { sk = JSON.parse(j).skus || []; } catch (e) { return; }
     var ym = x.folderYm;
     if (byMonth[ym] != null) return;                 // 같은 달 여러 파일이면 최신(mod desc) 먼저 → 유지
-    var tot = 0, mm = {};
+    var tot = 0, mm = {}, mt = {};
     sk.forEach(function (s) {
       if (s.cat !== 'product') return;               // 제품만(필터·부품 제외)
-      var q = (+s.e || 0) + (+s.t || 0); tot += q;
+      var tr = (+s.t || 0), q = (+s.e || 0) + tr; tot += q;   // q=총재고(기말+운송중), tr=운송중
       var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || '');   // 코드·제품명 둘 다로 매칭
-      if (kc) mm[kc] = (mm[kc] || 0) + q;
-      if (kn && kn !== kc) mm[kn] = (mm[kn] || 0) + q;
+      if (kc) { mm[kc] = (mm[kc] || 0) + q; mt[kc] = (mt[kc] || 0) + tr; }
+      if (kn && kn !== kc) { mm[kn] = (mm[kn] || 0) + q; mt[kn] = (mt[kn] || 0) + tr; }
     });
-    byMonth[ym] = tot; byMonthModel[ym] = mm; if (ym > latestYm) latestYm = ym;
+    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; if (ym > latestYm) latestYm = ym;
   });
   var cached = Object.keys(byMonth).length > 0;
-  return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+  return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, byMonthModelT: byMonthModelT, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
 }
 
 /* ───────── 공용: 법인 수불부 모델별 재고 (전 국가 판매현황 재고선) ─────────
@@ -301,24 +302,24 @@ function corpStockComputed_(corp) {
   if (!list || !list.length) return { cached: false };
   var ids = list.map(function (x) { return x.id; }), map;
   try { map = readSkus_(ids); } catch (e) { return { cached: false }; }
-  var byMonth = {}, byMonthModel = {}, latestYm = '';
+  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, latestYm = '';
   list.forEach(function (x) {
     var j = map[x.id]; if (j == null) return;
     var sk; try { sk = JSON.parse(j).skus || []; } catch (e) { return; }
     var ym = x.folderYm;
     if (byMonth[ym] != null) return;                 // 같은 달 여러 파일이면 최신(mod desc) 먼저 → 유지
-    var tot = 0, mm = {};
+    var tot = 0, mm = {}, mt = {};
     sk.forEach(function (s) {
       if (s.cat !== 'product') return;               // 제품만(필터·부품 제외)
-      var q = (+s.e || 0) + (+s.t || 0); tot += q;
+      var tr = (+s.t || 0), q = (+s.e || 0) + tr; tot += q;   // q=총재고(기말+운송중), tr=운송중
       var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || '');
-      if (kc) mm[kc] = (mm[kc] || 0) + q;
-      if (kn && kn !== kc) mm[kn] = (mm[kn] || 0) + q;
+      if (kc) { mm[kc] = (mm[kc] || 0) + q; mt[kc] = (mt[kc] || 0) + tr; }
+      if (kn && kn !== kc) { mm[kn] = (mm[kn] || 0) + q; mt[kn] = (mt[kn] || 0) + tr; }
     });
-    byMonth[ym] = tot; byMonthModel[ym] = mm; if (ym > latestYm) latestYm = ym;
+    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; if (ym > latestYm) latestYm = ym;
   });
   var cached = Object.keys(byMonth).length > 0;
-  return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+  return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, byMonthModelT: byMonthModelT, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
 }
 /** 추이 series 에 재고 꺾은선 추가 — 모델 미선택=총재고, 선택=그 모델 재고.
  *   instByMonth = 설치완료(차감) 월별 총합('YYYY-MM' 키) → 최신 수불부 이후 투영. 반환 = 안내문(없으면 ''). */
@@ -414,8 +415,11 @@ function getSalesTh_(filter) {
     stockNote = '재고(수불부)는 월 단위예요. 단위를 "월"로 바꾸면 재고 선이 나와요.';
   }
 
+  var thLatestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var thLatestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    return { rank: i + 1, name: s, sales: bySku[s], stock: null };
+    var nk = tsNorm_(s), st = stock.cached ? thLatestMm[nk] : null, tr = stock.cached ? thLatestMt[nk] : null;
+    return { rank: i + 1, name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   return {

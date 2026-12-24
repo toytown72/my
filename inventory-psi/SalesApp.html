@@ -1,7 +1,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var S = { country: 'vn', unit: 'm', mode: 'pick', periods: { years: [], months: [], days: [] }, picked: {}, from: '', to: '', scope: 1, chart: null, loaded: false, data: null, thSynced: false, seq: 0, model: '' };
+  var S = { country: 'vn', unit: 'm', mode: 'pick', periods: { years: [], months: [], days: [] }, picked: {}, from: '', to: '', scope: 1, cat: 'all', chart: null, loaded: false, data: null, thSynced: false, seq: 0, model: '' };
   function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
@@ -76,6 +76,11 @@
   $('slScope').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; S.scope = +b.dataset.v;
     [].forEach.call($('slScope').children, function (x) { x.classList.toggle('on', x === b); }); load();
+  });
+  /* 품목(전체/제품/부품) — 미국 시판 표 토글 */
+  if ($('slCat')) $('slCat').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.dataset.g === S.cat) return; S.cat = b.dataset.g;
+    [].forEach.call($('slCat').children, function (x) { x.classList.toggle('on', x === b); }); load();
   });
   /* 기간 선택 팝오버 */
   $('slPickBtn').onclick = function (e) { e.stopPropagation(); $('slPickPanel').hidden = !$('slPickPanel').hidden; };
@@ -212,6 +217,7 @@
     S.country = country; S.model = '';
     applyCountryUI(country);
     $('slScope').hidden = country !== 'vn';
+    if ($('slCat')) { $('slCat').hidden = country !== 'usr'; S.cat = 'all'; [].forEach.call($('slCat').children, function (x) { x.classList.toggle('on', x.dataset.g === 'all'); }); }
     S.unit = 'm';
     [].forEach.call($('slUnit').children, function (x) { x.classList.toggle('on', x.dataset.u === S.unit); });
     $('slStatus').classList.remove('err');
@@ -252,7 +258,7 @@
     if (a.length) { S.from = a[Math.max(0, a.length - 3)]; S.to = a[a.length - 1]; $('slFrom').value = S.from; $('slTo').value = S.to; }
   }
   function filter() {
-    return { unit: S.unit, mode: S.mode, values: Object.keys(S.picked), from: S.from, to: S.to, salesOnly: S.scope === 1, model: S.model };
+    return { unit: S.unit, mode: S.mode, values: Object.keys(S.picked), from: S.from, to: S.to, salesOnly: S.scope === 1, cat: S.cat, model: S.model };
   }
 
   function load() {
@@ -277,6 +283,7 @@
     renderKpi(d.kpi || []);
     renderTrend(d.trend || { labels: [], series: [] });
     renderTable();
+    renderDetail();
     $('slTrendTitle').textContent = S.model ? '추이 · ' + S.model + ' (제품 다시 누르면 전체)' : '추이';
     $('slSkuTitle').textContent = nm + ' SKU별' + (S.model ? ' · 선택: ' + S.model : '');
   }
@@ -321,6 +328,42 @@
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.raw); } } } },
         scales: scales }
     });
+  }
+
+  /* SKU 세부 — 제품(또는 코드) 클릭 시 그 SKU의 판매·재고·운송중 (전 법인 공통) */
+  function renderDetail() {
+    var box = $('slDetail'); if (!box) return;
+    var d = S.data;
+    if (!S.model || !d || !d.table) { box.hidden = true; box.innerHTML = ''; return; }
+    var rows = d.table.rows || [], row = null;
+    for (var i = 0; i < rows.length; i++) { if (rows[i].name === S.model) { row = rows[i]; break; } }
+    if (!row) { box.hidden = true; box.innerHTML = ''; return; }
+    var salesVal = row.sales != null ? row.sales : (row.out != null ? row.out : (row.actual != null ? row.actual : null));
+    var total = (row.stock == null ? null : row.stock), tr = (row.transit == null ? null : row.transit);
+    var onHand = total == null ? null : (total - (tr || 0));
+    var isUsr = d.country === 'usr', noTransit = (d.country === 'us' || d.country === 'usr');
+    function tile(k, v, s, mute) {
+      return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v num"' + (mute ? ' style="color:var(--mute)"' : '') +
+        '>' + (v == null ? '자료 없음' : fmt(v)) + '</div><div class="s">' + esc(s || '') + '</div></div>';
+    }
+    var extra = isUsr ? tile('셀인(PSI)', (row.inq == null ? null : row.inq), 'PSI 판매 수량') : '';
+    var n = 3 + (extra ? 1 : 0);
+    var stkSub = onHand == null ? (d.country === 'us' ? '수불부 캐시 필요' : '②수불부 캐시 필요')
+      : (isUsr ? '실사 스냅샷 기준' : '현재 · 기말(운송중 제외)');
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px">' +
+        '<div><b style="font-size:15px">' + esc(row.name) + '</b>' +
+          (row.code ? ' <span class="note" style="margin:0;color:var(--mute)">' + esc(row.code) + '</span>' : '') +
+          '<span class="note" style="margin:0 0 0 8px;color:var(--mute)">세부 · ' + esc(d.periodLabel || '') + '</span></div>' +
+        '<button type="button" id="slDetClose" style="border:1px solid var(--line,#D2D2D7);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--mute);font-size:12px">닫기 ✕</button>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(' + n + ',1fr);gap:10px">' +
+        tile(isUsr ? '셀아웃(판매)' : '판매현황', salesVal, (d.periodLabel || '선택 기간')) +
+        extra +
+        tile('재고현황', onHand, stkSub, onHand == null) +
+        tile('인트랜짓', tr, tr == null ? (noTransit ? '운송중 자료 없음' : '—') : '운송중(수불부)', tr == null) +
+      '</div>';
+    var cb = $('slDetClose'); if (cb) cb.onclick = function () { S.model = ''; load(); };
   }
 
   function renderTable() {

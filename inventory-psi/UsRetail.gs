@@ -92,31 +92,47 @@ function getSalesUsr_(filter) {
   var keys = salesKeys_({ unit: unit, mode: filter.mode, values: filter.values, from: filter.from, to: filter.to });
   var keySet = {}; keys.forEach(function (k) { keySet[k] = 1; });
   var model = filter.model || '';
+  var catF = filter.cat || 'all';                       // all | prod | part  (표 토글: 제품=Product, 부품=Filter·AS부속)
+  function isProd_(c) { return (c || '') === 'Product'; }
+  function catOk_(c) { return catF === 'all' ? true : (catF === 'prod' ? isProd_(c) : !isProd_(c)); }
   function keyOf(d) { var p = d.split('-'); return salesKeyOf_(unit, +p[0], +p[1], +p[2]); }
 
+  // KPI·추이 셀아웃/셀인 = '가전(필터 제외)' 기준(제품 선택 시 그 제품). 표만 catF 토글로 걸러요.
   var outKey = {}, inKey = {}; keys.forEach(function (k) { outKey[k] = 0; inKey[k] = 0; });
-  var bySku = {}, outTot = 0, inTot = 0, amtTot = 0, soLast = '', siLast = '';
+  var bySku = {}, outTot = 0, inTot = 0, soLast = '', siLast = '';
+  var prodModels = {};                                  // 판매 모델 수(가전만, 필터 제외)
   raw.sellout.forEach(function (r) {
     if (r.date > soLast) soLast = r.date;
     var k = keyOf(r.date); if (!keySet[k]) return;
     var nm = r.model || r.code;
-    var s = bySku[nm] || (bySku[nm] = { name: nm, code: r.code, cat: r.cat || '', out: 0, inq: 0, amt: 0 });
-    s.out += r.qty; s.amt += r.amt; if (!s.code) s.code = r.code;
-    if (!model || nm === model) { outTot += r.qty; amtTot += r.amt; outKey[k] += r.qty; }
+    if (isProd_(r.cat) && r.qty > 0) prodModels[nm] = 1;
+    var inChart = model ? (nm === model) : isProd_(r.cat);       // 추이/KPI는 필터(부품) 제외
+    if (inChart) { outTot += r.qty; outKey[k] += r.qty; }
+    if (catOk_(r.cat)) {                                          // 표는 전체/제품/부품 토글
+      var s = bySku[nm] || (bySku[nm] = { name: nm, code: r.code, cat: r.cat || '', out: 0, inq: 0, amt: 0 });
+      s.out += r.qty; s.amt += r.amt; if (!s.code) s.code = r.code;
+    }
   });
   raw.sellin.forEach(function (r) {
     if (r.date > siLast) siLast = r.date;
     var k = keyOf(r.date); if (!keySet[k]) return;
     var nm = r.model || r.code;
-    var s = bySku[nm] || (bySku[nm] = { name: nm, code: r.code, cat: r.cat || '', out: 0, inq: 0, amt: 0 });
-    s.inq += r.qty; if (!s.code) s.code = r.code;
-    if (!model || nm === model) { inTot += r.qty; inKey[k] += r.qty; }
+    if (isProd_(r.cat) && r.qty > 0) prodModels[nm] = 1;
+    var inChart = model ? (nm === model) : isProd_(r.cat);
+    if (inChart) { inTot += r.qty; inKey[k] += r.qty; }
+    if (catOk_(r.cat)) {
+      var s = bySku[nm] || (bySku[nm] = { name: nm, code: r.code, cat: r.cat || '', out: 0, inq: 0, amt: 0 });
+      s.inq += r.qty; if (!s.code) s.code = r.code;
+    }
   });
 
   // ── 실재고(실사 스냅샷) carry-forward: 각 기간 끝 시점의 최신 스냅샷 합 ──
-  var byName = usrStockByName_(raw.stock);
-  var hasStock = raw.stock && raw.stock.length > 0;
-  var stkLast = ''; (raw.stock || []).forEach(function (r) { if (r.date > stkLast) stkLast = r.date; });
+  //    실사는 initialProducts(가전 78종)만 수집되고 category 칸이 가전 대분류(category_large)라
+  //    'Product' 필터에 안 걸림 → 추가 필터 없이 전부 사용(이미 가전만).
+  var stkRows = (raw.stock || []);
+  var byName = usrStockByName_(stkRows);
+  var hasStock = stkRows.length > 0;
+  var stkLast = ''; stkRows.forEach(function (r) { if (r.date > stkLast) stkLast = r.date; });
   function asofOf_(k) {
     if (unit === 'y') return k + '-12-31';
     if (unit === 'm') { var p = k.split('-'); return k + '-' + salesPad2_(new Date(+p[0], +p[1], 0).getDate()); }
@@ -139,31 +155,34 @@ function getSalesUsr_(filter) {
   }
   var curStock = hasStock ? stockTotalAsOf_('9999-12-31', model) : null;
   var skuRows = Object.keys(bySku).sort(function (a, b) { return (bySku[b].out + bySku[b].inq) - (bySku[a].out + bySku[a].inq); })
-    .map(function (nm, i) { var s = bySku[nm]; return { rank: i + 1, name: s.name, code: s.code, cat: s.cat, out: s.out, inq: s.inq, amt: Math.round(s.amt) }; });
+    .map(function (nm, i) {
+      var s = bySku[nm];
+      var st = hasStock ? stockTotalAsOf_('9999-12-31', nm) : null;   // SKU별 현재고(실사 최신)
+      return { rank: i + 1, name: s.name, code: s.code, cat: s.cat, out: s.out, inq: s.inq, amt: Math.round(s.amt),
+        stk: st, sales: s.out, stock: st, transit: null };           // 세부용: 판매=셀아웃, 재고=실사, 운송중 없음
+    });
 
   return {
     ok: true, country: 'usr', sheetUrl: raw.url, rows: outTot + inTot, model: model,
     periodLabel: salesPeriodLabel_(unit, keys),
     kpi: [
-      { k: '셀아웃(판매)', v: outTot, s: '판매조회 수량' + (model ? ' · ' + model : '') },
+      { k: '셀아웃(판매)', v: outTot, s: '가전 · 필터 제외' + (model ? ' · ' + model : '') },
       { k: '셀인(PSI)', v: inTot, s: 'PSI 판매 수량' + (model ? ' · ' + model : '') },
-      { k: '셀아웃 금액($)', v: amtTot, s: '선택 기간 합' },
-      { k: '판매 모델 수', v: skuRows.length, s: '선택 기간' },
+      { k: '판매 모델 수', v: Object.keys(prodModels).length, s: '가전 · 필터 제외' },
       { k: '현재고', v: curStock, s: hasStock ? ('실사 ' + (stkLast || '')) : '①실사 수집 필요', color: hasStock ? null : 'mute' }
     ],
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
-        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'code', label: '코드', align: 'left', mute: true },
+        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'cat', label: '구분', align: 'left', mute: true },
         { key: 'out', label: '셀아웃', align: 'right' },
         { key: 'inq', label: '셀인', align: 'right' },
-        { key: 'amt', label: '금액$', align: 'right', mute: true }
+        { key: 'stk', label: '현재고', align: 'right', mute: true }
       ],
       rows: skuRows
     },
-    basis: '· <b>셀아웃(파랑 막대)</b> = 판매조회(/api/sales/lookup) 실판매 수량, 일 기준(미국+캐나다 전체).<br>· <b>셀인(초록 막대)</b> = PSI 3지역(US·US East·Canada) 판매 수량, 일 기준. 셀아웃과 나란히 막대로 비교.<br>· 두 값은 <b>시차</b>가 있어요 — 셀아웃은 eTrust 배치라 보통 ~8일 늦어요 (셀아웃 최신 <b>' + (soLast || '—') + '</b> · 셀인 최신 <b>' + (siLast || '—') + '</b>).<br>· <b>재고(빨강 선)</b> = psi <b>실사 스냅샷(실재고)</b>을 각 시점 기준 최신값으로 이어붙인 선(carry-forward). 미선택=전체 합계, 제품 누르면 그 제품 재고. 실사 최신 <b>' + (stkLast || '—') + '</b>.' + (hasStock ? '' : ' (아직 실사 미수집 — 통합 북마클릿 재클릭 시 수집)') + '<br>· 제품을 누르면 그 제품만 추이로 봐요. 단위 일/월/년 전환 가능.'
+    basis: '· <b>셀아웃(파랑 막대)</b> = 판매조회 실판매 수량 중 <b>가전(필터·부속 제외)</b>, 일 기준(미국+캐나다 전체). 셀인과 같은 기준이라 나란히 비교돼요.<br>· <b>셀인(초록 막대)</b> = PSI 3지역(US·US East·Canada) 판매 수량(가전), 일 기준.<br>· 두 값은 <b>시차</b>가 있어요 — 셀아웃은 eTrust 배치라 보통 ~8일 늦어요 (셀아웃 최신 <b>' + (soLast || '—') + '</b> · 셀인 최신 <b>' + (siLast || '—') + '</b>).<br>· <b>재고(빨강 선)</b> = psi <b>실사 스냅샷(실재고)</b>을 각 시점 기준 최신값으로 이어붙인 선(carry-forward). 실사 최신 <b>' + (stkLast || '—') + '</b>.' + (hasStock ? '' : ' (아직 실사 미수집 — 통합 북마클릿 재클릭 시 수집)') + '<br>· 아래 표의 <b>전체/제품/부품</b> 토글로 품목을 골라 봐요(상단 KPI·추이는 가전 기준 고정). 제품 행을 누르면 그 제품만 추이로.'
   };
 }

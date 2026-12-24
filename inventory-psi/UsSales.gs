@@ -372,11 +372,12 @@ function getSalesUs_(filter) {
 
   var stock = corpStockSeries_('미국 방판');
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
   var matMap = usMatMap_();
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var t = tgtSku[s] || 0, st = stock.cached ? latestMm[tsNorm_(s)] : null;
+    var nk = tsNorm_(s), t = tgtSku[s] || 0, st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
     return { rank: i + 1, name: s, code: usCodeOf_(matMap, s), cat: secSku[s] || '', sales: bySku[s],
-      target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null, stock: (st == null ? null : st) };
+      target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   var series = [{ name: '판매실적', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
