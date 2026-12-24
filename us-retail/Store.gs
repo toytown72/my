@@ -9,6 +9,7 @@
  */
 var USR_OUT_COLS = ['date', 'code', 'model', 'category', 'line', 'qty', 'amt', 'updatedAt'];
 var USR_IN_COLS  = ['date', 'code', 'model', 'category', 'qty', 'updatedAt'];
+var USR_STK_COLS = ['date', 'code', 'model', 'category', 'qty', 'updatedAt'];   // 실재고 스냅샷(비정기): (스냅샷일자×제품) 재고수량
 
 function storeSs_() {
   var p = PropertiesService.getScriptProperties(), id = p.getProperty('USR_SS_ID');
@@ -93,7 +94,46 @@ function replaceSellin_(payload) {
   });
 }
 
+/** 탭이 없으면 만들어 돌려줌(기존 시트에 stock 탭 추가용) */
+function ensureSheet_(ss, name, header) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, header.length).setValues([header]); sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), 2).setNumberFormat('@');
+  }
+  return sh;
+}
+
+/** 실재고 스냅샷 — payload.rows 가 전체 스냅샷이라 통째로 교체(전송마다 최신 전체). */
+function replaceStock_(payload) {
+  var rows = Array.isArray(payload.rows) ? payload.rows : [];
+  var lock = LockService.getScriptLock(); lock.waitLock(60000);
+  try {
+    var ss = storeSs_(), sh = ensureSheet_(ss, 'stock', USR_STK_COLS);
+    sh.getRange(1, 1, sh.getMaxRows(), 2).setNumberFormat('@');
+    var now = new Date(), out = [], recv = 0;
+    rows.forEach(function (x) {
+      var code = String(x.code || '').trim(), date = dateKey_(x.date);
+      if (!date || !code) return;
+      out.push([date, code, String(x.name || ''), String(x.cat || ''), n_(x.qty), now]); recv++;
+    });
+    out.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : 1); });
+    var body = sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), USR_STK_COLS.length);
+    body.clearContent();
+    if (out.length) sh.getRange(2, 1, out.length, USR_STK_COLS.length).setValues(out);
+    ss.getSheetByName('snap').appendRow([now, 'stock', 'ALL', recv, out.length]);
+    return { range: 'ALL', rows: recv, total: out.length };
+  } finally { lock.releaseLock(); }
+}
+
 /** inventory-psi 등에서 읽기 */
+function readStock_() {
+  var sh = storeSs_().getSheetByName('stock');
+  if (!sh) return [];
+  var last = sh.getLastRow();
+  return last > 1 ? sh.getRange(2, 1, last - 1, USR_STK_COLS.length).getValues() : [];
+}
 function readSellout_() {
   var sh = storeSs_().getSheetByName('sellout'), last = sh.getLastRow();
   return last > 1 ? sh.getRange(2, 1, last - 1, USR_OUT_COLS.length).getValues() : [];

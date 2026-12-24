@@ -44,7 +44,27 @@ function usrRaw_() {
   var sellin = read('sellin', 6).map(function (r) {
     return { date: usrDay_(r[0]), code: String(r[1] || '').trim(), model: String(r[2] || '').trim(), cat: String(r[3] || '').trim(), qty: +r[4] || 0 };
   }).filter(function (r) { return r.date && r.code; });
-  return { url: url, sellout: sellout, sellin: sellin };
+  var stock = read('stock', 6).map(function (r) {
+    return { date: usrDay_(r[0]), code: String(r[1] || '').trim(), model: String(r[2] || '').trim(), cat: String(r[3] || '').trim(), qty: +r[4] || 0 };
+  }).filter(function (r) { return r.date && r.code; });
+  return { url: url, sellout: sellout, sellin: sellin, stock: stock };
+}
+
+/** 실재고 스냅샷(비정기) → 제품명별 시간순 [{d,q}]. 특정 시점 재고 = 그 이전 최신 스냅샷(carry-forward). */
+function usrStockByName_(stockRows) {
+  var byName = {};
+  (stockRows || []).forEach(function (r) {
+    if (!r.date) return;
+    var nm = r.model || r.code;
+    (byName[nm] = byName[nm] || []).push({ d: r.date, q: r.qty });
+  });
+  Object.keys(byName).forEach(function (nm) { byName[nm].sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); }); });
+  return byName;
+}
+function usrStockAsOf_(arr, asof) {   // asof 이하 최신 스냅샷 수량(없으면 null)
+  var v = null;
+  for (var i = 0; i < arr.length; i++) { if (arr[i].d <= asof) v = arr[i].q; else break; }
+  return v;
 }
 
 function getSalesUsrInit_() {
@@ -93,10 +113,31 @@ function getSalesUsr_(filter) {
     if (!model || nm === model) { inTot += r.qty; inKey[k] += r.qty; }
   });
 
+  // ── 실재고(실사 스냅샷) carry-forward: 각 기간 끝 시점의 최신 스냅샷 합 ──
+  var byName = usrStockByName_(raw.stock);
+  var hasStock = raw.stock && raw.stock.length > 0;
+  var stkLast = ''; (raw.stock || []).forEach(function (r) { if (r.date > stkLast) stkLast = r.date; });
+  function asofOf_(k) {
+    if (unit === 'y') return k + '-12-31';
+    if (unit === 'm') { var p = k.split('-'); return k + '-' + salesPad2_(new Date(+p[0], +p[1], 0).getDate()); }
+    return k;   // 일 단위는 그 날짜 그대로
+  }
+  function stockTotalAsOf_(asof, mdl) {
+    if (mdl) { var a = byName[mdl]; return a ? usrStockAsOf_(a, asof) : null; }
+    var tot = 0, any = false;
+    Object.keys(byName).forEach(function (nm) { var q = usrStockAsOf_(byName[nm], asof); if (q != null) { tot += q; any = true; } });
+    return any ? tot : null;
+  }
   var series = [
     { name: '셀아웃(판매)', data: keys.map(function (k) { return outKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' },
-    { name: '셀인(PSI)', data: keys.map(function (k) { return inKey[k] || 0; }), color: '#D70015', type: 'line', axis: 'y' }
+    { name: '셀인(PSI)', data: keys.map(function (k) { return inKey[k] || 0; }), color: '#34C759', type: 'bar', axis: 'y' }
   ];
+  if (hasStock) {
+    var stkData = keys.map(function (k) { return stockTotalAsOf_(asofOf_(k), model); });
+    if (stkData.some(function (v) { return v != null; }))
+      series.push({ name: model ? ('재고(' + model + ')') : '재고(실사)', data: stkData, color: '#D70015', type: 'line', axis: 'y1' });
+  }
+  var curStock = hasStock ? stockTotalAsOf_('9999-12-31', model) : null;
   var skuRows = Object.keys(bySku).sort(function (a, b) { return (bySku[b].out + bySku[b].inq) - (bySku[a].out + bySku[a].inq); })
     .map(function (nm, i) { var s = bySku[nm]; return { rank: i + 1, name: s.name, code: s.code, cat: s.cat, out: s.out, inq: s.inq, amt: Math.round(s.amt) }; });
 
@@ -107,7 +148,8 @@ function getSalesUsr_(filter) {
       { k: '셀아웃(판매)', v: outTot, s: '판매조회 수량' + (model ? ' · ' + model : '') },
       { k: '셀인(PSI)', v: inTot, s: 'PSI 판매 수량' + (model ? ' · ' + model : '') },
       { k: '셀아웃 금액($)', v: amtTot, s: '선택 기간 합' },
-      { k: '판매 모델 수', v: skuRows.length, s: '선택 기간' }
+      { k: '판매 모델 수', v: skuRows.length, s: '선택 기간' },
+      { k: '현재고', v: curStock, s: hasStock ? ('실사 ' + (stkLast || '')) : '①실사 수집 필요', color: hasStock ? null : 'mute' }
     ],
     trend: { labels: keys, series: series },
     table: {
@@ -122,6 +164,6 @@ function getSalesUsr_(filter) {
       ],
       rows: skuRows
     },
-    basis: '· <b>셀아웃(파랑 막대)</b> = 판매조회(/api/sales/lookup) 실판매 수량, 일 기준(미국+캐나다 전체).<br>· <b>셀인(빨강 선)</b> = PSI 3지역(US·US East·Canada) 판매 수량, 일 기준.<br>· 두 값은 <b>시차</b>가 있어요 — 셀아웃은 eTrust 배치 반영이라 보통 ~8일 늦어요 (셀아웃 최신 <b>' + (soLast || '—') + '</b> · 셀인 최신 <b>' + (siLast || '—') + '</b>). 최근 구간에서 셀아웃이 낮게 보이는 건 그 시차 때문이에요.<br>· 제품을 누르면 그 제품만 추이로 봐요. 단위 일/월/년 전환 가능.'
+    basis: '· <b>셀아웃(파랑 막대)</b> = 판매조회(/api/sales/lookup) 실판매 수량, 일 기준(미국+캐나다 전체).<br>· <b>셀인(초록 막대)</b> = PSI 3지역(US·US East·Canada) 판매 수량, 일 기준. 셀아웃과 나란히 막대로 비교.<br>· 두 값은 <b>시차</b>가 있어요 — 셀아웃은 eTrust 배치라 보통 ~8일 늦어요 (셀아웃 최신 <b>' + (soLast || '—') + '</b> · 셀인 최신 <b>' + (siLast || '—') + '</b>).<br>· <b>재고(빨강 선)</b> = psi <b>실사 스냅샷(실재고)</b>을 각 시점 기준 최신값으로 이어붙인 선(carry-forward). 미선택=전체 합계, 제품 누르면 그 제품 재고. 실사 최신 <b>' + (stkLast || '—') + '</b>.' + (hasStock ? '' : ' (아직 실사 미수집 — 통합 북마클릿 재클릭 시 수집)') + '<br>· 제품을 누르면 그 제품만 추이로 봐요. 단위 일/월/년 전환 가능.'
   };
 }
