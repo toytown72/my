@@ -89,11 +89,12 @@
   $('slTo').onchange = function () { S.to = $('slTo').value; load(); };
   $('slReload').onclick = function () { S.thSynced = false; initCountry(S.country); };
   $('slQ').addEventListener('input', renderTable);
-  /* 제품(SKU) 행 클릭 → 그 제품만 추이로 (다시 누르면 전체로) */
+  /* 제품(SKU) 행 클릭 → 세부 팝업 즉시 + 그 제품 추이 필터(서버는 백그라운드) */
   $('slRows').addEventListener('click', function (e) {
     var tr = e.target.closest('tr'); if (!tr || !tr.dataset.model) return;
     S.model = (S.model === tr.dataset.model) ? '' : tr.dataset.model;
-    load();
+    renderDetail();   // 팝업은 이미 로드된 행 데이터로 즉시 — 서버 대기 없음
+    load();           // 추이 그래프 필터만 서버 재조회(백그라운드)
   });
 
   /* ── 인니 CCSM CSV 업로드 ───────────────────────────── */
@@ -344,7 +345,10 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.style.display === 'flex') closeDetail(); });
     return m;
   }
-  function closeDetail() { S.model = ''; load(); }
+  function closeDetail() {
+    var m = document.getElementById('slModal'); if (m) m.style.display = 'none';   // 즉시 닫힘
+    if (S.model) { S.model = ''; load(); }                                         // 추이 필터 해제는 백그라운드
+  }
   function renderDetail() {
     var m = ensureModal(), d = S.data;
     if (!S.model || !d || !d.table) { m.style.display = 'none'; return; }
