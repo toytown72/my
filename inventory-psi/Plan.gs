@@ -45,13 +45,48 @@ function getPoSvc() {
   var s = {}; try { s = JSON.parse(raw) || {}; } catch (e) { s = {}; }
   s.svc = s.svc || {}; s.lead = s.lead || {};
   s.cv = (s.cv != null) ? s.cv : 0.3;   // 수요변동 계수(안전재고용)
+  s.cont = s.cont || {};                // 컨테이너 환산: 파렛/CBM 적재 기준
+  if (s.cont.mode == null) s.cont.mode = 'plt';          // 'plt'(파렛 기준) | 'cbm'
+  if (s.cont.plt40 == null) s.cont.plt40 = 20;           // 40FT 1대 적재 파렛수
+  if (s.cont.plt20 == null) s.cont.plt20 = 10;           // 20FT 1대 적재 파렛수
+  if (s.cont.cbm40 == null) s.cont.cbm40 = 60;           // 40FT 1대 적재 CBM(실적재)
+  if (s.cont.cbm20 == null) s.cont.cbm20 = 28;           // 20FT 1대 적재 CBM
   return s;
 }
 function savePoSvc(obj) {
-  var s = { svc: (obj && obj.svc) || {}, lead: (obj && obj.lead) || {}, cv: (obj && obj.cv != null) ? +obj.cv : 0.3 };
+  var cin = (obj && obj.cont) || {};
+  var cont = {
+    mode: /cbm/i.test(cin.mode) ? 'cbm' : 'plt',
+    plt40: +cin.plt40 > 0 ? +cin.plt40 : 20, plt20: +cin.plt20 > 0 ? +cin.plt20 : 10,
+    cbm40: +cin.cbm40 > 0 ? +cin.cbm40 : 60, cbm20: +cin.cbm20 > 0 ? +cin.cbm20 : 28
+  };
+  var s = { svc: (obj && obj.svc) || {}, lead: (obj && obj.lead) || {}, cv: (obj && obj.cv != null) ? +obj.cv : 0.3, cont: cont };
   try { PropertiesService.getScriptProperties().setProperty('poSvc', JSON.stringify(s)); }
   catch (e) { return { error: e.message }; }
   return { ok: true, set: s };
+}
+
+/** 통합 자재마스터 [품목] 탭 포장정보 → 자재코드별 파렛당 수량·단품 CBM
+ *   파렛당 수량 = CT 입수 × 팔레트당 박스 · 단품 CBM = 박스당 CBM ÷ CT 입수 */
+var PACK_BOOK = '1AWWayYG0zh5ThxlKSjV4yD2nm_MdsCC6hWMCguFVsRg';   // 통합 자재마스터(=FOB_BOOK)
+function packRead_() {
+  var ss; try { ss = SpreadsheetApp.openById(PACK_BOOK); } catch (e) { return { map: {}, err: '자재마스터 접근 실패' }; }
+  var sh = ss.getSheetByName('품목'); if (!sh) return { map: {}, err: '품목 탭 없음' };
+  var vals; try { vals = sh.getDataRange().getValues(); } catch (e) { return { map: {}, err: '품목 읽기 실패' }; }
+  var head = vals[0] || [], col = {};
+  for (var c = 0; c < head.length; c++) col[String(head[c] == null ? '' : head[c]).trim()] = c;
+  var iCode = col['자재코드'], iCt = col['CT 입수'], iCbm = col['박스당 CBM'], iPlt = col['팔레트당 박스'];
+  if (iCode == null) return { map: {}, err: '자재코드 열 없음' };
+  var map = {}, n = 0;
+  for (var r = 1; r < vals.length; r++) {
+    var code = String(vals[r][iCode] == null ? '' : vals[r][iCode]).trim(); if (!code) continue;
+    var ct = iCt != null ? +vals[r][iCt] : 0, cbm = iCbm != null ? +vals[r][iCbm] : 0, bpp = iPlt != null ? +vals[r][iPlt] : 0;
+    var perPlt = (ct > 0 && bpp > 0) ? ct * bpp : 0;
+    var unitCbm = (cbm > 0 && ct > 0) ? cbm / ct : 0;
+    if (!perPlt && !unitCbm) continue;
+    map[poNorm_(code)] = { perPlt: perPlt, unitCbm: unitCbm }; n++;
+  }
+  return { map: map, n: n };
 }
 
 /** 계획 탭 읽기 — '#<법인>_판매계획' / '#<법인>_구매계획' (모델×월). kind='판매'|'구매' */
@@ -127,6 +162,8 @@ function getPoPropose(corp, opts) {
   var lag = (PSI.po && PSI.po.inboundLag) || 2;
   var now = new Date(), m0 = now.getMonth() + 1, m2 = ((m0 - 1 + lag) % 12) + 1;
   var set = getPoSvc(), cv = (set.cv != null) ? +set.cv : 0.3;
+  var cont = set.cont || { mode: 'plt', plt40: 20, plt20: 10, cbm40: 60, cbm20: 28 };
+  var pack = packRead_();
 
   var sell = bases.indexOf('sell') >= 0 ? planRead_(corp, '판매') : { map: {} };
   var buy = bases.indexOf('buy') >= 0 ? planRead_(corp, '구매') : { map: {} };
@@ -137,7 +174,7 @@ function getPoPropose(corp, opts) {
   Object.keys(sell.map || {}).forEach(function (k) { keys[k] = 1; });
   Object.keys(buy.map || {}).forEach(function (k) { keys[k] = 1; });
 
-  var rows = [], sum = { items: 0, poLive: 0, poSell: 0, poBuy: 0, planBuy: 0 };
+  var rows = [], sum = { items: 0, poLive: 0, poSell: 0, poBuy: 0, planBuy: 0, totalPlt: 0, totalCbm: 0, covered: 0, uncovered: 0 };
   Object.keys(keys).forEach(function (k) {
     var l = led.map[k], s = (sell.map || {})[k], b = (buy.map || {})[k];
     var code = (l && l.code) || (s && s.code) || (b && b.code) || '';
@@ -164,6 +201,7 @@ function getPoPropose(corp, opts) {
     if (opts.cat === 'prod' && cat !== 'product') return;
     if (opts.cat === 'part' && cat !== 'filter') return;
 
+    var pk = pack.map[k] || null;
     var row = {
       code: code, model: model, cat: cat, grp: grp,
       stock: stock == null ? null : Math.round(stock), intransit: intr, pending: pend,
@@ -173,14 +211,26 @@ function getPoPropose(corp, opts) {
       dBuy: dBuy == null ? null : Math.round(dBuy),
       poLive: bases.indexOf('live') >= 0 ? po(dLive) : null,
       poSell: bases.indexOf('sell') >= 0 ? po(dSell) : null,
-      poBuy: bases.indexOf('buy') >= 0 ? po(dBuy) : null
+      poBuy: bases.indexOf('buy') >= 0 ? po(dBuy) : null,
+      perPlt: pk ? pk.perPlt : 0, unitCbm: pk ? pk.unitCbm : 0
     };
+    // 대표 제시 PO(판매계획>실판매>구매계획) → 제품별 파렛수·CBM
+    var mainPo = row.poSell != null ? row.poSell : (row.poLive != null ? row.poLive : row.poBuy);
+    row.plt = (mainPo > 0 && row.perPlt > 0) ? Math.ceil(mainPo / row.perPlt) : null;
+    row.cbm = (mainPo > 0 && row.unitCbm > 0) ? Math.round(mainPo * row.unitCbm * 10) / 10 : null;
     rows.push(row); sum.items++;
     if (row.poLive) sum.poLive += row.poLive;
     if (row.poSell) sum.poSell += row.poSell;
     if (row.poBuy) sum.poBuy += row.poBuy;
     if (dBuy > 0) sum.planBuy += Math.round(dBuy);
+    if (mainPo > 0) {
+      if (row.plt != null || row.cbm != null) { sum.totalPlt += (row.plt || 0); sum.totalCbm += (row.cbm || 0); sum.covered++; }
+      else sum.uncovered++;
+    }
   });
+
+  // 컨테이너 환산(대표 제시 PO 기준) — 혼재 적재: 총 파렛(or CBM)을 40FT 우선, 나머지 20FT
+  sum.cont = containerCount_(cont, sum.totalPlt, sum.totalCbm);
 
   rows.sort(function (a, b) {
     return (b.poSell || b.poLive || b.poBuy || 0) - (a.poSell || a.poLive || a.poBuy || 0);
@@ -189,6 +239,19 @@ function getPoPropose(corp, opts) {
   return {
     corp: corp, warn: warn, planErr: planErr, bases: bases, months: { m0: m0, m2: m2 },
     flowAsOf: flow.asOf, ledger: { name: led.name, ym: led.ym, url: led.url },
-    sellTab: sell.tab || '', buyTab: buy.tab || '', set: set, summary: sum, rows: rows
+    sellTab: sell.tab || '', buyTab: buy.tab || '', set: set, summary: sum, rows: rows,
+    packErr: pack.err || ''
   };
+}
+
+/** 총 파렛(or CBM) → 40FT 우선 채우고 나머지는 20FT 또는 40FT 추가 */
+function containerCount_(cont, totalPlt, totalCbm) {
+  var mode = (cont && cont.mode === 'cbm') ? 'cbm' : 'plt';
+  var cap40 = mode === 'cbm' ? (+cont.cbm40 || 60) : (+cont.plt40 || 20);
+  var cap20 = mode === 'cbm' ? (+cont.cbm20 || 28) : (+cont.plt20 || 10);
+  var total = mode === 'cbm' ? (totalCbm || 0) : (totalPlt || 0);
+  if (!(total > 0) || !(cap40 > 0)) return { mode: mode, c40: 0, c20: 0, total: Math.round(total * 10) / 10 };
+  var c40 = Math.floor(total / cap40), rem = total - c40 * cap40, c20 = 0;
+  if (rem > 1e-9) { if (cap20 > 0 && rem <= cap20) c20 = 1; else c40 += 1; }
+  return { mode: mode, c40: c40, c20: c20, cap40: cap40, cap20: cap20, total: Math.round(total * 10) / 10 };
 }

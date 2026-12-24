@@ -1,7 +1,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null };
+  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null, incOnly: false };
   function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -32,9 +32,10 @@
     }).catch(function () { load(); });
   }
 
-  $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; P.incoming = null; load(); };
+  $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; P.incoming = null; P.incOnly = false; if ($('popIncOnly')) $('popIncOnly').checked = false; load(); };
   $('popReload').onclick = load;
   $('popQ').addEventListener('input', renderTable);
+  if ($('popIncOnly')) $('popIncOnly').addEventListener('change', function () { P.incOnly = this.checked; renderTable(); });
   $('popBasis').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var v = b.dataset.b, i = P.bases.indexOf(v);
@@ -62,6 +63,7 @@
       if (seq !== P.seq) return;
       if (!d || d.error) { fail((d && d.error) || '데이터 없음'); return; }
       P.data = d;
+      if ($('popIncWrap')) { $('popIncWrap').hidden = !P.incoming; if (!P.incoming) { P.incOnly = false; if ($('popIncOnly')) $('popIncOnly').checked = false; } }
       var ok = [];
       if (d.ledger && d.ledger.ym) ok.push('수불부 ' + d.ledger.ym);
       if (d.flowAsOf) ok.push('운송중 ' + d.flowAsOf);
@@ -86,6 +88,21 @@
     $('popTiles').innerHTML = t.slice(0, 4).map(function (x) {
       return '<div class="tile"><div class="k">' + esc(x.k) + '</div><div class="v">' + x.v + '</div><div class="s">' + esc(x.sub) + '</div></div>';
     }).join('');
+    renderCont();
+  }
+
+  function renderCont() {
+    var el = $('popCont'); if (!el) return;
+    var s = P.data.summary, cc = s.cont || {};
+    var parts = [];
+    if (cc.c40) parts.push('<b style="color:#0058B9">40FT ' + fmt(cc.c40) + '대</b>');
+    if (cc.c20) parts.push('<b style="color:#1F6FEB">20FT ' + fmt(cc.c20) + '대</b>');
+    if (!parts.length) { el.innerHTML = '📦 컨테이너 환산: 포장정보가 있는 품목이 없어 계산할 수 없어요 (자재마스터 CT 입수·팔레트당 박스 필요).'; return; }
+    var modeTxt = cc.mode === 'cbm' ? ('CBM 기준 · 40FT ' + fmt(cc.cap40) + '/20FT ' + fmt(cc.cap20) + ' CBM, 총 ' + f1(cc.total) + ' CBM')
+      : ('파렛 기준 · 40FT ' + fmt(cc.cap40) + '/20FT ' + fmt(cc.cap20) + ' 파렛, 총 ' + fmt(cc.total) + ' 파렛');
+    var cov = (s.uncovered > 0) ? ' · <span style="color:#C25E00">포장정보 없는 ' + fmt(s.uncovered) + '개 제외</span>' : '';
+    var base = '판매계획>실판매>구매계획 중 대표 제시 PO';
+    el.innerHTML = '📦 이번 제시 PO ≈ ' + parts.join(' + ') + ' <span style="color:var(--mute);font-size:13px">(' + modeTxt + ' · ' + base + cov + ')</span>';
   }
 
   function cols() {
@@ -97,6 +114,7 @@
     if (P.bases.indexOf('live') >= 0) { c.push({ k: 'dLive', l: '실판매/월', dec: true, mute: true }); c.push({ k: 'poLive', l: '제시PO·실판매', em: true }); }
     if (P.bases.indexOf('sell') >= 0) { c.push({ k: 'dSell', l: '판매계획/월', mute: true }); c.push({ k: 'poSell', l: '제시PO·판매계획', em: true }); }
     if (P.bases.indexOf('buy') >= 0) { c.push({ k: 'dBuy', l: '구매계획/월', mute: true }); c.push({ k: 'poBuy', l: '제시PO·구매계획', em: true }); }
+    c.push({ k: 'plt', l: '파렛', mute: true });
     if (P.incoming) { c.push({ k: '_inc', l: '들어온PO', mute: true }); c.push({ k: '_diff', l: '차이(제시−들어온)', diff: true }); }
     return c;
   }
@@ -111,6 +129,7 @@
       var pp = primaryPo(r);
       r._diff = (inc == null || pp == null) ? null : (pp - inc);
     });
+    if (P.incoming && P.incOnly) rows = rows.filter(function (r) { return r._inc != null; });
     var q = ($('popQ').value || '').trim().toLowerCase();
     if (q) rows = rows.filter(function (r) { return (String(r.model || '') + ' ' + String(r.code || '')).toLowerCase().indexOf(q) >= 0; });
     $('popHead').innerHTML = '<tr>' + c.map(function (x) { return '<th' + (x.left ? ' class="l"' : '') + '>' + esc(x.l) + '</th>'; }).join('') + '</tr>';
@@ -143,8 +162,19 @@
         '<td class="num"><input type="number" data-g="' + esc(g) + '" data-t="lead" min="0" max="12" step="1" value="' + esc(ld) + '" placeholder="' + fmt(grps[g].lead) + '" style="width:80px"></td></tr>';
     }).join('') || '<tr><td class="empty" colspan="3">품목군 없음</td></tr>';
     $('popCv').value = (set.cv != null) ? set.cv : 0.3;
+    var ct = set.cont || {};
+    setContMode(ct.mode === 'cbm' ? 'cbm' : 'plt');
+    $('popPlt40').value = ct.plt40 != null ? ct.plt40 : 20;
+    $('popPlt20').value = ct.plt20 != null ? ct.plt20 : 10;
+    $('popCbm40').value = ct.cbm40 != null ? ct.cbm40 : 60;
+    $('popCbm20').value = ct.cbm20 != null ? ct.cbm20 : 28;
     $('popModal').hidden = false;
   }
+  function setContMode(m) {
+    [].forEach.call($('popContMode').children, function (b) { b.classList.toggle('on', b.dataset.m === m); });
+    $('popContPlt').hidden = m !== 'plt'; $('popContCbm').hidden = m !== 'cbm';
+  }
+  if ($('popContMode')) $('popContMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setContMode(b.dataset.m); });
   function closeSvc() { $('popModal').hidden = true; }
   function saveSvc() {
     var svc = {}, lead = {};
@@ -154,8 +184,14 @@
       if (t === 'svc') svc[g] = +v; else lead[g] = +v;
     });
     var cv = parseFloat($('popCv').value); if (!(cv >= 0)) cv = 0.3;
+    var modeBtn = $('popContMode').querySelector('.on');
+    var cont = {
+      mode: modeBtn ? modeBtn.dataset.m : 'plt',
+      plt40: +$('popPlt40').value, plt20: +$('popPlt20').value,
+      cbm40: +$('popCbm40').value, cbm20: +$('popCbm20').value
+    };
     $('popSvcSave').disabled = true; $('popSvcSave').textContent = '저장 중…';
-    rpc('savePoSvc', { svc: svc, lead: lead, cv: cv }).then(function () {
+    rpc('savePoSvc', { svc: svc, lead: lead, cv: cv, cont: cont }).then(function () {
       $('popSvcSave').disabled = false; $('popSvcSave').textContent = '저장';
       closeSvc(); load();
     }).catch(function (e) { $('popSvcSave').disabled = false; $('popSvcSave').textContent = '저장'; alert('저장 실패: ' + e.message); });
