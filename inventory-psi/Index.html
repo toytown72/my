@@ -206,6 +206,7 @@
       <button data-tab="inv" class="on">재고 · PSI</button>
       <button data-tab="sales">판매현황</button>
       <button data-tab="po">PO검증</button>
+      <button data-tab="pop">PO제시</button>
       <button data-tab="npi">신제품</button>
       <button data-tab="fob">FOB산출</button>
       <button data-tab="sop">S&amp;OP</button>
@@ -248,6 +249,14 @@
       <button id="poReload" title="Gmail에서 PO 메일 다시 확인">새로고침</button>
       <button id="poUpload" title="PO 엑셀 파일을 직접 올려 검증(메일 없이)">⬆ 엑셀 첨부</button>
       <input type="file" id="poFile" accept=".xlsx,.xls,.xlsm" hidden>
+    </div>
+    <div class="ctl" id="popCtl" hidden>
+      <select id="popCorp" aria-label="법인"></select>
+      <div class="seg" id="popBasis" title="수요 기준(복수 선택)"><button data-b="live" class="on">실판매</button><button data-b="sell" class="on">판매계획</button><button data-b="buy">구매계획</button></div>
+      <div class="seg" id="popCat"><button data-c="all" class="on">전체</button><button data-c="prod">제품</button><button data-c="part">부품</button></div>
+      <input type="search" id="popQ" placeholder="자재코드 · 모델 검색">
+      <button id="popSvcBtn" title="서비스수준·리드타임 설정">⚙ 서비스수준</button>
+      <button id="popReload" title="다시 계산">새로고침</button>
     </div>
     <div class="ctl" id="npiCtl" hidden>
       <div class="seg" id="npView"><button data-v="board" class="on">단계 보드</button><button data-v="queue" id="npViewQ">확인 대기</button><button data-v="months">출시 순서</button></div>
@@ -407,6 +416,7 @@
   <section class="card" id="poExport">
     <div class="potools">
       <button id="poXlsx" class="pobtn" type="button">⬇ 엑셀 다운로드</button>
+      <button id="poToPropose" class="pobtn" type="button" title="이 PO를 기준으로 적정 PO를 제시하는 탭으로 이동">적정 PO 제시 ↗</button>
       <span class="posep"></span>
       <label class="pofld">받는사람 <input id="poTo" type="text" placeholder="보낸사람"></label>
       <label class="pofld">참조 <input id="poCc" type="text" placeholder="여러 명은 쉼표로"></label>
@@ -441,6 +451,38 @@
     </div>
   </div>
 </div><!-- panel-po -->
+
+<div id="panel-pop" hidden>
+  <div class="status" id="popStatus"><span id="popStatusText">불러오는 중…</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="popEyebrow">PO제시 · 태국</div><h2>적정 PO 제시</h2>
+      <p class="desc">목표재고(필달 회전월 × 월수요 + 안전재고) − 가용재고(현재고 + 운송중 + 펜딩PO) = <b>제시 PO</b>. 수요 기준을 <b>실판매·판매계획·구매계획</b> 중 골라 같이 봐요. <span id="popLedger" class="note"></span></p></div></div>
+    <div class="tiles" id="popTiles" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">SKU</div><h2>모델별 제시 PO</h2>
+      <p class="desc">선택한 기준별 제시 PO가 열로 나와요. 서비스수준·리드타임은 <b>⚙ 서비스수준</b>에서 품목군별로 조정.</p></div>
+      <span class="note" id="popCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="popHead"></thead><tbody id="popRows"></tbody></table></div>
+  </section>
+  <section class="card"><details class="diag"><summary>PO 제시 기준</summary><div class="mt note" style="color:var(--ink);font-size:13px">
+    · <b>목표재고(S)</b> = max(필달 목표회전월, 보호기간) × 월수요 + 안전재고(Z·√보호기간·변동계수).<br>
+    · <b>보호기간</b> = PO주기(1개월) + 리드타임(정수기·필터=6, 그 외=2개월, 조정 가능).<br>
+    · <b>제시 PO</b> = max(0, 목표재고 − (현재고 + 운송중 + 펜딩PO)).<br>
+    · <b>월수요</b> — <b>실판매</b>(수불부 6개월 평균 출고) / <b>판매계획</b>·<b>구매계획</b>(27년 재고계획 마스터, 월평균).<br>
+    · <b>목표회전월</b> = 2027 필달P(제품 / 부품·필터, 법인×월). <b>서비스수준</b> = 안전재고 다이얼(높을수록 결품↓·재고↑).<br>
+    · <b>현재고</b>(수불부) · <b>운송중/펜딩PO</b>(수출현황 요약) · 계획(경관 27년 재고계획 마스터).
+  </div></details></section>
+  <div id="popModal" class="modal" hidden>
+    <div class="modalbox">
+      <div class="modalhead"><b>서비스수준 · 리드타임 (품목군별)</b><button id="popMX" class="x" type="button" aria-label="닫기">✕</button></div>
+      <p class="desc note" style="margin:2px 0 8px">서비스수준(%)이 높을수록 안전재고↑(결품↓). 리드타임(개월)은 해외공장 생산(챔프·메그넘·카트리지)=6, 일반=2. 빈칸은 기본값.</p>
+      <div class="scroll" style="max-height:52vh"><table><thead><tr><th class="l">품목군</th><th>서비스수준(%)</th><th>리드타임(월)</th></tr></thead><tbody id="popSvcRows"></tbody></table></div>
+      <label class="mrow" style="margin-top:8px">수요변동 계수(안전재고) <input id="popCv" type="number" step="0.05" min="0" max="2" style="width:90px"></label>
+      <div class="modalfoot"><button id="popSvcCancel" class="pobtn" type="button">취소</button><button id="popSvcSave" class="pobtn send" type="button">저장</button></div>
+    </div>
+  </div>
+</div><!-- panel-pop -->
 
 <div id="panel-npi" hidden>
   <div class="status" id="npStatus"><span id="npStatusText">불러오는 중…</span></div>
@@ -626,6 +668,7 @@
 <?!= include('App'); ?>
 <?!= include('SalesApp'); ?>
 <?!= include('PoApp'); ?>
+<?!= include('PoProposeApp'); ?>
 <?!= include('NpiApp'); ?>
 <?!= include('FobApp'); ?>
 <?!= include('SopApp'); ?>

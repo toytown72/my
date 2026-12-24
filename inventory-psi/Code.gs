@@ -104,6 +104,13 @@ var PSI = {
     },
     // 펜딩PO(발행했으나 미선적) 요약 — 수출현황 앱 exportThPendingPo() 가 운송중과 같은 컨테이너 시트에 생성.
     pendingTab: '법인_펜딩PO_요약'       // sheetId 는 PSI.thIntransit.sheetId 재사용
+  },
+  // PO 제시 탭 — 법인별 적정 PO(구매) 수량 제시. 수요 기준(실판매/판매계획/구매계획) 선택·동시보기.
+  //   계획 소스 = 27년 재고계획 마스터(경관). 탭 '#<법인>_판매계획' / '#<법인>_구매계획' (모델×월, 헤더 13행 근처, xlsx와 동일 레이아웃).
+  plan: {
+    sheetId: '1EUvGyDpjFKv1zj-DJr1OwrifjPvn6nSw95mmOYWGSE8',
+    tabCorp: { '태국': '태국', '인니': '인니', '베트남': '베트남', '미국': '미국방판', '미국시판': '미국시판', '말련': '말련' },
+    ymMin: 202701, ymMax: 202712
   }
 };
 

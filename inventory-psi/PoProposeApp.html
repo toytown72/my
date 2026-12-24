@@ -1,0 +1,164 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null };
+  function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+  function f1(n) { return n == null ? '—' : (Math.round(n * 10) / 10).toFixed(1); }
+  var BLABEL = { live: '실판매', sell: '판매계획', buy: '구매계획' };
+
+  /* 탭 전환 — PO제시 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-pop').hidden = tab !== 'pop';
+    $('popCtl').hidden = tab !== 'pop';
+    if (tab !== 'pop') return;
+    var h = window.__poHandoff;
+    if (h) { window.__poHandoff = null; P.incoming = (h.incoming && Object.keys(h.incoming).length) ? h.incoming : null; if (h.corp) P.corp = h.corp; }
+    if (!P.loaded) { P.loaded = true; firstOpen(); }
+    else if (h) { if ($('popCorp')) $('popCorp').value = P.corp; load(); }
+  });
+
+  function firstOpen() {
+    rpc('getPoProposeInit').then(function (d) {
+      var list = (d && d.corps) || [];
+      $('popCorp').innerHTML = list.map(function (x) {
+        return '<option value="' + esc(x.corp) + '"' + (x.corp === P.corp ? ' selected' : '') + '>' + esc(x.corp) + '</option>';
+      }).join('');
+      load();
+    }).catch(function () { load(); });
+  }
+
+  $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; P.incoming = null; load(); };
+  $('popReload').onclick = load;
+  $('popQ').addEventListener('input', renderTable);
+  $('popBasis').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var v = b.dataset.b, i = P.bases.indexOf(v);
+    if (i >= 0) { if (P.bases.length <= 1) return; P.bases.splice(i, 1); b.classList.remove('on'); }
+    else { P.bases.push(v); b.classList.add('on'); }
+    load();
+  });
+  $('popCat').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.classList.remove('on'); });
+    b.classList.add('on'); P.cat = b.dataset.c; load();
+  });
+  $('popSvcBtn').onclick = openSvc;
+  $('popMX').onclick = closeSvc;
+  $('popSvcCancel').onclick = closeSvc;
+  $('popSvcSave').onclick = saveSvc;
+  $('popModal').addEventListener('click', function (e) { if (e.target === $('popModal')) closeSvc(); });
+
+  function load() {
+    var seq = ++P.seq;
+    $('popEyebrow').textContent = 'PO제시 · ' + P.corp;
+    $('popStatus').classList.remove('err');
+    $('popStatusText').textContent = '계산 중… (' + P.bases.map(function (x) { return BLABEL[x]; }).join('·') + ')';
+    rpc('getPoPropose', P.corp, { bases: P.bases.slice(), cat: P.cat }).then(function (d) {
+      if (seq !== P.seq) return;
+      if (!d || d.error) { fail((d && d.error) || '데이터 없음'); return; }
+      P.data = d;
+      var ok = [];
+      if (d.ledger && d.ledger.ym) ok.push('수불부 ' + d.ledger.ym);
+      if (d.flowAsOf) ok.push('운송중 ' + d.flowAsOf);
+      $('popLedger').textContent = ok.join(' · ');
+      var msgs = [d.warn, d.planErr].filter(Boolean).join(' · ');
+      var incNote = P.incoming ? ' · 🔁 PO검증 들어온 PO ' + Object.keys(P.incoming).length + '건과 비교 중' : '';
+      if (msgs) { $('popStatus').classList.add('err'); $('popStatusText').textContent = msgs + incNote; }
+      else $('popStatusText').textContent = (d.summary.items || 0) + '개 품목 · 입고달 기준 ' + d.months.m2 + '월' + incNote;
+      renderTiles(); renderTable();
+    }).catch(function (e) { if (seq === P.seq) fail('계산 실패: ' + e.message); });
+  }
+  function fail(m) { $('popStatus').classList.add('err'); $('popStatusText').textContent = m; $('popTiles').innerHTML = ''; $('popHead').innerHTML = ''; $('popRows').innerHTML = ''; $('popCount').textContent = ''; }
+
+  function renderTiles() {
+    var s = P.data.summary, t = [];
+    t.push({ k: '품목수', v: fmt(s.items), sub: P.bases.map(function (x) { return BLABEL[x]; }).join(' · ') });
+    P.bases.forEach(function (b) {
+      var key = b === 'live' ? 'poLive' : b === 'sell' ? 'poSell' : 'poBuy';
+      t.push({ k: '제시 PO · ' + BLABEL[b], v: fmt(s[key]), sub: '월 합계(EA)' });
+    });
+    while (t.length < 4) t.push({ k: '', v: '', sub: '' });
+    $('popTiles').innerHTML = t.slice(0, 4).map(function (x) {
+      return '<div class="tile"><div class="k">' + esc(x.k) + '</div><div class="v">' + x.v + '</div><div class="s">' + esc(x.sub) + '</div></div>';
+    }).join('');
+  }
+
+  function cols() {
+    var c = [
+      { k: 'code', l: '코드', left: true }, { k: 'model', l: '모델', left: true }, { k: 'grp', l: '구분', left: true, mute: true },
+      { k: 'stock', l: '현재고' }, { k: 'intransit', l: '운송중', mute: true }, { k: 'pending', l: '펜딩', mute: true },
+      { k: 'turn', l: '목표회전월', dec: true, mute: true }, { k: 'svc', l: '서비스%', mute: true }, { k: 'lead', l: '리드', mute: true }
+    ];
+    if (P.bases.indexOf('live') >= 0) { c.push({ k: 'dLive', l: '실판매/월', dec: true, mute: true }); c.push({ k: 'poLive', l: '제시PO·실판매', em: true }); }
+    if (P.bases.indexOf('sell') >= 0) { c.push({ k: 'dSell', l: '판매계획/월', mute: true }); c.push({ k: 'poSell', l: '제시PO·판매계획', em: true }); }
+    if (P.bases.indexOf('buy') >= 0) { c.push({ k: 'dBuy', l: '구매계획/월', mute: true }); c.push({ k: 'poBuy', l: '제시PO·구매계획', em: true }); }
+    if (P.incoming) { c.push({ k: '_inc', l: '들어온PO', mute: true }); c.push({ k: '_diff', l: '차이(제시−들어온)', diff: true }); }
+    return c;
+  }
+  function primaryPo(r) { return r.poSell != null ? r.poSell : (r.poLive != null ? r.poLive : (r.poBuy != null ? r.poBuy : null)); }
+
+  function renderTable() {
+    if (!P.data) return;
+    var c = cols(), rows = P.data.rows || [];
+    if (P.incoming) rows.forEach(function (r) {
+      var inc = P.incoming[norm(r.code)]; if (inc == null) inc = P.incoming[norm(r.model)];
+      r._inc = (inc == null) ? null : inc;
+      var pp = primaryPo(r);
+      r._diff = (inc == null || pp == null) ? null : (pp - inc);
+    });
+    var q = ($('popQ').value || '').trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) { return (String(r.model || '') + ' ' + String(r.code || '')).toLowerCase().indexOf(q) >= 0; });
+    $('popHead').innerHTML = '<tr>' + c.map(function (x) { return '<th' + (x.left ? ' class="l"' : '') + '>' + esc(x.l) + '</th>'; }).join('') + '</tr>';
+    $('popRows').innerHTML = rows.map(function (r) {
+      return '<tr>' + c.map(function (x) {
+        var v = r[x.k], left = x.left, cls = left ? 'l' : 'num', txt;
+        if (v == null || v === '') { txt = '—'; cls += ' zero'; }
+        else if (left) txt = x.em ? '<b>' + esc(v) + '</b>' : esc(v);
+        else txt = x.dec ? f1(v) : fmt(v);
+        var st = x.mute ? ' style="color:var(--mute)"' : '';
+        if (x.em && v > 0) { cls = 'num'; st = ' style="font-weight:700;color:var(--ink)"'; }
+        if (x.diff && v != null) { cls = 'num'; txt = (v > 0 ? '+' : '') + fmt(v); st = ' style="font-weight:700;color:' + (v < 0 ? '#C0392B' : (v > 0 ? '#1F6FEB' : 'var(--mute)')) + '"'; }
+        return '<td class="' + cls + '"' + st + '>' + txt + '</td>';
+      }).join('') + '</tr>';
+    }).join('') || '<tr><td class="empty" colspan="' + c.length + '">자료 없음</td></tr>';
+    $('popCount').textContent = rows.length + ' SKU';
+  }
+
+  /* 서비스수준·리드타임 설정 모달 */
+  function openSvc() {
+    if (!P.data) return;
+    var set = P.data.set || { svc: {}, lead: {}, cv: 0.3 };
+    var grps = {}; (P.data.rows || []).forEach(function (r) { grps[r.grp || '기타'] = (grps[r.grp] || { svc: r.svc, lead: r.lead }); });
+    var keys = Object.keys(grps).sort();
+    $('popSvcRows').innerHTML = keys.map(function (g) {
+      var sv = (set.svc && set.svc[g] != null) ? set.svc[g] : '';
+      var ld = (set.lead && set.lead[g] != null) ? set.lead[g] : '';
+      return '<tr><td class="l">' + esc(g) + '</td>' +
+        '<td class="num"><input type="number" data-g="' + esc(g) + '" data-t="svc" min="50" max="99.9" step="0.5" value="' + esc(sv) + '" placeholder="' + fmt(grps[g].svc) + '" style="width:80px"></td>' +
+        '<td class="num"><input type="number" data-g="' + esc(g) + '" data-t="lead" min="0" max="12" step="1" value="' + esc(ld) + '" placeholder="' + fmt(grps[g].lead) + '" style="width:80px"></td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="3">품목군 없음</td></tr>';
+    $('popCv').value = (set.cv != null) ? set.cv : 0.3;
+    $('popModal').hidden = false;
+  }
+  function closeSvc() { $('popModal').hidden = true; }
+  function saveSvc() {
+    var svc = {}, lead = {};
+    [].forEach.call($('popSvcRows').querySelectorAll('input'), function (inp) {
+      var g = inp.dataset.g, t = inp.dataset.t, v = inp.value.trim();
+      if (v === '') return;
+      if (t === 'svc') svc[g] = +v; else lead[g] = +v;
+    });
+    var cv = parseFloat($('popCv').value); if (!(cv >= 0)) cv = 0.3;
+    $('popSvcSave').disabled = true; $('popSvcSave').textContent = '저장 중…';
+    rpc('savePoSvc', { svc: svc, lead: lead, cv: cv }).then(function () {
+      $('popSvcSave').disabled = false; $('popSvcSave').textContent = '저장';
+      closeSvc(); load();
+    }).catch(function (e) { $('popSvcSave').disabled = false; $('popSvcSave').textContent = '저장'; alert('저장 실패: ' + e.message); });
+  }
+})();
+</script>

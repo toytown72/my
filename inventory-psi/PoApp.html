@@ -44,6 +44,14 @@
   if ($('poFile')) $('poFile').onchange = function (e) { var f = e.target.files && e.target.files[0]; if (f) uploadPo(f); e.target.value = ''; };
   $('poQ').addEventListener('input', renderTable);
   if ($('poXlsx')) $('poXlsx').onclick = downloadXlsx;
+  function poNorm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  if ($('poToPropose')) $('poToPropose').onclick = function () {
+    var rows = (P.data && P.data.rows) || [];
+    var inc = {};
+    rows.forEach(function (r) { var q = +r.qty || 0; if (!q) return; var k = poNorm(r.code) || poNorm(r.desc || r.name); if (k) inc[k] = (inc[k] || 0) + q; });
+    window.__poHandoff = { corp: P.corp, incoming: inc };
+    var btn = document.querySelector('#tabs [data-tab="pop"]'); if (btn) btn.click();
+  };
   if ($('poSend')) $('poSend').onclick = openSendModal;
   if ($('poCancel')) $('poCancel').onclick = closeSendModal;
   if ($('poMX')) $('poMX').onclick = closeSendModal;
