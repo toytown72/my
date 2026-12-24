@@ -385,9 +385,28 @@
     var cb = document.getElementById('slDetClose'); if (cb) cb.onclick = closeDetail;
   }
 
+  function fmt1(n) { return n == null ? '—' : Number(n).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function pvOf(r) { return r.sales != null ? r.sales : (r.out != null ? r.out : (r.actual != null ? r.actual : null)); }
   function renderTable() {
     var d = S.data; if (!d || !d.table) return;
-    var cols = d.table.cols || [], rows = d.table.rows || [];
+    var baseCols = d.table.cols || [], rows = (d.table.rows || []).slice();
+    // ── 파생 칸: 운송중 · 가용(재고+운송중) · 회전월(재고÷월판매) · 비중% ──
+    var n = (d.trend && d.trend.labels || []).length || 1;
+    var monthsEff = S.unit === 'y' ? n * 12 : (S.unit === 'd' ? Math.max(1, n / 30) : n);   // 선택 기간의 개월 수
+    var totalSales = rows.reduce(function (a, r) { var v = pvOf(r); return a + (v || 0); }, 0);
+    rows.forEach(function (r) {
+      var pv = pvOf(r), stk = (r.stock == null ? null : r.stock), tr = (r.transit == null ? null : r.transit);
+      r._transit = tr;
+      r._avail = (stk == null && tr == null) ? null : ((stk || 0) + (tr || 0));
+      r._turn = (stk != null && pv > 0) ? Math.round(stk / (pv / monthsEff) * 10) / 10 : null;   // 재고 ÷ 월평균판매
+      r._share = (pv != null && totalSales > 0) ? Math.round(pv / totalSales * 1000) / 10 : null;
+    });
+    var cols = baseCols.concat([
+      { key: '_transit', label: '운송중', align: 'right', mute: true },
+      { key: '_avail', label: '가용', align: 'right', mute: true },
+      { key: '_turn', label: '회전월', align: 'right', dec: true },
+      { key: '_share', label: '비중%', align: 'right', mute: true, dec: true }
+    ]);
     var q = ($('slQ').value || '').trim().toLowerCase();
     if (q) rows = rows.filter(function (r) { return String(r.name || '').toLowerCase().indexOf(q) >= 0; });
     $('slHead').innerHTML = '<tr>' + cols.map(function (c) { return '<th' + (c.align === 'left' ? ' class="l"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr>';
@@ -399,7 +418,7 @@
         var txt;
         if (v == null) { txt = '—'; cls += ' zero'; }
         else if (left) txt = c.em ? '<b>' + esc(v) + '</b>' + (r.section === 'long' ? ' <span class="note" style="margin:0">·롱테일</span>' : '') : esc(v);
-        else txt = fmt(v);
+        else txt = c.dec ? fmt1(v) : fmt(v);
         var style = '';
         if (c.mute) style = ' style="color:var(--mute)"';
         if (c.warn && v > 0) { cls = 'num c-over'; }
