@@ -103,7 +103,6 @@ function getSalesId_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
         { key: 'name', label: '모델', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '설치완료', align: 'right' },

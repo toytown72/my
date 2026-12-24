@@ -330,14 +330,28 @@
     });
   }
 
-  /* SKU 세부 — 제품(또는 코드) 클릭 시 그 SKU의 판매·재고·운송중 (전 법인 공통) */
+  /* SKU 세부 — 제품(또는 코드) 클릭 시 그 SKU의 판매·재고·운송중 팝업(전 법인 공통).
+     마크업 의존 없이 JS 로 모달을 만들어, 어떤 배포본에서도 뜨도록 함. */
+  function ensureModal() {
+    var m = document.getElementById('slModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'slModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.42);padding:20px';
+    m.innerHTML = '<div id="slModalCard" style="background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px 24px;box-shadow:0 24px 70px rgba(0,0,0,.32);max-height:88vh;overflow:auto"></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) { if (e.target === m) closeDetail(); });   // 배경 클릭 닫기
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.style.display === 'flex') closeDetail(); });
+    return m;
+  }
+  function closeDetail() { S.model = ''; load(); }
   function renderDetail() {
-    var box = $('slDetail'); if (!box) return;
-    var d = S.data;
-    if (!S.model || !d || !d.table) { box.hidden = true; box.innerHTML = ''; return; }
+    var m = ensureModal(), d = S.data;
+    if (!S.model || !d || !d.table) { m.style.display = 'none'; return; }
     var rows = d.table.rows || [], row = null;
     for (var i = 0; i < rows.length; i++) { if (rows[i].name === S.model) { row = rows[i]; break; } }
-    if (!row) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!row) { m.style.display = 'none'; return; }
+    var nm = { th: '태국', vn: '베트남', us: '미국 방판', usr: '미국 시판', id: '인니' }[d.country] || '';
     var salesVal = row.sales != null ? row.sales : (row.out != null ? row.out : (row.actual != null ? row.actual : null));
     var total = (row.stock == null ? null : row.stock), tr = (row.transit == null ? null : row.transit);
     var onHand = total == null ? null : (total - (tr || 0));
@@ -348,22 +362,24 @@
     }
     var extra = isUsr ? tile('셀인(PSI)', (row.inq == null ? null : row.inq), 'PSI 판매 수량') : '';
     var n = 3 + (extra ? 1 : 0);
-    var stkSub = onHand == null ? (d.country === 'us' ? '수불부 캐시 필요' : '②수불부 캐시 필요')
+    var stkSub = onHand == null ? (noTransit && d.country === 'us' ? '수불부 캐시 필요' : (isUsr ? '실사 미수집' : '②수불부 캐시 필요'))
       : (isUsr ? '실사 스냅샷 기준' : '현재 · 기말(운송중 제외)');
-    box.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px">' +
-        '<div><b style="font-size:15px">' + esc(row.name) + '</b>' +
-          (row.code ? ' <span class="note" style="margin:0;color:var(--mute)">' + esc(row.code) + '</span>' : '') +
-          '<span class="note" style="margin:0 0 0 8px;color:var(--mute)">세부 · ' + esc(d.periodLabel || '') + '</span></div>' +
-        '<button type="button" id="slDetClose" style="border:1px solid var(--line,#D2D2D7);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--mute);font-size:12px">닫기 ✕</button>' +
+    document.getElementById('slModalCard').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">' +
+        '<div><div class="note" style="margin:0;color:var(--mute)">' + esc(nm) + ' · ' + esc(d.periodLabel || '') + ' 세부</div>' +
+          '<div style="font-size:17px;font-weight:700;margin-top:3px">' + esc(row.name) + '</div>' +
+          (row.code ? '<div class="note" style="margin:2px 0 0;color:var(--mute)">코드 ' + esc(row.code) + '</div>' : '') + '</div>' +
+        '<button type="button" id="slDetClose" style="border:1px solid var(--line,#D2D2D7);background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;color:var(--sub,#5B6572);font-size:13px;font-weight:600">닫기 ✕</button>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(' + n + ',1fr);gap:10px">' +
         tile(isUsr ? '셀아웃(판매)' : '판매현황', salesVal, (d.periodLabel || '선택 기간')) +
         extra +
         tile('재고현황', onHand, stkSub, onHand == null) +
         tile('인트랜짓', tr, tr == null ? (noTransit ? '운송중 자료 없음' : '—') : '운송중(수불부)', tr == null) +
-      '</div>';
-    var cb = $('slDetClose'); if (cb) cb.onclick = function () { S.model = ''; load(); };
+      '</div>' +
+      '<div class="note" style="margin:12px 0 0;color:var(--mute)">· 재고현황=기말(운송중 제외) · 인트랜짓=운송중' + (isUsr ? ' · 미국 시판은 실사 재고만(운송중 없음)' : '') + '. 추이 그래프도 이 SKU로 필터돼요.</div>';
+    m.style.display = 'flex';
+    var cb = document.getElementById('slDetClose'); if (cb) cb.onclick = closeDetail;
   }
 
   function renderTable() {

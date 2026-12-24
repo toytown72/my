@@ -148,7 +148,7 @@ function getSalesVn_(filter) {
   var types = {}; (PSI.vnSalesTypes || []).forEach(function (t) { types[t] = 1; });
 
   var perKey = {}; keys.forEach(function (k) { perKey[k] = 0; });
-  var bySku = {}, comByMonth = {}, total = 0, rows = 0;
+  var bySku = {}, codeBySku = {}, comByMonth = {}, total = 0, rows = 0;
   raw.recs.forEach(function (r) {
     if (r.com && r.inst.y) { var mk = salesKeyOf_('m', r.inst.y, r.inst.mo, r.inst.d); comByMonth[mk] = (comByMonth[mk] || 0) + 1; }
     if (salesOnly && !types[r.app]) return;
@@ -156,6 +156,7 @@ function getSalesVn_(filter) {
     var k = salesKeyOf_(unit, r.inst.y, r.inst.mo, r.inst.d);
     if (!keySet[k]) return;
     var sku = r.name || r.code || '(미상)';
+    if (r.code && !codeBySku[sku]) codeBySku[sku] = r.code;
     bySku[sku] = (bySku[sku] || 0) + 1; rows++;
     if (!model || sku === model) { total++; perKey[k] = (perKey[k] || 0) + 1; }
   });
@@ -169,7 +170,7 @@ function getSalesVn_(filter) {
   var latestMt = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
     var nk = tsNorm_(s), st = stock.cached ? latestMm[nk] : null, tr = stock.cached ? latestMt[nk] : null;
-    return { rank: i + 1, name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    return { rank: i + 1, code: codeBySku[s] || '', name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   return {
@@ -183,7 +184,7 @@ function getSalesVn_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
+        { key: 'code', label: '코드', align: 'left', mute: true },
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'sales', label: '판매실적', align: 'right' },
         { key: 'stock', label: '재고', align: 'right', mute: true }
@@ -434,7 +435,6 @@ function getSalesTh_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'sales', label: '판매(순주문)', align: 'right' },
         { key: 'stock', label: '재고', align: 'right', mute: true }

@@ -316,9 +316,8 @@ function getSalesUsDaily_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
-        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'code', label: '자재코드', align: 'left', mute: true },
+        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '일별판매', align: 'right' }
       ],
@@ -398,9 +397,8 @@ function getSalesUs_(filter) {
     trend: { labels: keys, series: series },
     table: {
       cols: [
-        { key: 'rank', label: '#', align: 'right' },
-        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'code', label: '자재코드', align: 'left', mute: true },
+        { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '실적', align: 'right' },
         { key: 'target', label: '목표', align: 'right', mute: true },
