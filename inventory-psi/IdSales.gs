@@ -11,6 +11,12 @@
 
 var ID_HEAD = ['ym', 'period', 'group', 'model', 'verified', 'task', 'complete', 'updatedAt'];
 
+/* 모델명에서 색상 꼬리표 제거 → 기본 모델명. dashboard는 'CHP-5730R GRAY'로 보내지만 수불부엔 'CHP-5730R'만 있어 매칭 실패 → 색상 떼고 재매칭용 */
+function idBaseModel_(s) {
+  var COLORS = /\b(GRAY|GREY|WHITE|BLACK|BEIGE|SILVER|GOLD|BLUE|NAVY|PINK|RED|GREEN|IVORY|BROWN|CHAMPAGNE|MINT|ROSE|CORAL|SKY|LIME|VIOLET|PURPLE|YELLOW|ORANGE|COPPER|BRONZE|TITANIUM|PLATINUM|STEEL|WINE|CREAM|SAND|STONE|CHARCOAL)\b/gi;
+  return String(s || '').replace(COLORS, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /* 시트가 'YYYY-MM' 칸을 Date 로 자동변환해 와도 문자열 키로 되돌림 */
 function idYmStr_(v) {
   if (Object.prototype.toString.call(v) === '[object Date]') {
@@ -85,9 +91,13 @@ function getSalesId_(filter) {
   var idCbm = (stock.cached && stock.codeByModel) || {};
   var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), cd = idCbm[nk] || '';
-    var st = stock.cached ? latestMm[nk] : null;
-    var tr = iilk[nk]; if (tr == null && cd) tr = iilk[tsNorm_(cd)];
+    var nk = tsNorm_(s), cd = idCbm[nk], st = stock.cached ? latestMm[nk] : null, bk = '';
+    if ((cd == null || st == null) && stock.cached) {                 // 색상 변형(GRAY/BEIGE 등) → 색상 떼고 기본 모델명으로 재매칭
+      bk = tsNorm_(idBaseModel_(s));
+      if (bk && bk !== nk) { if (cd == null) cd = idCbm[bk]; if (st == null) st = latestMm[bk]; }
+    }
+    cd = cd || '';
+    var tr = iilk[nk]; if (tr == null && cd) tr = iilk[tsNorm_(cd)]; if (tr == null && bk) tr = iilk[bk];
     return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
