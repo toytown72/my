@@ -1624,8 +1624,11 @@ var MS = (function () {
   function run(fn) { var a = [].slice.call(arguments, 1);
     return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn].apply(null, a); }); }
   function lib() { return window.XLSX ? Promise.resolve() : new Promise(function (ok, no) {
-    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    s.onload = ok; s.onerror = function () { no(new Error('엑셀 라이브러리(cdnjs) 로드 실패')); }; document.head.appendChild(s); }); }
+    // 서식 지원 포크(xlsx-js-style) 우선 — 헤더 색·테두리 쓰기 가능. 실패 시 표준 SheetJS로 폴백(서식만 생략, 읽기·쓰기 동일).
+    function load(src, next) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = next; document.head.appendChild(s); }
+    load('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js', function () {
+      load('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', function () { no(new Error('엑셀 라이브러리 로드 실패')); });
+    }); }); }
   function b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   function book(u8, country) {
     var wb = XLSX.read(u8, { type: 'array' });
@@ -1801,6 +1804,28 @@ var MS = (function () {
     $('msXls').disabled = !rows.length; S.cur = rows;
   }
 
+  /* 다운로드 서식: 헤더 파란 줄(흰 굵은 글씨) + 전 셀 얇은 테두리. xlsx-js-style일 때만 반영, 표준 SheetJS면 무시됨(에러 없음). */
+  function styleMaster_(ws, fobCol) {
+    if (!ws['!ref']) return;
+    var rng = XLSX.utils.decode_range(ws['!ref']);
+    var thin = { style: 'thin', color: { rgb: 'D0D7E2' } };
+    var border = { top: thin, bottom: thin, left: thin, right: thin };
+    for (var R = rng.s.r; R <= rng.e.r; R++) {
+      for (var C = rng.s.c; C <= rng.e.c; C++) {
+        var ref = XLSX.utils.encode_cell({ r: R, c: C });
+        var cell = ws[ref]; if (!cell) cell = ws[ref] = { t: 's', v: '' };   // 빈 칸도 테두리가 보이게
+        var head = R === 0;
+        cell.s = {
+          border: border,
+          alignment: { vertical: 'center', horizontal: head ? 'center' : (C === fobCol ? 'right' : 'left'), wrapText: false },
+          font: head ? { bold: true, sz: 10, color: { rgb: 'FFFFFF' } } : { sz: 10 }
+        };
+        if (head) cell.s.fill = { patternType: 'solid', fgColor: { rgb: '1F6FEB' } };
+      }
+    }
+    ws['!rows'] = [{ hpt: 22 }];            // 헤더 줄 높이
+  }
+
   $('msXls').addEventListener('click', function () {
     if (!window.XLSX) { lib().then(function () { $('msXls').click(); }).catch(function (e) { msg(e.message || String(e), true); }); return; }   // 통합 마스터로 읽으면 엑셀 라이브러리를 아직 안 불렀음
     var rows = S.cur || []; if (!rows.length) return;
@@ -1816,6 +1841,7 @@ var MS = (function () {
     }));
     var ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [6, 11, 8, 10, 14, 36, 32, 9, 9, 16, 18, 40].concat(pcs.map(function () { return 12; })).concat(ph.map(function () { return 11; })).map(function (w) { return { wch: w }; });
+    styleMaster_(ws, 7);   // 헤더 파란 줄 + 칸마다 테두리 (FOB 열=index 7 우측정렬)
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '자재마스터');
     var tag = [S.ctry, $('msC1').value, $('msC2').value, $('msC3').value, S.stat && STL[S.stat]].filter(Boolean).join('_');
     XLSX.writeFile(wb, '자재마스터_' + tag + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.xlsx');
