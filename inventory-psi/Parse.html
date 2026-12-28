@@ -103,8 +103,20 @@ var P = (function () {
     if (channel && c.ch < 0) throw new Error('방판/시판 구분 열을 찾지 못했어요.');
     var amtCol = c.amt >= 0 ? c.amt : c.endAmt, amtIncIt = c.amt >= 0;
 
-    var outC = c.out < 0 ? [] : [0, 1, 2, 3, 4, 5].map(function (k) { return c.out + k; }).filter(function (k) { return k < w; });
-    var outM = outC.map(function (k) { return lastMon(hdr[k]); });
+    // 영문 신양식 출고: '고객/주문출고' 대신 'Delivery (Qty)' 밑 Installation/Scrap/Others/Total (월별 아님, 당월 카테고리)
+    //   → 판매실적 = Installation(설치)만, 당월 한 열로 집계 (인니 판매 기준 = 설치완료). 당월 ym 은 머리글의 첫 월 표기.
+    var engOutYm = null;
+    if (c.out < 0 && find(/Delivery\s*\(\s*Qty/i) >= 0) {
+      var instCol = find(/Installation/i);
+      if (instCol >= 0) { c.out = instCol; for (var mk = 0; mk < w && !engOutYm; mk++) engOutYm = lastMon(hdr[mk]); }
+    }
+
+    var outC, outM;
+    if (engOutYm) { outC = [c.out]; outM = [engOutYm]; }                 // 영문: 당월 Installation 한 열
+    else {
+      outC = c.out < 0 ? [] : [0, 1, 2, 3, 4, 5].map(function (k) { return c.out + k; }).filter(function (k) { return k < w; });
+      outM = outC.map(function (k) { return lastMon(hdr[k]); });
+    }
     var planC = c.plan < 0 ? [] : [0, 1, 2].map(function (k) { return c.plan + k; }).filter(function (k) { return k < w; });
     var planM = planC.map(function (k) { return lastMon(hdr[k]); });
     // 월 표기가 일부만 있으면 앞뒤로 채움

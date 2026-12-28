@@ -11,7 +11,7 @@
  */
 var PSI = {
   root: '12aO9tFGpglt-Hz2i0kHcsEiK1ENG56O1',   // 04.1. 해외법인 재고수불 (하위: "YY년 M월 법인 수불자료")
-  parser: 'v3',                                 // Parse.html 계산 방식이 바뀌면 올림 → 캐시 자동 재작성 (v3: 인니 영문 신양식 Beginning Stock·Received(Qty) Total 인식)
+  parser: 'v4',                                 // Parse.html 계산 방식이 바뀌면 올림 → 캐시 자동 재작성 (v4: 영문 신양식 출고=Delivery(Qty)Installation 당월 집계 / v3: Beginning Stock·Received(Qty) Total 인식)
   /* 금액은 모두 원화(백만원)로 표시.
    *   1순위: 수불부 '재고현황' 시트의 원화 총재고(백만원) ÷ 상세 수불부 현지통화 총액 → 그 달 환율
    *   2순위: 아래 fx (현지통화 1단위 = 원)  ← 시트가 없거나, 1순위 값이 fx 와 30% 이상 다를 때
