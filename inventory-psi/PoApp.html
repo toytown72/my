@@ -287,7 +287,7 @@
     var over = (d.rows || []).filter(function (r) { return r.verdict === '과다'; }).map(function (r) {
       return '• ' + r.code + ' ' + (r.desc || r.name) + ' : PO ' + fmt(r.qty) + '대, 입고 후 예상 회전월 ' + f1(r.proj) + '개월 (필달 목표 ' + r.target + ')';
     });
-    return ym + ' 수불부 기준 PO 적정성 점검 결과입니다. (PO 발행 → 2개월 뒤 입고 가정, 목표=2027 필달)\n'
+    return ym + ' 수불부 기준 PO 적정성 점검 결과입니다. (PO 발행 → ' + (d.lag || 2) + '개월 뒤 입고 가정, 목표=2027 필달)\n'
       + '· PO 품목 ' + fmt(s.items) + '건 / 수량 ' + fmt(s.qty) + '대\n'
       + '· 과다 ' + fmt(s.over) + '건 · 부족 ' + fmt(s.under) + '건 · 운송중 ' + fmt(s.intransit) + '대 · 펜딩PO ' + fmt(s.pending) + '대\n'
       + (over.length ? '\n[과다발주 품목]\n' + over.join('\n') + '\n' : '')

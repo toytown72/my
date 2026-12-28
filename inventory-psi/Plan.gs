@@ -159,7 +159,7 @@ function getPoPropose(corp, opts) {
   if (led.error) { warn = led.error + ' — 수요(실판매)·현재고는 비워 둬요.'; led = { map: {}, name: '', ym: '', url: '' }; }
   var flow = poFlowMaps_(c.flowCorp);
   var fillKey = c.fillKey || corp;
-  var lag = (PSI.po && PSI.po.inboundLag) || 2;
+  var lag = (c.lead != null ? +c.lead : (PSI.po && PSI.po.inboundLag) || 2);   // 법인 리드(미국=3) 우선, 없으면 전역 입고지연
   var now = new Date(), m0 = now.getMonth() + 1, m2 = ((m0 - 1 + lag) % 12) + 1;
   var set = getPoSvc(), cv = (set.cv != null) ? +set.cv : 0.3;
   var cont = set.cont || { mode: 'plt', plt40: 20, plt20: 10, cbm40: 60, cbm20: 28 };
@@ -195,7 +195,7 @@ function getPoPropose(corp, opts) {
     var pend = poFlowGet_(flow.pending, code, model, model) || 0;
     var t = resolveFillTarget_(fillKey, cat, m2);
     var svcPct = (set.svc && set.svc[grp] != null) ? +set.svc[grp] : poSvcDefault_(grp, cat);
-    var leadM = (set.lead && set.lead[grp] != null) ? +set.lead[grp] : poLeadDefault_(grp, cat);
+    var leadM = (set.lead && set.lead[grp] != null) ? +set.lead[grp] : (c.lead != null ? +c.lead : poLeadDefault_(grp, cat));
 
     var dLive = l ? l.monthly : null;
     var dSell = s ? (s.tot / (s.n || 12)) : null;

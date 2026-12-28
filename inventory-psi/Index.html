@@ -427,7 +427,7 @@
   <div class="status" id="poStatus"><span id="poStatusText">불러오는 중…</span></div>
   <section class="summary">
     <div class="head"><div><div class="eyebrow" id="poEyebrow">PO검증 · 태국</div><h2>PO 적정성 (과다발주 점검)</h2>
-      <p class="desc">PO 메일 첨부를 읽어, PO 입고(2개월 뒤) 후 예상 회전월이 <b>2027 필달 목표</b>를 넘으면 과다로 봐요. <span id="poLedger" class="note"></span></p></div></div>
+      <p class="desc">PO 메일 첨부를 읽어, PO 입고(리드타임 뒤 · 기본 2개월, 미국 3개월) 후 예상 회전월이 <b>2027 필달 목표</b>를 넘으면 과다로 봐요. <span id="poLedger" class="note"></span></p></div></div>
     <div class="tiles" id="poTiles" style="grid-template-columns:repeat(4,1fr)"></div>
   </section>
   <section class="card" id="poExport">
@@ -443,14 +443,14 @@
   </section>
   <section class="card">
     <div class="head"><div><div class="eyebrow">SKU</div><h2>품목별 판정 · 재고 전개</h2>
-      <p class="desc">예상 회전월 = 다다음달(이번 PO 입고 후) 재고 ÷ 월판매. 목표 뒤 <b>*</b>는 기본값 적용.</p></div>
+      <p class="desc">예상 회전월 = 입고달(이번 PO 입고 후) 재고 ÷ 월판매. 목표 뒤 <b>*</b>는 기본값 적용.</p></div>
       <span class="note" id="poCount" style="margin:0"></span></div>
     <div class="scroll skus"><table><thead id="poHead"></thead><tbody id="poRows"></tbody></table></div>
   </section>
   <section class="card"><details class="diag"><summary>PO검증 기준</summary><div class="mt note" style="color:var(--ink);font-size:13px">
-    · <b>재고 전개</b> — 이번달 = 현재고(수불부 기말+인트랜짓) / 다음달 = −월판매 +운송중 / 다다음달 = −월판매 +펜딩PO +이번 PO.<br>
-    · <b>월판매</b> = 수불부 출고 6개월 평균. <b>PO 발행 → 2개월 뒤 입고</b>로 가정.<br>
-    · <b>예상 회전월</b> = 다다음달(이번 PO 입고 후) 재고 ÷ 월판매. <b>과다</b> = 목표 초과 / <b>부족</b> = 1.0 미만.<br>
+    · <b>재고 전개</b> — 현재고(수불부 기말+인트랜짓)에서 입고달까지 매월 −월판매(1개월째 운송중 도착), 입고달에 +펜딩PO +이번 PO.<br>
+    · <b>월판매</b> = 수불부 출고 6개월 평균. <b>PO 발행 → 리드타임 뒤 입고</b>(기본 2개월, 미국 3개월)로 가정.<br>
+    · <b>예상 회전월</b> = 입고달(이번 PO 입고 후) 재고 ÷ 월판매. <b>과다</b> = 목표 초과 / <b>부족</b> = 1.0 미만.<br>
     · <b>목표</b> = 2027 <b>필달P</b> 재고회전개월(제품 / 부품·필터, 법인×그 달). 출처: 27년 재고계획(필달값복사).xlsx.<br>
     · <b>운송중</b>(이미 선적·미도착) / <b>펜딩PO</b>(발행했으나 미선적) = 수출현황 앱 요약 시트(법인_운송중_요약 / 법인_펜딩PO_요약).<br>
     · 데이터: 법인 PO 메일 첨부 + 재고·PSI 수불부 캐시(해당 법인을 한 번 열어야 함). <b>태국·인니</b>는 메일 자동, <b>베트남</b>은 메일 설정 후 활성.<br>
@@ -486,7 +486,7 @@
   </section>
   <section class="card"><details class="diag"><summary>PO 제시 기준</summary><div class="mt note" style="color:var(--ink);font-size:13px">
     · <b>목표재고(S)</b> = max(필달 목표회전월, 보호기간) × 월수요 + 안전재고(Z·√보호기간·변동계수).<br>
-    · <b>보호기간</b> = PO주기(1개월) + 리드타임(정수기·필터=6, 그 외=2개월, 조정 가능).<br>
+    · <b>보호기간</b> = PO주기(1개월) + 리드타임(정수기·필터=6, 그 외=2개월, 미국=3개월, 조정 가능).<br>
     · <b>제시 PO</b> = max(0, 목표재고 − (현재고 + 운송중 + 펜딩PO)).<br>
     · <b>월수요</b> — <b>실판매</b>(수불부 6개월 평균 출고) / <b>판매계획</b>·<b>구매계획</b>(27년 재고계획 마스터, 월평균).<br>
     · <b>목표회전월</b> = 2027 필달P(제품 / 부품·필터, 법인×월). <b>재고안전도</b> = 안전재고 다이얼(높을수록 결품↓·재고↑).<br>

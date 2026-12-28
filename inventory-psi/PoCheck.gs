@@ -130,13 +130,13 @@ function getPoJudge(corp, rows) {
   if (led.error) { warn = led.error + ' — PO 품목은 표시하되 재고·회전월은 비워 둬요(수불부 없음).'; led = { map: {}, name: '', ym: '', url: '' }; }
   var flow = poFlowMaps_(c.flowCorp);
   var fillKey = c.fillKey || corp;
-  var lag = (PSI.po && PSI.po.inboundLag) || 2;
+  var lag = (c.lead != null ? +c.lead : (PSI.po && PSI.po.inboundLag) || 2);   // 법인 리드(미국=3) 우선
 
-  // 이번달(m0)·다음달(m1)·다다음달(m2) 월번호(1~12). 판정 목표 = 이번 PO 입고달(m2)의 필달 회전월.
+  // 현재고(m0) · 입고 직전달(m1) · 이번 PO 입고달(m2=당월+리드). 판정 목표 = 입고달(m2)의 필달 회전월.
   var now = new Date();
   var m0 = now.getMonth() + 1;
   var mAt = function (add) { return ((m0 - 1 + add) % 12 + 12) % 12 + 1; };
-  var m1n = mAt(1), m2n = mAt(lag);   // 다다음달 = 이번 PO 입고달
+  var m1n = mAt(Math.max(1, lag - 1)), m2n = mAt(lag);   // 입고달 = 당월 + 리드
 
   var out = [], sum = { items: 0, qty: 0, over: 0, under: 0, nosale: 0, matched: 0, fillHit: 0, intransit: 0, pending: 0 };
   rows.forEach(function (r) {
@@ -149,11 +149,21 @@ function getPoJudge(corp, rows) {
     var intr = poFlowGet_(flow.intransit, code, desc, name);
     var pend = poFlowGet_(flow.pending, code, desc, name);
 
-    // 재고 전개: 이번달=현재고 / 다음달=−월판매+운송중 / 다다음달=−월판매+펜딩PO+이번PO
+    // 재고 전개(리드 개월만큼): 매월 −월판매, 1개월째 운송중 도착, 입고달(lag개월째) 펜딩PO+이번PO 도착.
+    // s1=입고 직전달, s2=입고달. 리드=2면 기존(당월/다음달/다다음달)과 동일.
     var mo = (monthly > 0) ? monthly : 0;
     var s0 = (stock == null) ? null : stock;
-    var s1 = (s0 == null) ? null : (s0 - mo + intr);
-    var s2 = (s1 == null) ? null : (s1 - mo + pend + qty);
+    var s1 = s0, s2 = s0;
+    if (s0 == null) { s1 = null; s2 = null; }
+    else {
+      var sWalk = s0;
+      for (var st = 1; st <= lag; st++) {
+        sWalk = sWalk - mo + (st === 1 ? intr : 0) + (st === lag ? (pend + qty) : 0);
+        if (st === lag - 1) s1 = sWalk;
+        if (st === lag) s2 = sWalk;
+      }
+      if (lag <= 1) s1 = s0;
+    }
     var cur = (monthly > 0 && s0 != null) ? s0 / monthly : null;
     var proj = (monthly > 0 && s2 != null) ? s2 / monthly : null;   // 이번 PO 입고 후 예상 회전월
 
@@ -191,7 +201,7 @@ function getPoJudge(corp, rows) {
   });
   return {
     corp: corp, ledger: { name: led.name, ym: led.ym, url: led.url }, warn: warn,
-    months: { m0: m0, m1: m1n, m2: m2n }, flowAsOf: flow.asOf,
+    months: { m0: m0, m1: m1n, m2: m2n }, lag: lag, flowAsOf: flow.asOf,
     summary: sum, rows: out
   };
 }
@@ -221,7 +231,7 @@ function poReason_(verdict, r) {
   var t = r.target, proj = r.proj, monthly = r.monthly, s2 = r.s2;
   var tgt = t + (/기본값/.test(r.src || '') ? '(기본값)' : '');
   var flow = (r.intr ? ' +운송중 ' + Math.round(r.intr) : '') + (r.pend ? ' +펜딩PO ' + Math.round(r.pend) : '');
-  var base = '다다음달(이번 PO 입고 후) 재고 ' + Math.round(s2 || 0) + ' ÷ 월판매 ' + poF1_(monthly) + flow + '.';
+  var base = '입고달(이번 PO 입고 후) 재고 ' + Math.round(s2 || 0) + ' ÷ 월판매 ' + poF1_(monthly) + flow + '.';
   if (verdict === '과다')
     return '예상 회전월 ' + poF1_(proj) + '개월 > 목표 ' + tgt + '개월 (초과 ' + poF1_(proj - t) + '개월). ' + base;
   if (verdict === '부족')

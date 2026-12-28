@@ -100,7 +100,7 @@ var PSI = {
       '태국':   { sender: 't1604065@partner.coway.com', subject: '정기 PO', ledgerCorp: '태국',       fillKey: '태국',   flowCorp: '태국' },
       '인니':   { sender: 'syahrul.karim@coway.id', subject: 'PO Submission', ledgerCorp: '인도네시아', fillKey: '인니',   flowCorp: '인도네시아' },  // Syahrul Karim, 매월 제목 "PO Submission Dec'26" 형식 → 'PO Submission' 로 검색
       '베트남': { sender: 'hoant@cowayvina.com.vn', subject: 'COWAY', ledgerCorp: '베트남',     fillKey: '베트남', flowCorp: '베트남' },  // Nguyễn Thị Hoa. 제목 예 "...PURCHASE ORDER_FOR COWAY VINA_2ND_..." — 밑줄로 붙어 'PURCHASE ORDER'론 안 잡혀서 공백 토큰 COWAY 로 검색(PO 메일만 매칭 확인)
-      '미국':   { sender: '', subject: '', ledgerCorp: '미국 방판',  fillKey: '미국',   flowCorp: '미국' }       // PO 메일 미설정 — [⬆ 엑셀 첨부]로 직접 올려 검증. 수불부·필달 없으면 품목만 표시(기본 목표)
+      '미국':   { sender: '', subject: '', ledgerCorp: '미국 방판',  fillKey: '미국',   flowCorp: '미국', lead: 3 }  // PO 메일 미설정 — [⬆ 엑셀 첨부]로 직접 올려 검증. 우리가 PO 발행, 리드타임 3개월(입고·보호기간). 수불부·필달 없으면 품목만 표시(기본 목표)
     },
     // 펜딩PO(발행했으나 미선적) 요약 — 수출현황 앱 exportThPendingPo() 가 운송중과 같은 컨테이너 시트에 생성.
     pendingTab: '법인_펜딩PO_요약'       // sheetId 는 PSI.thIntransit.sheetId 재사용
