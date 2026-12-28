@@ -1,7 +1,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null, incOnly: false };
+  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null, incOnly: false, incSrc: '', incUnmatched: 0 };
   function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -17,7 +17,7 @@
     $('popCtl').hidden = tab !== 'pop';
     if (tab !== 'pop') return;
     var h = window.__poHandoff;
-    if (h) { window.__poHandoff = null; P.incoming = (h.incoming && Object.keys(h.incoming).length) ? h.incoming : null; if (h.corp) P.corp = h.corp; }
+    if (h) { window.__poHandoff = null; P.incoming = (h.incoming && Object.keys(h.incoming).length) ? h.incoming : null; P.incSrc = P.incoming ? 'PO검증 들어온 PO' : ''; P.incUnmatched = 0; if (h.corp) P.corp = h.corp; }
     if (!P.loaded) { P.loaded = true; firstOpen(); }
     else if (h) { if ($('popCorp')) $('popCorp').value = P.corp; load(); }
   });
@@ -32,7 +32,8 @@
     }).catch(function () { load(); });
   }
 
-  $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; P.incoming = null; P.incOnly = false; if ($('popIncOnly')) $('popIncOnly').checked = false; load(); };
+  function clearInc(reload) { P.incoming = null; P.incOnly = false; P.incSrc = ''; P.incUnmatched = 0; if ($('popIncOnly')) $('popIncOnly').checked = false; setUpState(); if (reload) load(); }
+  $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; clearInc(false); load(); };
   $('popReload').onclick = load;
   $('popQ').addEventListener('input', renderTable);
   if ($('popIncOnly')) $('popIncOnly').addEventListener('change', function () { P.incOnly = this.checked; renderTable(); });
@@ -63,13 +64,14 @@
       if (seq !== P.seq) return;
       if (!d || d.error) { fail((d && d.error) || '데이터 없음'); return; }
       P.data = d;
+      if (P.incoming) P.incUnmatched = countUnmatched(d.rows || []);
       if ($('popIncWrap')) { $('popIncWrap').hidden = !P.incoming; if (!P.incoming) { P.incOnly = false; if ($('popIncOnly')) $('popIncOnly').checked = false; } }
       var ok = [];
       if (d.ledger && d.ledger.ym) ok.push('수불부 ' + d.ledger.ym);
       if (d.flowAsOf) ok.push('운송중 ' + d.flowAsOf);
       $('popLedger').textContent = ok.join(' · ');
       var msgs = [d.warn, d.planErr].filter(Boolean).join(' · ');
-      var incNote = P.incoming ? ' · 🔁 PO검증 들어온 PO ' + Object.keys(P.incoming).length + '건과 비교 중' : '';
+      var incNote = P.incoming ? ' · 🔁 ' + (P.incSrc || '들어온 PO') + ' ' + Object.keys(P.incoming).length + '건과 비교 중' + (P.incUnmatched ? ' (미매칭 ' + P.incUnmatched + ')' : '') : '';
       if (msgs) { $('popStatus').classList.add('err'); $('popStatusText').textContent = msgs + incNote; }
       else $('popStatusText').textContent = (d.summary.items || 0) + '개 품목 · 입고달 기준 ' + d.months.m2 + '월' + incNote;
       renderTiles(); renderTable();
@@ -196,5 +198,97 @@
       closeSvc(); load();
     }).catch(function (e) { $('popSvcSave').disabled = false; $('popSvcSave').textContent = '저장'; alert('저장 실패: ' + e.message); });
   }
+
+  /* ───────── 받은 PO 파일 업로드 → 제시 PO와 비교 ───────── */
+  var CODE_RE = /^\d{5,18}(?:_[A-Za-z0-9]+)?$/;
+  function pnum(v) { if (v == null) return 0; if (typeof v === 'number') return isFinite(v) ? v : 0; var s = String(v).replace(/[,\s%]/g, ''); if (s === '' || s === '-') return 0; var n = +s; return isNaN(n) ? 0 : n; }
+  function countUnmatched(rows) {
+    if (!P.incoming) return 0;
+    var have = {}; rows.forEach(function (r) { have[norm(r.code)] = 1; if (r.model) have[norm(r.model)] = 1; });
+    var n = 0; Object.keys(P.incoming).forEach(function (k) { if (!have[k]) n++; }); return n;
+  }
+  function setUpState() {
+    var up = P.incoming && P.incSrc && P.incSrc.indexOf('업로드') === 0;
+    if ($('popUpClear')) $('popUpClear').hidden = !P.incoming;
+    if ($('popUpMsg')) $('popUpMsg').textContent = up ? ('📎 ' + P.incSrc + ' · ' + Object.keys(P.incoming).length + '건' + (P.incUnmatched ? ' (미매칭 ' + P.incUnmatched + ')' : '')) : '';
+  }
+  function loadLib(cond, src, errmsg) {
+    return cond() ? Promise.resolve() : new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = src;
+      s.onload = function () { ok(); }; s.onerror = function () { no(new Error(errmsg)); };
+      document.head.appendChild(s);
+    });
+  }
+  function loadXlsxLib() { return loadLib(function () { return window.XLSX; }, 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', '엑셀 라이브러리를 불러오지 못했어요(사내망 확인).'); }
+  function loadPdfLib() {
+    return loadLib(function () { return window.pdfjsLib; }, 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'PDF 라이브러리를 불러오지 못했어요(사내망 확인).')
+      .then(function () { if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; });
+  }
+  /** 받은 PO 엑셀(태국·베트남·인니·미국방판 공통 PURCHASE ORDER 양식) → {code: qty} */
+  function parsePoXlsx(ab) {
+    var wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
+    var inc = {}, used = [];
+    wb.SheetNames.forEach(function (sn) {
+      var A = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: true });
+      var hi = -1, cj = -1, qj = -1;
+      for (var i = 0; i < Math.min(A.length, 15) && hi < 0; i++) {
+        var c = -1, q = -1;
+        for (var j = 0; j < A[i].length; j++) {
+          var t = String(A[i][j] == null ? '' : A[i][j]).replace(/\s+/g, ' ').trim();
+          if (c < 0 && /item\s*code|sap\s*code|자재\s*코드|^code$/i.test(t)) c = j;
+          if (q < 0 && /quantity|^qty\b|^qty$/i.test(t)) q = j;
+        }
+        if (c >= 0 && q >= 0) { hi = i; cj = c; qj = q; }
+      }
+      if (hi < 0) return;                       // PO 표가 없는 시트(Forecast·PSI·list code 등)는 건너뜀
+      used.push(sn);
+      for (var r = hi + 1; r < A.length; r++) {
+        var raw = String(A[r][cj] == null ? '' : A[r][cj]).replace(/\s+/g, ' ').trim();
+        if (!CODE_RE.test(raw)) continue;        // 섹션 머리글·소계·합계 행 제외
+        var base = norm(raw.replace(/_.*$/, '')), q2 = pnum(A[r][qj]);
+        if (!base) continue;
+        inc[base] = (inc[base] || 0) + q2;
+      }
+    });
+    return { inc: inc, sheets: used };
+  }
+  /** 받은 PO PDF(미국시판 PURCHASE ORDER) → {code: qty}  (일반 + 1% FOC 라인 합산) */
+  function parsePoPdf(ab) {
+    return loadPdfLib().then(function () {
+      return pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise;
+    }).then(function (pdf) {
+      var jobs = [];
+      for (var p = 1; p <= pdf.numPages; p++) jobs.push(pdf.getPage(p).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { return tc.items.map(function (it) { return it.str; }).join(' '); }));
+      return Promise.all(jobs);
+    }).then(function (pages) {
+      var txt = pages.join(' \n '), inc = {}, m, re = /(\d{6})\s+.+?\s+([\d,]+)\s+(?:\$|FREE)/g;
+      while ((m = re.exec(txt))) { var c = norm(m[1]), q = pnum(m[2]); if (c) inc[c] = (inc[c] || 0) + q; }
+      return { inc: inc, sheets: [] };
+    });
+  }
+  function applyIncoming(res, label) {
+    var keys = Object.keys(res.inc || {});
+    if (!keys.length) { if ($('popUpMsg')) $('popUpMsg').textContent = '파일에서 자재코드·수량을 찾지 못했어요. 올바른 PO 파일인지 확인해 주세요.'; return; }
+    P.incoming = res.inc; P.incSrc = '업로드 ' + label; P.incOnly = true;
+    if ($('popIncOnly')) $('popIncOnly').checked = true;
+    if ($('popIncWrap')) $('popIncWrap').hidden = false;
+    setUpState();
+    load();                                      // 비교 열 포함해 다시 그림
+  }
+  if ($('popUpBtn')) $('popUpBtn').onclick = function () { $('popPoFile').value = ''; $('popPoFile').click(); };
+  if ($('popUpClear')) $('popUpClear').onclick = function () { clearInc(true); };
+  if ($('popPoFile')) $('popPoFile').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var isPdf = /\.pdf$/i.test(f.name);
+    if ($('popUpMsg')) $('popUpMsg').textContent = '📎 ' + f.name + ' 읽는 중…';
+    var fr = new FileReader();
+    fr.onload = function () {
+      (isPdf ? parsePoPdf(fr.result) : loadXlsxLib().then(function () { return parsePoXlsx(fr.result); }))
+        .then(function (res) { applyIncoming(res, f.name); })
+        .catch(function (e) { if ($('popUpMsg')) $('popUpMsg').textContent = '읽기 실패: ' + (e.message || e); });
+    };
+    fr.onerror = function () { if ($('popUpMsg')) $('popUpMsg').textContent = '파일을 읽지 못했어요.'; };
+    fr.readAsArrayBuffer(f);
+  };
 })();
 </script>
