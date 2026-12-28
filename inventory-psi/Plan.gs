@@ -169,6 +169,12 @@ function getPoPropose(corp, opts) {
   var buy = bases.indexOf('buy') >= 0 ? planRead_(corp, '구매') : { map: {} };
   var planErr = [sell.err, buy.err].filter(Boolean).join(' / ');
 
+  // 성수기 가중치: 발주 입고달(m2)이 많이 팔리는 달이면 수요를 그 계절지수로 키운다.
+  var season = opts.season ? getSeasonality(corp) : null;
+  var seasonOn = !!(season && !season.error && season.idxProd);
+  var sfProd = seasonOn ? (season.idxProd[m2 - 1] || 1) : 1;
+  var sfPf = seasonOn ? (season.idxPf[m2 - 1] || 1) : 1;
+
   var keys = {};
   Object.keys(led.map).forEach(function (k) { keys[k] = 1; });
   Object.keys(sell.map || {}).forEach(function (k) { keys[k] = 1; });
@@ -192,10 +198,12 @@ function getPoPropose(corp, opts) {
     var dSell = s ? (s.tot / (s.n || 12)) : null;
     var dBuy = b ? (b.tot / (b.n || 12)) : null;
 
+    var sf = seasonOn ? (cat === 'filter' ? sfPf : sfProd) : 1;
     function po(d) {
       if (!(d > 0) || stock == null) return null;
+      var dw = d * sf;                                  // 성수기 가중 수요
       var protect = 1 + leadM;
-      var S = Math.max(t.target, protect) * d + poZ_(svcPct) * d * Math.sqrt(protect) * cv;
+      var S = Math.max(t.target, protect) * dw + poZ_(svcPct) * dw * Math.sqrt(protect) * cv;
       return Math.max(0, Math.round(S - (stock + intr + pend)));
     }
     if (opts.cat === 'prod' && cat !== 'product') return;
@@ -205,7 +213,7 @@ function getPoPropose(corp, opts) {
     var row = {
       code: code, model: model, cat: cat, grp: grp,
       stock: stock == null ? null : Math.round(stock), intransit: intr, pending: pend,
-      turn: t.target, turnSrc: t.source, svc: svcPct, lead: leadM,
+      turn: t.target, turnSrc: t.source, svc: svcPct, lead: leadM, season: sf,
       dLive: dLive == null ? null : Math.round(dLive * 10) / 10,
       dSell: dSell == null ? null : Math.round(dSell),
       dBuy: dBuy == null ? null : Math.round(dBuy),
@@ -240,7 +248,8 @@ function getPoPropose(corp, opts) {
     corp: corp, warn: warn, planErr: planErr, bases: bases, months: { m0: m0, m2: m2 },
     flowAsOf: flow.asOf, ledger: { name: led.name, ym: led.ym, url: led.url },
     sellTab: sell.tab || '', buyTab: buy.tab || '', set: set, summary: sum, rows: rows,
-    packErr: pack.err || ''
+    packErr: pack.err || '',
+    season: seasonOn ? { on: true, m2: m2, sfProd: sfProd, sfPf: sfPf, peaks: season.peaks, idxProd: season.idxProd, idxPf: season.idxPf, ach: season.ach, topByPeak: season.topByPeak, from: season.from, to: season.to, nMonths: season.nMonths } : (opts.season ? { on: false, err: (season && season.error) || '성수기 데이터 없음' } : null)
   };
 }
 

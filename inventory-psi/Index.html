@@ -255,6 +255,7 @@
       <select id="popCorp" aria-label="법인"></select>
       <div class="seg" id="popBasis" title="수요 기준(복수 선택)"><button data-b="live" class="on">실판매</button><button data-b="sell" class="on">판매계획</button><button data-b="buy">구매계획</button></div>
       <div class="seg" id="popCat"><button data-c="all" class="on">전체</button><button data-c="prod">제품</button><button data-c="part">부품</button></div>
+      <label title="전법인 수불부의 많이 팔리는 달(성수기)에 발주 입고달이 걸리면 그 계절지수만큼 수요를 키워 제시" style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px"><input type="checkbox" id="popSeason"> 성수기 가중치</label>
       <label id="popIncWrap" hidden style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px"><input type="checkbox" id="popIncOnly"> 들어온 PO만</label>
       <input type="search" id="popQ" placeholder="자재코드 · 모델 검색">
       <button id="popSvcBtn" title="서비스수준·리드타임 설정">⚙ 서비스수준</button>
@@ -474,6 +475,7 @@
       <p class="desc">목표재고(필달 회전월 × 월수요 + 안전재고) − 가용재고(현재고 + 운송중 + 펜딩PO) = <b>제시 PO</b>. 수요 기준을 <b>실판매·판매계획·구매계획</b> 중 골라 같이 봐요. 법인을 고르고 <b>📎 PO 업로드</b>로 받은 PO 엑셀(태국·베트남·인니·미국방판)·PDF(미국시판)를 올리면 <b>들어온 PO</b> 열로 제시 PO와 차이를 비교해요. <span id="popLedger" class="note"></span></p></div></div>
     <div class="tiles" id="popTiles" style="grid-template-columns:repeat(4,1fr)"></div>
     <div id="popCont" class="note" style="margin-top:10px;font-size:14px;color:var(--ink)"></div>
+    <div id="popSeasonNote" class="note" style="margin-top:8px;font-size:13px;color:var(--ink)" hidden></div>
   </section>
   <section class="card">
     <div class="head"><div><div class="eyebrow">SKU</div><h2>모델별 제시 PO</h2>
@@ -518,11 +520,14 @@
     #panel-fcst .catchip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:#EEF1F5;color:var(--sub)}
     #panel-fcst table .mono{font-variant-numeric:tabular-nums;font-size:12.5px}
     #panel-fcst td.num,#panel-fcst th{white-space:nowrap}
+    #panel-fcst th.grp,#panel-fcst td.grp{padding-left:13px;padding-right:13px;text-align:right}
+    #panel-fcst thead th{vertical-align:bottom}
+    #panel-fcst thead tr:first-child th[colspan]{text-align:center;color:var(--sub);font-size:12px;background:#F7F9FB}
   </style>
   <div class="status" id="fcstStatus"><span id="fcstStatusText">법인 FCST를 올려 검증하세요.</span></div>
   <section class="summary">
     <div class="head"><div><div class="eyebrow" id="fcstEyebrow">FCST검증 · 태국</div><h2>FCST 회전율 검증 · 제시 PO</h2>
-      <p class="desc">법인이 보낸 FCST(제품·부품·필터)를 <b>📎 FCST 업로드</b>로 올리면, 품목별 <b>법인 회전월</b>을 <b>2027 필달P 목표 회전월</b>과 비교해 <b>과다·부족·적정</b>으로 판정하고, 목표 회전월로 역산한 <b>우리 제시 PO(당월)</b>와 법인 PO의 차이를 보여줘요. 세 파일을 함께 올려도 되고, 전체/제품/부품/필터로 나눠 봐요.</p></div></div>
+      <p class="desc">법인이 보낸 FCST(제품·부품·필터)를 <b>📎 FCST 업로드</b>로 올리면, 품목별 <b>법인 회전월</b>을 <b>당월+향후 3개월</b> 월별로 펼쳐 <b>2027 필달P 목표</b>와 비교(과다·부족·적정)하고, 그 뒤에 목표 회전월로 재고를 끌고 가는 <b>월별 제시 FCST(PO)</b>를 법인 PO와 나란히 보여줘요. 세 파일을 함께 올려도 되고, 전체/제품/부품/필터로 나눠 봐요.</p></div></div>
     <div class="tiles" id="fcstTiles" style="grid-template-columns:repeat(4,1fr)"></div>
   </section>
   <section class="card">
@@ -535,8 +540,8 @@
     · <b>목표 회전월</b> = 2027 필달P(제품 / 부품·필터, 법인 × 월). PO검증·PO제시와 같은 기준.<br>
     · <b>판정</b> — 법인 회전월이 목표 대비 +15%↑ = <b>과다</b>(재고 과다), −15%↓ = <b>부족</b>(결품 위험), 그 사이 = <b>적정</b>.<br>
     · <b>가용재고</b> — 제품=기초+당월입고+운송중+입고예정 · 부품=총재고 · 필터=Total Q'ty.<br>
-    · <b>당월 수요</b> — 제품=판매계획(당월) · 부품=월평균 출고 · 필터=HS FCST(당월).<br>
-    · <b>제시 PO</b>는 당월 기준. 법인 PO(당월)와의 <b>차이</b>가 +면 법인이 더 많이, −면 더 적게 제안한 것.
+    · <b>월 수요</b> — 제품=판매계획(월별) · 부품=월평균 출고 · 필터=HS FCST(월별).<br>
+    · <b>제시 FCST(PO)</b> — 당월부터 향후 3개월까지, 각 달의 목표 회전월로 재고를 끌고 가는 전진 시뮬레이션(기말=가용+PO−판매, 목표기말=목표회전월×다음달판매). 각 칸 아래 작은 숫자가 <b>법인 PO</b>라, 빨강이면 법인이 더 많이·초록이면 더 적게 제안한 것.
   </div></details></section>
 </div>
 <!-- panel-fcst -->
