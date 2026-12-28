@@ -207,6 +207,7 @@
       <button data-tab="sales">판매현황</button>
       <button data-tab="po">PO검증</button>
       <button data-tab="pop">PO제시</button>
+      <button data-tab="fcst">FCST검증</button>
       <button data-tab="npi">신제품</button>
       <button data-tab="fob">FOB산출</button>
       <button data-tab="sop">S&amp;OP</button>
@@ -262,6 +263,15 @@
       <button id="popUpClear" title="업로드한 PO 비교 지우기" hidden>업로드 지우기</button>
       <button id="popReload" title="다시 계산">새로고침</button>
       <span id="popUpMsg" style="font-size:12px;color:var(--mute)"></span>
+    </div>
+    <div class="ctl" id="fcstCtl" hidden>
+      <select id="fcstCorp" aria-label="법인"></select>
+      <div class="seg" id="fcstCat"><button data-c="all" class="on">전체</button><button data-c="prod">제품</button><button data-c="part">부품</button><button data-c="filter">필터</button></div>
+      <input type="search" id="fcstQ" placeholder="자재코드 · 모델 검색">
+      <button id="fcstUpBtn" class="primary" title="법인 FCST 엑셀(제품·부품·필터)을 올려 회전율 검증">📎 FCST 업로드</button>
+      <input type="file" id="fcstFile" accept=".xlsx,.xls,.xlsm" multiple hidden>
+      <button id="fcstClear" title="올린 FCST 지우기">지우기</button>
+      <span id="fcstMsg" style="font-size:12px;color:var(--mute)"></span>
     </div>
     <div class="ctl" id="npiCtl" hidden>
       <div class="seg" id="npView"><button data-v="board" class="on">단계 보드</button><button data-v="queue" id="npViewQ">확인 대기</button><button data-v="months">출시 순서</button></div>
@@ -503,6 +513,34 @@
   </div>
 </div><!-- panel-pop -->
 
+<div id="panel-fcst" hidden>
+  <style>
+    #panel-fcst .catchip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:#EEF1F5;color:var(--sub)}
+    #panel-fcst table .mono{font-variant-numeric:tabular-nums;font-size:12.5px}
+    #panel-fcst td.num,#panel-fcst th{white-space:nowrap}
+  </style>
+  <div class="status" id="fcstStatus"><span id="fcstStatusText">법인 FCST를 올려 검증하세요.</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="fcstEyebrow">FCST검증 · 태국</div><h2>FCST 회전율 검증 · 제시 PO</h2>
+      <p class="desc">법인이 보낸 FCST(제품·부품·필터)를 <b>📎 FCST 업로드</b>로 올리면, 품목별 <b>법인 회전월</b>을 <b>2027 필달P 목표 회전월</b>과 비교해 <b>과다·부족·적정</b>으로 판정하고, 목표 회전월로 역산한 <b>우리 제시 PO(당월)</b>와 법인 PO의 차이를 보여줘요. 세 파일을 함께 올려도 되고, 전체/제품/부품/필터로 나눠 봐요.</p></div></div>
+    <div class="tiles" id="fcstTiles" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">SKU</div><h2>품목별 회전율 검증 · 제시 PO</h2>
+      <p class="desc">법인 회전월 = 파일에 담긴 법인 계산치(제품=기말÷다음달판매, 부품·필터=보유개월). 제시 PO = max(0, 목표회전월 × 당월수요 − 가용재고), MOQ 올림.</p></div>
+      <span class="note" id="fcstCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="fcstHead"></thead><tbody id="fcstRows"></tbody></table></div>
+  </section>
+  <section class="card"><details class="diag"><summary>검증·제시 기준</summary><div class="mt note" style="color:var(--ink);font-size:13px">
+    · <b>목표 회전월</b> = 2027 필달P(제품 / 부품·필터, 법인 × 월). PO검증·PO제시와 같은 기준.<br>
+    · <b>판정</b> — 법인 회전월이 목표 대비 +15%↑ = <b>과다</b>(재고 과다), −15%↓ = <b>부족</b>(결품 위험), 그 사이 = <b>적정</b>.<br>
+    · <b>가용재고</b> — 제품=기초+당월입고+운송중+입고예정 · 부품=총재고 · 필터=Total Q'ty.<br>
+    · <b>당월 수요</b> — 제품=판매계획(당월) · 부품=월평균 출고 · 필터=HS FCST(당월).<br>
+    · <b>제시 PO</b>는 당월 기준. 법인 PO(당월)와의 <b>차이</b>가 +면 법인이 더 많이, −면 더 적게 제안한 것.
+  </div></details></section>
+</div>
+<!-- panel-fcst -->
+
 <div id="panel-npi" hidden>
   <div class="status" id="npStatus"><span id="npStatusText">불러오는 중…</span></div>
   <section class="summary">
@@ -688,6 +726,7 @@
 <?!= include('SalesApp'); ?>
 <?!= include('PoApp'); ?>
 <?!= include('PoProposeApp'); ?>
+<?!= include('FcstApp'); ?>
 <?!= include('NpiApp'); ?>
 <?!= include('FobApp'); ?>
 <?!= include('SopApp'); ?>

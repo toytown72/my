@@ -1,0 +1,328 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  // rows: 업로드로 누적된 정규화 SKU 행들. target: 법인별 2027 목표 테이블. month: 당월(1~12).
+  var F = { corp: '태국', cat: 'all', rows: [], loaded: false, turn: null, defaults: {}, month: 12 };
+  function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (n == null || n === '') ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+  function f1(n) { return (n == null || n === '' || !isFinite(n)) ? '—' : (Math.round(n * 10) / 10).toFixed(1); }
+  function pnum(v) { if (v == null) return 0; if (typeof v === 'number') return isFinite(v) ? v : 0; var s = String(v).replace(/[,\s%]/g, ''); if (s === '' || s === '-') return 0; var n = +s; return isNaN(n) ? 0 : n; }
+  var MONTHS = ['DEC', 'JAN', 'FEB', 'MAR'];   // 당월 + 다음 3개월 (업로드 기준월에 따라 라벨 재설정)
+
+  /* 탭 전환 — FCST 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-fcst').hidden = tab !== 'fcst';
+    $('fcstCtl').hidden = tab !== 'fcst';
+    if (tab !== 'fcst') return;
+    if (!F.loaded) { F.loaded = true; firstOpen(); }
+  });
+
+  function firstOpen() {
+    rpc('getFcstInit').then(function (d) {
+      var list = (d && d.corps) || [{ corp: '태국' }, { corp: '인니' }, { corp: '베트남' }];
+      F.turn = (d && d.turn) || {};
+      F.defaults = (d && d.defaults) || {};
+      $('fcstCorp').innerHTML = list.map(function (x) {
+        return '<option value="' + esc(x.corp) + '"' + (x.corp === F.corp ? ' selected' : '') + '>' + esc(x.corp) + '</option>';
+      }).join('');
+      render();
+    }).catch(function () { render(); });
+  }
+
+  $('fcstCorp').onchange = function () { F.corp = $('fcstCorp').value; render(); };
+  $('fcstQ').addEventListener('input', renderTable);
+  $('fcstCat').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.classList.remove('on'); });
+    b.classList.add('on'); F.cat = b.dataset.c; renderTable();
+  });
+  if ($('fcstClear')) $('fcstClear').onclick = function () { F.rows = []; setMsg(''); render(); };
+
+  /* ───────── 목표 회전월 ───────── */
+  function targetTurn(cat, monthNum) {
+    var t = F.turn && F.turn[F.corp];
+    var mi = Math.max(0, Math.min(11, (monthNum || F.month || 12) - 1));
+    var isProd = (cat === 'prod');
+    if (t) { var arr = isProd ? t.prod : t.pf; var v = arr && arr[mi]; if (v > 0) return { v: Math.round(v * 10) / 10, src: '필달P' }; }
+    var d = F.defaults && F.defaults[F.corp];
+    return { v: isProd ? (d || 4.0) : ((d || 4.0) * 1.5), src: '기본값' };
+  }
+
+  /* ───────── CDN 라이브러리 ───────── */
+  function loadXlsxLib() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = function () { ok(); }; s.onerror = function () { no(new Error('엑셀 라이브러리를 불러오지 못했어요(사내망 확인).')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ───────── 파싱 공통 ───────── */
+  function sheetAOA(wb, sn) { return XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: true }); }
+  function cellTxt(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+  // 헤더행 i를 기준으로 (i-1..i+1) 셀 텍스트를 열별로 합쳐 키워드 매칭이 쉽게.
+  function colTexts(A, hi) {
+    var w = 0, r;
+    for (r = hi - 1; r <= hi + 1; r++) { if (A[r]) w = Math.max(w, A[r].length); }
+    var out = [];
+    for (var j = 0; j < w; j++) {
+      var parts = [];
+      for (r = hi - 1; r <= hi + 1; r++) { if (A[r] && A[r][j] != null && A[r][j] !== '') parts.push(cellTxt(A[r][j])); }
+      out.push(parts.join(' '));
+    }
+    return out;
+  }
+  function findHeader(A, re, limit) {
+    for (var i = 0; i < Math.min(A.length, limit || 14); i++) {
+      if (!A[i]) continue;
+      for (var j = 0; j < A[i].length; j++) { if (re.test(cellTxt(A[i][j]))) return i; }
+    }
+    return -1;
+  }
+  function firstCol(ct, re) { for (var j = 0; j < ct.length; j++) { if (re.test(ct[j])) return j; } return -1; }
+  function allCols(ct, re) { var o = []; for (var j = 0; j < ct.length; j++) { if (re.test(ct[j])) o.push(j); } return o; }
+  function dataStart(A, hi, codeCol) {
+    for (var r = hi + 1; r < Math.min(A.length, hi + 6); r++) {
+      if (A[r] && /^\d{4,}$/.test(cellTxt(A[r][codeCol]))) return r;
+    }
+    return hi + 1;
+  }
+  function baseMonthFrom(s) { var m = String(s).match(/(20\d{2})[^\d]?(\d{2})\b/) || String(s).match(/(\d{1,2})\s*월/); if (!m) return 0; if (m[2]) return +m[2]; return +m[1]; }
+
+  /* ── 제품: "PO FCST-YYYYMM" 시트 ── */
+  function parseProduct(wb) {
+    var sn = wb.SheetNames.filter(function (n) { return /^PO FCST/i.test(n) && !/수식|비교/.test(n); })[0]
+          || wb.SheetNames.filter(function (n) { return /^PO FCST/i.test(n); })[0];
+    if (!sn) return null;
+    var A = sheetAOA(wb, sn), hi = findHeader(A, /ITEM\s*CODE/i);
+    if (hi < 0) return null;
+    var ct = colTexts(A, hi);
+    var cCode = firstCol(ct, /ITEM\s*CODE/i), cName = firstCol(ct, /GOODS/i);
+    // "Sales Target (DEC)" 4개만 — "...Sales Target Accuracy"(정합도) 열은 괄호가 없어 제외
+    var cSales = allCols(ct, /Sales\s*Target[\s·]*\(/i).slice(0, 4);
+    var cOpen = firstCol(ct, /OPEN+ING\s*BALANCE|기초재고/i);
+    var cGr = firstCol(ct, /당월\s*입고/i), cTr = firstCol(ct, /IN-?\s*TRANSIT/i);
+    var cInc = allCols(ct, /Incoming\s*Stock|입고예정/i);
+    var cPO = allCols(ct, /(^|\s)PO(\s*\(|·\()/i).slice(0, 4);
+    var cTurn = allCols(ct, /Turn\s*Over/i).slice(0, 4);
+    var ds = dataStart(A, hi, cCode < 0 ? 1 : cCode), rows = [], bm = baseMonthFrom(sn) || 12;
+    for (var r = ds; r < A.length; r++) {
+      var code = cellTxt(A[r][cCode]); if (!/^\d{4,}$/.test(code)) continue;
+      var sales = cSales.map(function (c) { return pnum(A[r][c]); });
+      var open = pnum(A[r][cOpen]);
+      var inc = pnum(A[r][cGr]) + pnum(A[r][cTr]) + (cInc[0] != null ? pnum(A[r][cInc[0]]) : 0);
+      rows.push({
+        cat: 'prod', catL: '제품', code: code, name: cellTxt(A[r][cName]) || code,
+        sales: sales, open: open, avail: open + inc, moq: 0,
+        corpPO: cPO.map(function (c) { return pnum(A[r][c]); }),
+        corpTurn: cTurn.length ? cTurn.map(function (c) { return pnum(A[r][c]); }) : null,
+        demand: sales[0], month: bm
+      });
+    }
+    return { rows: rows, label: '제품(' + rows.length + ')', month: bm };
+  }
+
+  /* ── 부품: "부품 PO" 시트 ── */
+  function parsePart(wb) {
+    var sn = wb.SheetNames.filter(function (n) { return /^부품 ?PO$/.test(n.trim()); })[0]
+          || wb.SheetNames.filter(function (n) { return /^부품 ?PO/.test(n.trim()) && !/\(2\)/.test(n); })[0];
+    if (!sn) return null;
+    var A = sheetAOA(wb, sn), hi = findHeader(A, /자재\s*코드/);
+    if (hi < 0) return null;
+    var ct = colTexts(A, hi);
+    var cCode = firstCol(ct, /자재\s*코드/), cName = firstCol(ct, /자재\s*품명/);
+    var cTotal = firstCol(ct, /총재고/), cOpen = firstCol(ct, /기초\s*재고/);
+    var cAvg = firstCol(ct, /평균\s*출고/), cNeed = firstCol(ct, /감안.*필요|재고등급\s*감안/);
+    var cTurnEx = firstCol(ct, /발주재고\s*제외.*회전/), cTurnIn = firstCol(ct, /발주재고\s*포함.*회전/);
+    var cMoq = firstCol(ct, /MOQ/);
+    // "N월 PO" 열만 — "1월기초 재고회전율(12월 PO 포함)" 류(회전율·보유개월 포함)는 제외
+    var cPO = allCols(ct, /\d+월\s*PO/).filter(function (j) { return !/회전|보유/.test(ct[j]); }).slice(0, 4);
+    var bm = baseMonthFrom(A[1] ? (A[1].join ? A[1].join(' ') : '') : '') || baseMonthFrom(sn) || 12;
+    var ds = dataStart(A, hi, cCode < 0 ? 4 : cCode), rows = [];
+    for (var r = ds; r < A.length; r++) {
+      var code = cellTxt(A[r][cCode]); if (!/^\d{4,}$/.test(code)) continue;
+      var avg = pnum(A[r][cAvg]), total = pnum(A[r][cTotal]);
+      rows.push({
+        cat: 'pf', catL: '부품', code: code, name: cellTxt(A[r][cName]) || code,
+        sales: [avg, avg, avg, avg], open: pnum(A[r][cOpen]), avail: total, moq: pnum(A[r][cMoq]),
+        corpPO: cPO.map(function (c) { return pnum(A[r][c]); }),
+        corpTurn: [pnum(A[r][cTurnIn >= 0 ? cTurnIn : cTurnEx])], demand: avg, month: bm
+      });
+    }
+    return { rows: rows, label: '부품(' + rows.length + ')', month: bm };
+  }
+
+  /* ── 필터: "YYYYMM" 시트(FILTER FCST) ── */
+  function parseFilter(wb) {
+    var sn = wb.SheetNames.filter(function (n) { return /^20\d{4}$/.test(n.trim()); })[0];
+    if (!sn) { sn = wb.SheetNames.filter(function (n) { var A = sheetAOA(wb, n); return findHeader(A, /SAP\s*CODE/i) >= 0; })[0]; }
+    if (!sn) return null;
+    var A = sheetAOA(wb, sn), hi = findHeader(A, /SAP\s*CODE|ITEM\s*NAME/i);
+    if (hi < 0) return null;
+    var ct = colTexts(A, hi);
+    var cCode = firstCol(ct, /SAP\s*CODE/i), cName = firstCol(ct, /ITEM\s*NAME/i);
+    var cOpen = firstCol(ct, /Opening\s*Balance/i), cGr = firstCol(ct, /Current\s*month|(^|\s)GR(\s|$)/i);
+    var cTr = firstCol(ct, /IN-?TRANSIT/i), cTotal = firstCol(ct, /Total\s*Q/i);
+    var cTurnEx = firstCol(ct, /발주재고\s*제외|Excluding\s*pending/i), cTurnIn = firstCol(ct, /발주재고\s*포함|including\s*on-?order/i);
+    var cMoq = firstCol(ct, /^MOQ|\bMOQ\b/i);
+    // HS FCST 월별 열: 헤더 하단행의 yyyymm 로 당월+3개월 식별
+    var bm = baseMonthFrom(sn) || 12, yy = (String(sn).match(/^(20\d{2})/) || [])[1] || '2026';
+    var want = monthSeq(+yy, bm, 4);  // ['202612','202701',...]
+    var subRow = A[hi + 1] || A[hi];
+    var cSales = [];
+    want.forEach(function (ym) {
+      var found = -1;
+      // HS FCST 영역(16~20열 근처)의 yyyymm — 6M 출고 영역과 구분: 가장 큰 열 인덱스 우선
+      for (var j = ct.length - 1; j >= 0; j--) { if (cellTxt(subRow[j]) === ym) { found = j; break; } }
+      cSales.push(found);
+    });
+    var cPO = allCols(ct, /(DEC|JAN|FEB|MAR|12월|1월|2월|3월)\s*PO|PO\s*\((확정|예정|Verified|Estimated)/i).slice(0, 4);
+    var ds = dataStart(A, hi, cCode < 0 ? 1 : cCode), rows = [];
+    for (var r = ds; r < A.length; r++) {
+      var code = cellTxt(A[r][cCode]); if (!/^\d{4,}$/.test(code)) continue;
+      var sales = cSales.map(function (c) { return c >= 0 ? pnum(A[r][c]) : 0; });
+      rows.push({
+        cat: 'pf', catL: '필터', code: code, name: cellTxt(A[r][cName]) || code,
+        sales: sales, open: pnum(A[r][cOpen]), avail: pnum(A[r][cTotal]), moq: pnum(A[r][cMoq]),
+        corpPO: cPO.map(function (c) { return pnum(A[r][c]); }),
+        corpTurn: [pnum(A[r][cTurnEx >= 0 ? cTurnEx : cTurnIn])], demand: sales[0], month: bm
+      });
+    }
+    return { rows: rows, label: '필터(' + rows.length + ')', month: bm };
+  }
+  function monthSeq(year, m, n) { var o = []; for (var i = 0; i < n; i++) { var mm = ((m - 1 + i) % 12) + 1, yy = year + Math.floor((m - 1 + i) / 12); o.push(String(yy) + (mm < 10 ? '0' + mm : '' + mm)); } return o; }
+
+  function detectAndParse(wb) {
+    // 시트 이름으로 양식 판별
+    if (wb.SheetNames.some(function (n) { return /^PO FCST/i.test(n); })) return parseProduct(wb);
+    if (wb.SheetNames.some(function (n) { return /^부품 ?PO/.test(n.trim()); })) return parsePart(wb);
+    if (wb.SheetNames.some(function (n) { return /^20\d{4}$/.test(n.trim()); })) return parseFilter(wb);
+    // 헤더로 재판별
+    return parseProduct(wb) || parseFilter(wb) || parsePart(wb);
+  }
+
+  /* ───────── 업로드 ───────── */
+  function setMsg(t) { if ($('fcstMsg')) $('fcstMsg').textContent = t || ''; }
+  if ($('fcstUpBtn')) $('fcstUpBtn').onclick = function () { $('fcstFile').value = ''; $('fcstFile').click(); };
+  if ($('fcstFile')) $('fcstFile').onchange = function () {
+    var fs = [].slice.call(this.files || []); if (!fs.length) return;
+    setMsg('📎 ' + fs.map(function (f) { return f.name; }).join(', ') + ' 읽는 중…');
+    loadXlsxLib().then(function () {
+      var done = 0, added = [];
+      fs.forEach(function (f) {
+        var fr = new FileReader();
+        fr.onload = function () {
+          try {
+            var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' });
+            var res = detectAndParse(wb);
+            if (res && res.rows.length) {
+              // 같은 카테고리 기존 행은 교체
+              var catL = res.rows[0].catL;
+              F.rows = F.rows.filter(function (x) { return x.catL !== catL; }).concat(res.rows);
+              F.month = res.month || F.month;
+              added.push(res.label);
+            } else { added.push('(' + f.name + ': 인식 실패)'); }
+          } catch (e) { added.push('(' + f.name + ': ' + (e.message || e) + ')'); }
+          if (++done === fs.length) { setMsg('📎 ' + added.join(' · ')); render(); }
+        };
+        fr.onerror = function () { if (++done === fs.length) { setMsg('일부 파일을 읽지 못했어요.'); render(); } };
+        fr.readAsArrayBuffer(f);
+      });
+    }).catch(function (e) { setMsg(e.message || '엑셀 라이브러리 오류'); });
+  };
+
+  /* ───────── 검증·제시 계산 ───────── */
+  function evalRow(r) {
+    var tt = targetTurn(r.cat, r.month);
+    var corp = (r.corpTurn && r.corpTurn.length) ? r.corpTurn[0] : null;
+    var verdict = 'nd', ratio = null;
+    if (corp != null && tt.v > 0) {
+      ratio = corp / tt.v;
+      verdict = ratio > 1.15 ? 'over' : (ratio < 0.85 ? 'under' : 'ok');
+    }
+    // 우리 제시 PO(당월) = max(0, 목표회전월 × 당월수요 − 가용재고), MOQ 올림
+    var want = tt.v * (r.demand || 0), prop = Math.max(0, Math.round(want - (r.avail || 0)));
+    if (r.moq > 0 && prop > 0) prop = Math.ceil(prop / r.moq) * r.moq;
+    var corpPO0 = (r.corpPO && r.corpPO.length) ? r.corpPO[0] : 0;
+    return { target: tt.v, tsrc: tt.src, corpTurn: corp, verdict: verdict, ratio: ratio, prop: prop, diff: corpPO0 - prop, corpPO0: corpPO0 };
+  }
+
+  /* ───────── 렌더 ───────── */
+  function render() {
+    $('fcstEyebrow').textContent = 'FCST검증 · ' + F.corp;
+    renderTiles(); renderTable();
+  }
+  function visibleRows() {
+    return F.rows.filter(function (r) {
+      if (F.cat === 'prod') return r.cat === 'prod';
+      if (F.cat === 'part') return r.catL === '부품';
+      if (F.cat === 'filter') return r.catL === '필터';
+      return true;
+    });
+  }
+  function renderTiles() {
+    var rows = visibleRows(), over = 0, under = 0, prop = 0;
+    rows.forEach(function (r) { var e = evalRow(r); if (e.verdict === 'over') over++; else if (e.verdict === 'under') under++; prop += e.prop; });
+    var tiles = [
+      { k: 'SKU', v: fmt(rows.length), s: F.rows.length ? (F.month + '월 기준') : '파일을 올려주세요' },
+      { k: '회전 과다 · 재고 많음', v: fmt(over), s: '목표 회전월 대비 +15%↑' },
+      { k: '회전 부족 · 결품 위험', v: fmt(under), s: '목표 회전월 대비 −15%↓' },
+      { k: '제시 PO 합 · 당월', v: fmt(prop), s: '대/개 (가용·목표 기준)' }
+    ];
+    $('fcstTiles').innerHTML = tiles.map(function (t) {
+      return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v num">' + t.v + '</div><div class="s">' + esc(t.s) + '</div></div>';
+    }).join('');
+  }
+  function vbadge(v) {
+    var m = { over: ['과다', '#C0392B', '#FDEDEC'], under: ['부족', '#B9770E', '#FEF5E7'], ok: ['적정', '#1E8449', '#E9F7EF'], nd: ['—', '#888', '#F2F2F2'] }[v] || ['—', '#888', '#F2F2F2'];
+    return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:' + m[1] + ';background:' + m[2] + '">' + m[0] + '</span>';
+  }
+  function renderTable() {
+    var q = norm($('fcstQ') ? $('fcstQ').value : ''), rows = visibleRows();
+    if (q) rows = rows.filter(function (r) { return norm(r.code).indexOf(q) >= 0 || norm(r.name).indexOf(q) >= 0; });
+    if (!F.rows.length) {
+      $('fcstHead').innerHTML = '';
+      $('fcstRows').innerHTML = '<tr><td style="padding:28px;color:var(--mute);text-align:center">📎 FCST 업로드로 태국 FCST 파일(제품 <b>PRODUCT_PO_FCST</b> · 부품 <b>Parts &amp; Consumable</b> · 필터 <b>Filter FCST</b>)을 올리면 회전율 검증과 제시 PO가 나와요. 세 파일을 함께 올려도 됩니다.</td></tr>';
+      $('fcstCount').textContent = '';
+      return;
+    }
+    var mL = MONTHS;
+    $('fcstHead').innerHTML = '<tr>' +
+      '<th class="l">구분</th><th class="l">코드</th><th class="l">모델 · 품명</th>' +
+      '<th>당월 기초</th><th>가용<br><span style="font-weight:400">현재고+운송중+예정</span></th>' +
+      '<th>당월 수요</th>' +
+      '<th>법인 회전월<br><span style="font-weight:400">' + mL.join('·') + '</span></th>' +
+      '<th>목표<br><span style="font-weight:400">회전월</span></th><th>판정</th>' +
+      '<th>법인 PO<br><span style="font-weight:400">당월</span></th><th>제시 PO<br><span style="font-weight:400">당월</span></th><th>차이<br><span style="font-weight:400">법인−제시</span></th>' +
+      '</tr>';
+    var html = rows.map(function (r) {
+      var e = evalRow(r);
+      var turnTxt = (r.corpTurn && r.corpTurn.length > 1)
+        ? r.corpTurn.map(function (x) { return f1(x); }).join(' · ')
+        : (r.corpTurn && r.corpTurn.length ? f1(r.corpTurn[0]) : '—');
+      var diffCol = e.diff > 0 ? '#C0392B' : (e.diff < 0 ? '#1E8449' : 'var(--ink)');
+      return '<tr>' +
+        '<td class="l"><span class="catchip">' + esc(r.catL) + '</span></td>' +
+        '<td class="l mono">' + esc(r.code) + '</td>' +
+        '<td class="l">' + esc(r.name) + '</td>' +
+        '<td class="num">' + fmt(r.open) + '</td>' +
+        '<td class="num">' + fmt(r.avail) + '</td>' +
+        '<td class="num">' + fmt(r.demand) + '</td>' +
+        '<td class="num" style="font-weight:700;color:' + (e.verdict === 'over' ? '#C0392B' : e.verdict === 'under' ? '#B9770E' : 'var(--ink)') + '">' + turnTxt + '</td>' +
+        '<td class="num">' + f1(e.target) + '<br><span style="font-size:11px;color:var(--mute)">' + esc(e.tsrc) + '</span></td>' +
+        '<td>' + vbadge(e.verdict) + '</td>' +
+        '<td class="num">' + fmt(e.corpPO0) + '</td>' +
+        '<td class="num" style="font-weight:700">' + fmt(e.prop) + '</td>' +
+        '<td class="num" style="color:' + diffCol + '">' + (e.diff > 0 ? '+' : '') + fmt(e.diff) + '</td>' +
+        '</tr>';
+    }).join('');
+    $('fcstRows').innerHTML = html;
+    $('fcstCount').textContent = rows.length + '개 SKU · 목표=2027 필달P(법인·' + F.month + '월)';
+  }
+})();
+</script>
