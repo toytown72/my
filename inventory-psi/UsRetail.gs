@@ -154,11 +154,15 @@ function getSalesUsr_(filter) {
       series.push({ name: model ? ('재고(' + model + ')') : '재고(실사)', data: stkData, color: '#D70015', type: 'line', axis: 'y1' });
   }
   var curStock = hasStock ? stockTotalAsOf_('9999-12-31', model) : null;
+  var usrSkuMonth = {};   // 최근 3개월 월평균(셀아웃)
+  raw.sellout.forEach(function (r) { if (!catOk_(r.cat)) return; var nm = r.model || r.code, mk = String(r.date).slice(0, 7);
+    (usrSkuMonth[nm] = usrSkuMonth[nm] || {})[mk] = (usrSkuMonth[nm][mk] || 0) + r.qty; });
+  var usrA3 = avg3BySku_(usrSkuMonth, Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'));
   var skuRows = Object.keys(bySku).sort(function (a, b) { return (bySku[b].out + bySku[b].inq) - (bySku[a].out + bySku[a].inq); })
     .map(function (nm, i) {
       var s = bySku[nm];
       var st = hasStock ? stockTotalAsOf_('9999-12-31', nm) : null;   // SKU별 현재고(실사 최신)
-      return { rank: i + 1, name: s.name, code: s.code, cat: s.cat, out: s.out, inq: s.inq, amt: Math.round(s.amt),
+      return { rank: i + 1, name: s.name, code: s.code, cat: s.cat, out: s.out, avg3: usrA3.avg[nm] || 0, inq: s.inq, amt: Math.round(s.amt),
         stk: st, sales: s.out, stock: st, transit: null };           // 세부용: 판매=셀아웃, 재고=실사, 운송중 없음
     });
 
@@ -178,6 +182,7 @@ function getSalesUsr_(filter) {
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'cat', label: '구분', align: 'left', mute: true },
         { key: 'out', label: '셀아웃', align: 'right' },
+        { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
         { key: 'inq', label: '셀인', align: 'right' },
         { key: 'stk', label: '현재고', align: 'right', mute: true }
       ],

@@ -109,18 +109,23 @@ function getSalesId_(filter) {
     }
   });
 
+  var idSkuMonth = {};   // 최근 3개월 월평균(설치완료)
+  raw.recs.forEach(function (r) { if (r.ym > nowYm) return; (idSkuMonth[r.model] = idSkuMonth[r.model] || {})[r.ym] = (idSkuMonth[r.model][r.ym] || 0) + r.complete; });
+  var idA3 = avg3BySku_(idSkuMonth, nowYm);
+
   var stock = corpStockSeries_('인도네시아');
   var curStock = vnCurrentStock_(stock, instByMonthM);
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 자체 In-Transit → 재고는 순수 기말로
   var idCbm = (stock.cached && stock.codeByModel) || {};
   var idNameKeys = Object.keys(idCbm).filter(function (k) { return !/^\d+$/.test(k); });   // 이름키만(코드키 제외)
   var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
     var nk = tsNorm_(s), key = stock.cached ? idResolveKey_(s, idCbm, idNameKeys) : null;   // 설치 모델명 → 수불부 키(색상 매칭)
     if (!key) key = nk;
-    var cd = idCbm[key] || '', st = stock.cached ? latestMm[key] : null;
+    var cd = idCbm[key] || '', st = (stock.cached && latestMm[key] != null) ? (latestMm[key] - (latestMmT[key] || 0)) : null;   // 기말재고(수불부 운송중 제외)
     var tr = iilk[key]; if (tr == null && cd) tr = iilk[tsNorm_(cd)]; if (tr == null && key !== nk) tr = iilk[nk];
-    return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], avg3: idA3.avg[s] || 0, task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   var series = [{ name: '설치완료', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
@@ -142,13 +147,16 @@ function getSalesId_(filter) {
         { key: 'name', label: '모델', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '설치완료', align: 'right' },
+        { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
         { key: 'task', label: '순주문', align: 'right', mute: true },
-        { key: 'stock', label: '재고', align: 'right', mute: true }
+        { key: 'stock', label: '기말재고', align: 'right', mute: true }
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별.<br>' +
-      '· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 총재고는 최신 이후 설치완료 차감 투영(월 단위).<br>' +
-      '· <b>순주문(Net)</b>=Task(전월이월 포함)는 표·KPI 로만. 모델을 누르면 그 모델의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별. <b>순주문(Net)</b>=Task(전월이월 포함).<br>' +
+      '· <b>3개월평균</b> = 최근 3개월(' + (idA3.months.join('·') || '—') + ') 월평균 설치완료(기간 선택과 무관).<br>' +
+      '· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>' +
+      '· <b>가용 = 기말재고 + 운송중 − 순주문</b>(남은 재고), <b>회전월 = 가용 ÷ 월평균 설치완료</b>(남은 재고로 몇 개월).<br>' +
+      '· 모델을 누르면 그 모델의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }

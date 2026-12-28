@@ -139,6 +139,21 @@ function vnCurrentStock_(stock, comByMonth) {
   return Math.max(0, s);
 }
 
+/** 전 SKU 공통 '최근 3개월(데이터 전체, ≤nowYm)' 월평균 판매 — bySkuMonth{sku:{ym:qty}} → {avg{sku:n}, months[], div} */
+function avg3BySku_(bySkuMonth, nowYm) {
+  var ms = {};
+  Object.keys(bySkuMonth).forEach(function (s) {
+    Object.keys(bySkuMonth[s]).forEach(function (m) { if (!nowYm || m <= nowYm) ms[m] = 1; });
+  });
+  var last3 = Object.keys(ms).sort().slice(-3), set = {}; last3.forEach(function (m) { set[m] = 1; });
+  var div = last3.length || 1, out = {};
+  Object.keys(bySkuMonth).forEach(function (s) {
+    var sum = 0; last3.forEach(function (m) { sum += (bySkuMonth[s][m] || 0); });
+    out[s] = Math.round(sum / div);
+  });
+  return { avg: out, months: last3, div: div };
+}
+
 function getSalesVn_(filter) {
   var raw = salesVnRaw_();
   if (raw.error) return { ok: false, error: raw.error };
@@ -161,19 +176,29 @@ function getSalesVn_(filter) {
     if (!model || sku === model) { total++; perKey[k] = (perKey[k] || 0) + 1; }
   });
 
+  var vnSkuMonth = {};   // 최근 3개월 월평균(설치완료)
+  raw.recs.forEach(function (r) {
+    if (!r.com || !r.inst.y) return;
+    if (salesOnly && !types[r.app]) return;
+    var sku = r.name || r.code || '(미상)', mk = salesKeyOf_('m', r.inst.y, r.inst.mo, r.inst.d);
+    (vnSkuMonth[sku] = vnSkuMonth[sku] || {})[mk] = (vnSkuMonth[sku][mk] || 0) + 1;
+  });
+  var vnA3 = avg3BySku_(vnSkuMonth, Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'));
+
   var stock = corpStockSeries_('베트남');
   var curStock = vnCurrentStock_(stock, comByMonth);
   var series = [{ name: '판매실적(설치완료)', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
   var stockNote = stockLine_(series, keys, unit, model, stock, comByMonth, '베트남');
 
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 운송중 → 재고는 순수 기말
   var vnCbm = (stock.cached && stock.codeByModel) || {};
   var vitr = getThIntransit('베트남'), vilk = (vitr && vitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
     var nk = tsNorm_(s), cd = codeBySku[s] || vnCbm[nk] || '';
-    var st = stock.cached ? latestMm[nk] : null;
+    var st = (stock.cached && latestMm[nk] != null) ? (latestMm[nk] - (latestMmT[nk] || 0)) : null;   // 기말재고
     var tr = vilk[nk]; if (tr == null && cd) tr = vilk[tsNorm_(cd)];
-    return { rank: i + 1, code: cd, name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    return { rank: i + 1, code: cd, name: s, sales: bySku[s], avg3: vnA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   return {
@@ -190,11 +215,12 @@ function getSalesVn_(filter) {
         { key: 'code', label: '코드', align: 'left', mute: true },
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'sales', label: '판매실적', align: 'right' },
-        { key: 'stock', label: '재고', align: 'right', mute: true }
+        { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
+        { key: 'stock', label: '기말재고', align: 'right', mute: true }
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환.<br>· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 총재고는 최신 이후 COM 설치 차감 투영(월 단위).<br>· 제품을 누르면 그 제품의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환. <b>3개월평균</b> = 최근 3개월(' + (vnA3.months.join('·') || '—') + ') 월평균 설치완료.<br>· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>· <b>가용 = 기말재고 + 운송중 − 판매실적</b>, <b>회전월 = 가용 ÷ 월평균 판매</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 function pickSkuStock_(bySku, model) {
@@ -396,6 +422,12 @@ function getSalesTh_(filter) {
     });
   });
 
+  var thSkuMonth = {};   // 최근 3개월 월평균(순주문)
+  Object.keys(d.byModel).forEach(function (nm) { var m = d.byModel[nm];
+    Object.keys(m.com || {}).forEach(function (ym) { if (ym > nowYm) return;
+      (thSkuMonth[m.model] = thSkuMonth[m.model] || {})[ym] = (thSkuMonth[m.model][ym] || 0) + (m.com[ym] || 0); }); });
+  var thA3 = avg3BySku_(thSkuMonth, nowYm);
+
   var stock = thStockSeries_();
   var curStock = vnCurrentStock_(stock, instByMonth);
   var series = [{ name: '판매(순주문)', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
@@ -436,11 +468,12 @@ function getSalesTh_(filter) {
   }
 
   var thLatestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var thLatestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 운송중 → 재고는 순수 기말
   var thCbm = (stock.cached && stock.codeByModel) || {};               // 모델명→자재코드(수불부)
   var itr = getThIntransit('태국'), ilk = (itr && itr.lookup) || {};   // 인트랜짓 = 수출현황 '법인_운송중_요약'
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), st = stock.cached ? thLatestMm[nk] : null, tr = ilk[nk];
-    return { rank: i + 1, code: thCbm[nk] || '', name: s, sales: bySku[s], stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    var nk = tsNorm_(s), st = (stock.cached && thLatestMm[nk] != null) ? (thLatestMm[nk] - (thLatestMmT[nk] || 0)) : null, tr = ilk[nk];   // 기말재고
+    return { rank: i + 1, code: thCbm[nk] || '', name: s, sales: bySku[s], avg3: thA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
   return {
@@ -458,11 +491,12 @@ function getSalesTh_(filter) {
         { key: 'code', label: '코드', align: 'left', mute: true },
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'sales', label: '판매(순주문)', align: 'right' },
-        { key: 'stock', label: '재고', align: 'right', mute: true }
+        { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
+        { key: 'stock', label: '기말재고', align: 'right', mute: true }
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>판매(순주문)</b> = 월중판매_누적의 <b>순주문</b>(Net Order) 건수, <b>주문월</b> 기준(Gross YM·Order Date).<br>· <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b> = 수불부(기말+Intransit, 제품만). 최신 이후는 <b>설치완료</b> 차감 투영(월 단위).<br>· 제품을 누르면 그 제품의 판매막대 위에 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매(순주문)</b> = 월중판매_누적의 <b>순주문</b>(Net Order) 건수, <b>주문월</b> 기준(Gross YM·Order Date). <b>3개월평균</b> = 최근 3개월(' + (thA3.months.join('·') || '—') + ') 월평균 순주문.<br>· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>· <b>가용 = 기말재고 + 운송중 − 순주문</b>, <b>회전월 = 가용 ÷ 월평균 순주문</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 

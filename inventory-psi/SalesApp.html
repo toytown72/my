@@ -390,15 +390,16 @@
   function renderTable() {
     var d = S.data; if (!d || !d.table) return;
     var baseCols = d.table.cols || [], rows = (d.table.rows || []).slice();
-    // ── 파생 칸: 운송중 · 가용(재고+운송중) · 회전월(재고÷월판매) · 비중% ──
+    // ── 파생 칸: 운송중 · 가용(기말+운송중−판매) · 회전월(가용÷월판매) · 비중% ──
     var n = (d.trend && d.trend.labels || []).length || 1;
     var monthsEff = S.unit === 'y' ? n * 12 : (S.unit === 'd' ? Math.max(1, n / 30) : n);   // 선택 기간의 개월 수
     var totalSales = rows.reduce(function (a, r) { var v = pvOf(r); return a + (v || 0); }, 0);
     rows.forEach(function (r) {
       var pv = pvOf(r), stk = (r.stock == null ? null : r.stock), tr = (r.transit == null ? null : r.transit);
+      var sold = (r.task != null) ? (+r.task || 0) : (pv || 0);   // 가용 차감 = 순주문(있으면) 아니면 판매
       r._transit = tr;
-      r._avail = (stk == null && tr == null) ? null : ((stk || 0) + (tr || 0));
-      r._turn = (stk != null && pv > 0) ? Math.round(stk / (pv / monthsEff) * 10) / 10 : null;   // 재고 ÷ 월평균판매
+      r._avail = (stk == null && tr == null) ? null : ((stk || 0) + (tr || 0) - sold);   // 가용 = 기말 + 운송중 − 판매
+      r._turn = (r._avail != null && pv > 0) ? Math.round(Math.max(0, r._avail) / (pv / monthsEff) * 10) / 10 : null;   // 가용 ÷ 월평균판매
       r._share = (pv != null && totalSales > 0) ? Math.round(pv / totalSales * 1000) / 10 : null;
     });
     var cols = baseCols.concat([

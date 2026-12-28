@@ -373,14 +373,19 @@ function getSalesUs_(filter) {
     }
   });
 
+  var usSkuMonth = {};   // 최근 3개월 월평균(실적)
+  raw.recs.forEach(function (r) { if (usSkipModel_(r.model)) return; (usSkuMonth[r.model] = usSkuMonth[r.model] || {})[r.ym] = (usSkuMonth[r.model][r.ym] || 0) + (+r.actual || 0); });
+  var usA3 = avg3BySku_(usSkuMonth, Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'));
+
   var stock = corpStockSeries_('미국 방판');
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
+  var latestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 운송중 → 재고는 순수 기말
   var uitr = getThIntransit('미국'), uilk = (uitr && uitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var matMap = usMatMap_();
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), t = tgtSku[s] || 0, st = stock.cached ? latestMm[nk] : null, code = usCodeOf_(matMap, s);
+    var nk = tsNorm_(s), t = tgtSku[s] || 0, st = (stock.cached && latestMm[nk] != null) ? (latestMm[nk] - (latestMmT[nk] || 0)) : null, code = usCodeOf_(matMap, s);   // 기말재고
     var tr = uilk[nk]; if (tr == null && code) tr = uilk[tsNorm_(code)];
-    return { rank: i + 1, name: s, code: code, cat: secSku[s] || '', sales: bySku[s],
+    return { rank: i + 1, name: s, code: code, cat: secSku[s] || '', sales: bySku[s], avg3: usA3.avg[s] || 0,
       target: t || null, rate: t ? Math.round(bySku[s] / t * 1000) / 10 : null, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
@@ -406,13 +411,14 @@ function getSalesUs_(filter) {
         { key: 'name', label: '제품', align: 'left', em: true },
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '실적', align: 'right' },
+        { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
         { key: 'target', label: '목표', align: 'right', mute: true },
         { key: 'rate', label: '달성%', align: 'right' },
-        { key: 'stock', label: '재고', align: 'right', mute: true }
+        { key: 'stock', label: '기말재고', align: 'right', mute: true }
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>판매실적</b> = 메일(미국법인 영업본부 실적현황)의 <b>실적</b>(방문+자가), 월 기준. 당월은 매일 누계 갱신·전월은 확정.<br>· <b>목표</b>(주황선) = 메일 당월 목표. <b>' + (model ? '재고(' + model + ')' : '총재고') + '</b>(빨강선) = 미국 방판 수불부(기말+Intransit), 캐시 있을 때만.<br>· 제품을 누르면 그 제품만 추이로 봐요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매실적</b> = 메일(미국법인 영업본부 실적현황)의 <b>실적</b>(방문+자가), 월 기준. 당월은 매일 누계 갱신·전월은 확정. <b>3개월평균</b> = 최근 3개월(' + (usA3.months.join('·') || '—') + ') 월평균 실적.<br>· <b>목표</b>(주황선) = 메일 당월 목표. <b>기말재고</b> = 미국 방판 수불부 기말(운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>· <b>가용 = 기말재고 + 운송중 − 실적</b>, <b>회전월 = 가용 ÷ 월평균 실적</b>. 제품을 누르면 추이로 봐요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 
