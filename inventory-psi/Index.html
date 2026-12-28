@@ -255,6 +255,7 @@
       <select id="popCorp" aria-label="법인"></select>
       <div class="seg" id="popBasis" title="수요 기준(복수 선택)"><button data-b="live" class="on">실판매</button><button data-b="sell" class="on">판매계획</button><button data-b="buy">구매계획</button></div>
       <div class="seg" id="popCat"><button data-c="all" class="on">전체</button><button data-c="prod">제품</button><button data-c="part">부품</button></div>
+      <label title="안전재고의 수요변동을 고정값 대신 SKU별 실측(수불부 월별 출고의 표준편차÷평균)으로. 이력 부족 품목은 기본값" style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px"><input type="checkbox" id="popSkuCv" checked> 실측 변동성(σ)</label>
       <label title="전법인 수불부의 많이 팔리는 달(성수기)에 발주 입고달이 걸리면 그 계절지수만큼 수요를 키워 제시" style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px"><input type="checkbox" id="popSeason"> 성수기 가중치</label>
       <label id="popIncWrap" hidden style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px"><input type="checkbox" id="popIncOnly"> 들어온 PO만</label>
       <input type="search" id="popQ" placeholder="자재코드 · 모델 검색">
@@ -489,6 +490,7 @@
     · <b>제시 PO</b> = max(0, 목표재고 − (현재고 + 운송중 + 펜딩PO)).<br>
     · <b>월수요</b> — <b>실판매</b>(수불부 6개월 평균 출고) / <b>판매계획</b>·<b>구매계획</b>(27년 재고계획 마스터, 월평균).<br>
     · <b>목표회전월</b> = 2027 필달P(제품 / 부품·필터, 법인×월). <b>서비스수준</b> = 안전재고 다이얼(높을수록 결품↓·재고↑).<br>
+    · <b>실측 변동성(σ)</b> ON = 안전재고의 변동계수를 <b>SKU별 실측</b>(수불부 월별 출고의 표준편차÷평균, 이력 3개월↑)으로. 변동 큰 품목은 안전재고↑·꾸준한 품목은↓. 이력 없으면 기본 변동계수. OFF면 전 품목 기본값.<br>
     · <b>현재고</b>(수불부) · <b>운송중/펜딩PO</b>(수출현황 요약) · 계획(경관 27년 재고계획 마스터).
   </div></details></section>
   <div id="popModal" class="modal" hidden>

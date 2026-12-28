@@ -169,6 +169,9 @@ function getPoPropose(corp, opts) {
   var buy = bases.indexOf('buy') >= 0 ? planRead_(corp, '구매') : { map: {} };
   var planErr = [sell.err, buy.err].filter(Boolean).join(' / ');
 
+  // SKU별 실측 변동성 사용 여부(기본 ON). 수불부 출고 이력이 있는 품목은 실측 cv, 없으면 전역 기본값.
+  var useSkuCv = (opts.skuCv !== false);
+
   // 성수기 가중치: 발주 입고달(m2)이 많이 팔리는 달이면 수요를 그 계절지수로 키운다.
   var season = opts.season ? getSeasonality(corp) : null;
   var seasonOn = !!(season && !season.error && season.idxProd);
@@ -180,7 +183,7 @@ function getPoPropose(corp, opts) {
   Object.keys(sell.map || {}).forEach(function (k) { keys[k] = 1; });
   Object.keys(buy.map || {}).forEach(function (k) { keys[k] = 1; });
 
-  var rows = [], sum = { items: 0, poLive: 0, poSell: 0, poBuy: 0, planBuy: 0, totalPlt: 0, totalCbm: 0, covered: 0, uncovered: 0 };
+  var rows = [], sum = { items: 0, poLive: 0, poSell: 0, poBuy: 0, planBuy: 0, totalPlt: 0, totalCbm: 0, covered: 0, uncovered: 0, cvSku: 0 };
   Object.keys(keys).forEach(function (k) {
     var l = led.map[k], s = (sell.map || {})[k], b = (buy.map || {})[k];
     var code = (l && l.code) || (s && s.code) || (b && b.code) || '';
@@ -199,11 +202,14 @@ function getPoPropose(corp, opts) {
     var dBuy = b ? (b.tot / (b.n || 12)) : null;
 
     var sf = seasonOn ? (cat === 'filter' ? sfPf : sfProd) : 1;
+    // 수요 변동계수: SKU 실측(수불부 출고 표준편차/평균) 우선, 없으면 전역 기본(cv)
+    var cvEff = (useSkuCv && l && l.cv != null) ? l.cv : cv;
+    var cvSrc = (useSkuCv && l && l.cv != null) ? '실측' : '기본';
     function po(d) {
       if (!(d > 0) || stock == null) return null;
       var dw = d * sf;                                  // 성수기 가중 수요
       var protect = 1 + leadM;
-      var S = Math.max(t.target, protect) * dw + poZ_(svcPct) * dw * Math.sqrt(protect) * cv;
+      var S = Math.max(t.target, protect) * dw + poZ_(svcPct) * dw * Math.sqrt(protect) * cvEff;
       return Math.max(0, Math.round(S - (stock + intr + pend)));
     }
     if (opts.cat === 'prod' && cat !== 'product') return;
@@ -214,6 +220,7 @@ function getPoPropose(corp, opts) {
       code: code, model: model, cat: cat, grp: grp,
       stock: stock == null ? null : Math.round(stock), intransit: intr, pending: pend,
       turn: t.target, turnSrc: t.source, svc: svcPct, lead: leadM, season: sf,
+      cv: Math.round(cvEff * 100) / 100, cvSrc: cvSrc, sigma: (l && l.sigma != null) ? l.sigma : null, nHist: (l && l.nHist) || 0,
       dLive: dLive == null ? null : Math.round(dLive * 10) / 10,
       dSell: dSell == null ? null : Math.round(dSell),
       dBuy: dBuy == null ? null : Math.round(dBuy),
@@ -227,6 +234,7 @@ function getPoPropose(corp, opts) {
     row.plt = (mainPo > 0 && row.perPlt > 0) ? Math.ceil(mainPo / row.perPlt) : null;
     row.cbm = (mainPo > 0 && row.unitCbm > 0) ? Math.round(mainPo * row.unitCbm * 10) / 10 : null;
     rows.push(row); sum.items++;
+    if (cvSrc === '실측') sum.cvSku++;
     if (row.poLive) sum.poLive += row.poLive;
     if (row.poSell) sum.poSell += row.poSell;
     if (row.poBuy) sum.poBuy += row.poBuy;
@@ -248,7 +256,7 @@ function getPoPropose(corp, opts) {
     corp: corp, warn: warn, planErr: planErr, bases: bases, months: { m0: m0, m2: m2 },
     flowAsOf: flow.asOf, ledger: { name: led.name, ym: led.ym, url: led.url },
     sellTab: sell.tab || '', buyTab: buy.tab || '', set: set, summary: sum, rows: rows,
-    packErr: pack.err || '',
+    packErr: pack.err || '', cv: { mode: useSkuCv ? 'sku' : 'flat', global: cv, nSku: sum.cvSku, nTot: sum.items },
     season: seasonOn ? { on: true, m2: m2, sfProd: sfProd, sfPf: sfPf, peaks: season.peaks, idxProd: season.idxProd, idxPf: season.idxPf, ach: season.ach, topByPeak: season.topByPeak, from: season.from, to: season.to, nMonths: season.nMonths } : (opts.season ? { on: false, err: (season && season.error) || '성수기 데이터 없음' } : null)
   };
 }

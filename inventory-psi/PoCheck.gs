@@ -72,9 +72,17 @@ function poLedger_(ledgerCorp) {
   var skus; try { skus = JSON.parse(json).skus || []; } catch (e) { return { error: '수불부 요약을 읽지 못했어요.' }; }
   var map = {};
   skus.forEach(function (s) {
-    var o = s.o || [], sold = 0, n = 0;
-    o.forEach(function (v) { sold += (+v || 0); n++; });
-    map[poNorm_(s.c)] = { code: s.c, name: s.n || '', stock: (+s.e || 0) + (+s.t || 0), monthly: n ? sold / n : 0 };
+    var o = (s.o || []).map(function (v) { return +v || 0; }), n = o.length, sold = 0;
+    o.forEach(function (v) { sold += v; });
+    var mean = n ? sold / n : 0, cv = null, sigma = null;
+    // SKU별 실측 수요 변동성: 월별 출고 표본표준편차 ÷ 평균 (이력 3개월↑·평균>0일 때)
+    if (n >= 3 && mean > 0) {
+      var ss = 0; o.forEach(function (v) { var d = v - mean; ss += d * d; });
+      sigma = Math.sqrt(ss / (n - 1));
+      cv = sigma / mean;
+      if (cv < 0.05) cv = 0.05; else if (cv > 2) cv = 2;   // 과대/과소 방지
+    }
+    map[poNorm_(s.c)] = { code: s.c, name: s.n || '', stock: (+s.e || 0) + (+s.t || 0), monthly: mean, cv: cv, sigma: sigma == null ? null : Math.round(sigma), nHist: n };
   });
   return { map: map, name: top.name, ym: top.folderYm, url: top.url };
 }

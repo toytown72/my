@@ -1,7 +1,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null, incOnly: false, incSrc: '', incUnmatched: 0, season: false };
+  var P = { corp: '태국', bases: ['live', 'sell'], cat: 'all', loaded: false, seq: 0, data: null, incoming: null, incOnly: false, incSrc: '', incUnmatched: 0, season: false, skuCv: true };
   var MONL = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
   function norm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
@@ -37,6 +37,7 @@
   $('popCorp').onchange = function () { P.corp = $('popCorp').value; P.data = null; clearInc(false); load(); };
   $('popReload').onclick = load;
   if ($('popSeason')) $('popSeason').addEventListener('change', function () { P.season = this.checked; load(); });
+  if ($('popSkuCv')) $('popSkuCv').addEventListener('change', function () { P.skuCv = this.checked; load(); });
   $('popQ').addEventListener('input', renderTable);
   if ($('popIncOnly')) $('popIncOnly').addEventListener('change', function () { P.incOnly = this.checked; renderTable(); });
   $('popBasis').addEventListener('click', function (e) {
@@ -62,7 +63,7 @@
     $('popEyebrow').textContent = 'PO제시 · ' + P.corp;
     $('popStatus').classList.remove('err');
     $('popStatusText').textContent = '계산 중… (' + P.bases.map(function (x) { return BLABEL[x]; }).join('·') + ')';
-    rpc('getPoPropose', P.corp, { bases: P.bases.slice(), cat: P.cat, season: P.season }).then(function (d) {
+    rpc('getPoPropose', P.corp, { bases: P.bases.slice(), cat: P.cat, season: P.season, skuCv: P.skuCv }).then(function (d) {
       if (seq !== P.seq) return;
       if (!d || d.error) { fail((d && d.error) || '데이터 없음'); return; }
       P.data = d;
@@ -75,7 +76,9 @@
       var msgs = [d.warn, d.planErr].filter(Boolean).join(' · ');
       var incNote = P.incoming ? ' · 🔁 ' + (P.incSrc || '들어온 PO') + ' ' + Object.keys(P.incoming).length + '건과 비교 중' + (P.incUnmatched ? ' (미매칭 ' + P.incUnmatched + ')' : '') : '';
       if (msgs) { $('popStatus').classList.add('err'); $('popStatusText').textContent = msgs + incNote; }
-      else $('popStatusText').textContent = (d.summary.items || 0) + '개 품목 · 입고달 기준 ' + d.months.m2 + '월' + incNote;
+      else $('popStatusText').textContent = (d.summary.items || 0) + '개 품목 · 입고달 기준 ' + d.months.m2 + '월'
+        + (d.cv && d.cv.mode === 'sku' ? ' · 변동성 실측 ' + fmt(d.cv.nSku) + '/' + fmt(d.cv.nTot) + '(나머지 기본 ' + f1(d.cv.global) + ')' : ' · 변동성 기본 ' + f1((d.cv && d.cv.global) || 0.3))
+        + incNote;
       renderTiles(); renderTable();
     }).catch(function (e) { if (seq === P.seq) fail('계산 실패: ' + e.message); });
   }
@@ -131,6 +134,7 @@
       { k: 'stock', l: '현재고' }, { k: 'intransit', l: '운송중', mute: true }, { k: 'pending', l: '펜딩', mute: true },
       { k: 'turn', l: '목표회전월', dec: true, mute: true }, { k: 'svc', l: '서비스%', mute: true }, { k: 'lead', l: '리드', mute: true }
     ];
+    c.push({ k: 'cv', l: '변동성', dec: true, cv: true });
     if (P.season && P.data && P.data.season && P.data.season.on) c.push({ k: 'season', l: '성수기×', dec: true, season: true });
     if (P.bases.indexOf('live') >= 0) { c.push({ k: 'dLive', l: '실판매/월', dec: true, mute: true }); c.push({ k: 'poLive', l: '제시PO·실판매', em: true }); }
     if (P.bases.indexOf('sell') >= 0) { c.push({ k: 'dSell', l: '판매계획/월', mute: true }); c.push({ k: 'poSell', l: '제시PO·판매계획', em: true }); }
@@ -162,6 +166,11 @@
         else txt = x.dec ? f1(v) : fmt(v);
         var st = x.mute ? ' style="color:var(--mute)"' : '';
         if (x.em && v > 0) { cls = 'num'; st = ' style="font-weight:700;color:var(--ink)"'; }
+        if (x.cv && v != null) {
+          cls = 'num'; var est = r.cvSrc === '실측';
+          txt = (est ? '<b>' : '') + f1(v) + (est ? '</b>' : '');
+          st = ' style="color:' + (est ? 'var(--ink)' : 'var(--mute)') + '" title="' + (est ? ('실측 σ=' + (r.sigma != null ? r.sigma : '—') + ' / ' + (r.nHist || 0) + '개월') : '기본값(이력 부족)') + '"';
+        }
         if (x.season && v != null) { cls = 'num'; txt = '×' + f1(v); st = ' style="font-weight:700;color:' + (v > 1.001 ? '#C0392B' : (v < 0.999 ? '#1F6FEB' : 'var(--mute)')) + '"'; }
         if (x.diff && v != null) { cls = 'num'; txt = (v > 0 ? '+' : '') + fmt(v); st = ' style="font-weight:700;color:' + (v < 0 ? '#C0392B' : (v > 0 ? '#1F6FEB' : 'var(--mute)')) + '"'; }
         return '<td class="' + cls + '"' + st + '>' + txt + '</td>';
