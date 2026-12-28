@@ -1805,8 +1805,9 @@ var MS = (function () {
   }
 
   /* 다운로드 서식: 헤더 파란 줄(흰 굵은 글씨) + 전 셀 얇은 테두리. xlsx-js-style일 때만 반영, 표준 SheetJS면 무시됨(에러 없음). */
-  function styleMaster_(ws, fobCol) {
+  function styleMaster_(ws, rightCols) {
     if (!ws['!ref']) return;
+    var RC = rightCols || [];
     var rng = XLSX.utils.decode_range(ws['!ref']);
     var thin = { style: 'thin', color: { rgb: 'D0D7E2' } };
     var border = { top: thin, bottom: thin, left: thin, right: thin };
@@ -1817,7 +1818,7 @@ var MS = (function () {
         var head = R === 0;
         cell.s = {
           border: border,
-          alignment: { vertical: 'center', horizontal: head ? 'center' : (C === fobCol ? 'right' : 'left'), wrapText: false },
+          alignment: { vertical: 'center', horizontal: head ? 'center' : (RC.indexOf(C) >= 0 ? 'right' : 'left'), wrapText: false },
           font: head ? { bold: true, sz: 10, color: { rgb: 'FFFFFF' } } : { sz: 10 }
         };
         if (head) cell.s.fill = { patternType: 'solid', fgColor: { rgb: '1F6FEB' } };
@@ -1829,19 +1830,23 @@ var MS = (function () {
   $('msXls').addEventListener('click', function () {
     if (!window.XLSX) { lib().then(function () { $('msXls').click(); }).catch(function (e) { msg(e.message || String(e), true); }); return; }   // 통합 마스터로 읽으면 엑셀 라이브러리를 아직 안 불렀음
     var rows = S.cur || []; if (!rows.length) return;
-    var head = ['국가', '자재코드', '대분류', '중분류', '소분류', '품명(KOR)', '품명(ENG)', 'FOB($)', '상태', '상태 원문', '적용 모델', '비고·특이사항'];
-    var pcs = peerCtrys();
-    head = head.concat(pcs.map(function (c) { return c + ' 상태'; }));
-    var ph = S.um ? (S.um.packHead || []) : [];
-    head = head.concat(ph);
+    var head = ['국가', '대분류', '중분류', '소분류', '자재코드', '품목(Kor)', '품목(Eng)', '단가($)', '상태', '적용모델', '파렛당 적재수량(부품=박스입수)'];
+    var ph = (S.um && S.um.packHead) || [];
+    var ctIdx = ph.indexOf('CT 입수'), pbIdx = ph.indexOf('팔레트당 박스');
+    // 파렛당 적재수량: 제품 = CT 입수 × 팔레트당 박스(파렛 1개 적재량) / 부품·필터 = CT 입수(배송박스당 입수)
+    function palletQty(r) {
+      var p = (S.pack || {})[r.code]; if (!p) return '';
+      var ct = ctIdx >= 0 ? (+p[ctIdx] || 0) : 0, pb = pbIdx >= 0 ? (+p[pbIdx] || 0) : 0;
+      var isPart = /부품|필터|소모|부분품|part|filter/i.test([r.c1, r.c2, r.c3].join(' '));
+      if (isPart) return ct || '';
+      return (ct && pb) ? ct * pb : '';
+    }
     var aoa = [head].concat(rows.map(function (r) {
-      var pk = ph.length ? ((S.pack || {})[r.code] || ph.map(function () { return ''; })) : [];
-      return [r.ctry, r.code, r.c1, r.c2, r.c3, r.kor, r.eng, r.fob, STL[r.st], r.stTxt, r.model, r.note].concat(
-        pcs.length ? peersOf(r).map(function (p) { return (p.st === 'N' ? '없음' : STL[p.st]) + (p.ap ? ' (' + (p.ap === 'kor' ? '한글' : '영문') + ' 품명 일치 ' + p.code + ')' : ''); }) : []).concat(pk);
+      return [r.ctry, r.c1, r.c2, r.c3, r.code, r.kor, r.eng, r.fob, STL[r.st] || r.st, r.model, palletQty(r)];
     }));
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [6, 11, 8, 10, 14, 36, 32, 9, 9, 16, 18, 40].concat(pcs.map(function () { return 12; })).concat(ph.map(function () { return 11; })).map(function (w) { return { wch: w }; });
-    styleMaster_(ws, 7);   // 헤더 파란 줄 + 칸마다 테두리 (FOB 열=index 7 우측정렬)
+    ws['!cols'] = [6, 10, 10, 14, 12, 36, 32, 9, 9, 20, 18].map(function (w) { return { wch: w }; });
+    styleMaster_(ws, [7, 10]);   // 헤더 파란 줄 + 칸마다 테두리 (단가·파렛당수량 우측정렬)
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '자재마스터');
     var tag = [S.ctry, $('msC1').value, $('msC2').value, $('msC3').value, S.stat && STL[S.stat]].filter(Boolean).join('_');
     XLSX.writeFile(wb, '자재마스터_' + tag + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.xlsx');
