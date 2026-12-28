@@ -323,10 +323,12 @@ function corpStockComputed_(corp) {
     sk.forEach(function (s) {
       var tr = (+s.t || 0), e = (+s.e || 0), q = e + tr;         // q=총재고(기말+운송중), tr=운송중
       var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || ''), cc = String(s.c || '').trim();
+      var kn2 = tsNorm_(String(s.n || '').replace(/\([^)]*\)/g, ' '));   // (ID-xxxxx) 등 괄호 꼬리 뗀 키 — 설치 모델명 매칭률↑ (AP-2025A(ID-700476)→AP2025A)
       if (s.cat === 'product') {
         tot += q;
         if (kc) { mm[kc] = (mm[kc] || 0) + q; mt[kc] = (mt[kc] || 0) + tr; if (cc && !codeByModel[kc]) codeByModel[kc] = cc; }
         if (kn && kn !== kc) { mm[kn] = (mm[kn] || 0) + q; mt[kn] = (mt[kn] || 0) + tr; if (cc && !codeByModel[kn]) codeByModel[kn] = cc; }
+        if (kn2 && kn2 !== kn && kn2 !== kc) { mm[kn2] = (mm[kn2] || 0) + q; mt[kn2] = (mt[kn2] || 0) + tr; if (cc && !codeByModel[kn2]) codeByModel[kn2] = cc; }
       } else if (s.cat === 'filter' || s.cat === 'part') {
         var pk = kn || kc; if (!pk) return;
         var o = pm[pk] || (pm[pk] = { code: cc, name: String(s.n || '').trim() || cc, cat: s.cat, e: 0, t: 0 });

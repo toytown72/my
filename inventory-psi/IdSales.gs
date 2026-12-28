@@ -11,10 +11,34 @@
 
 var ID_HEAD = ['ym', 'period', 'group', 'model', 'verified', 'task', 'complete', 'updatedAt'];
 
-/* 모델명에서 색상 꼬리표 제거 → 기본 모델명. dashboard는 'CHP-5730R GRAY'로 보내지만 수불부엔 'CHP-5730R'만 있어 매칭 실패 → 색상 떼고 재매칭용 */
-function idBaseModel_(s) {
-  var COLORS = /\b(GRAY|GREY|WHITE|BLACK|BEIGE|SILVER|GOLD|BLUE|NAVY|PINK|RED|GREEN|IVORY|BROWN|CHAMPAGNE|MINT|ROSE|CORAL|SKY|LIME|VIOLET|PURPLE|YELLOW|ORANGE|COPPER|BRONZE|TITANIUM|PLATINUM|STEEL|WINE|CREAM|SAND|STONE|CHARCOAL)\b/gi;
-  return String(s || '').replace(COLORS, ' ').replace(/\s+/g, ' ').trim();
+/* sub 의 글자들이 s 안에 순서대로 다 나오면 true (부분수열). 색상코드 GR⊂GRAY, WT⊂WHITE, BG⊂BEIGE … */
+function idSubseq_(sub, s) { var i = 0; for (var j = 0; j < s.length && i < sub.length; j++) if (s[j] === sub[i]) i++; return i === sub.length; }
+
+/* 설치 모델명(dashboard)을 수불부 모델키로 해석.
+ *   수불부 이름키: 'CHP-5730R_GR'→CHP5730RGR, 'AP-2025A(ID-700476)'→AP2025AID700476 (색상코드·부가꼬리표 붙음)
+ *   설치 모델명  : 'CHP-5730R GRAY'(공백+색상단어), 'AP-2025A'(색상 없음)
+ *   1) 정확히 일치하면 그 키. 2) 아니면 (색상단어 제외)기본명을 접두로 갖는 수불부키 중에서
+ *      색상단어가 있으면 그 뒤꼬리(=색상코드)가 색상단어의 부분수열인 것, 없으면 가장 짧은 것(기본형). */
+function idResolveKey_(model, cbm, nameKeys) {
+  var nk = tsNorm_(model); if (cbm[nk] != null) return nk;
+  var parts = String(model == null ? '' : model).trim().split(/\s+/);
+  var colorWord = parts.length > 1 ? tsNorm_(parts[parts.length - 1]) : '';
+  var base = parts.length > 1 ? tsNorm_(parts.slice(0, -1).join(' ')) : nk;
+  if (!base) return null;
+  if (cbm[base] != null && !colorWord) return base;
+  var cands = nameKeys.filter(function (k) { return k.length > base.length && k.indexOf(base) === 0; });
+  if (!cands.length) return cbm[base] != null ? base : null;
+  if (colorWord) {
+    var hit = cands.filter(function (k) { return idSubseq_(k.slice(base.length), colorWord); });
+    if (!hit.length) return null;                                   // 색상단어 있는데 색상코드 안 맞으면 추정 안 함
+    hit.sort(function (a, b) {                                       // 색상코드가 색상단어의 접두면 우선, 그다음 짧은 것
+      var ca = a.slice(base.length), cb = b.slice(base.length);
+      return (colorWord.indexOf(ca) === 0 ? 0 : 1) - (colorWord.indexOf(cb) === 0 ? 0 : 1) || ca.length - cb.length;
+    });
+    return hit[0];
+  }
+  cands.sort(function (a, b) { return a.length - b.length; });       // 색상 없음 → 기본형(가장 짧은 접두 후보)
+  return cands[0];
 }
 
 /* 시트가 'YYYY-MM' 칸을 Date 로 자동변환해 와도 문자열 키로 되돌림 */
@@ -89,15 +113,13 @@ function getSalesId_(filter) {
   var curStock = vnCurrentStock_(stock, instByMonthM);
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var idCbm = (stock.cached && stock.codeByModel) || {};
+  var idNameKeys = Object.keys(idCbm).filter(function (k) { return !/^\d+$/.test(k); });   // 이름키만(코드키 제외)
   var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), cd = idCbm[nk], st = stock.cached ? latestMm[nk] : null, bk = '';
-    if ((cd == null || st == null) && stock.cached) {                 // 색상 변형(GRAY/BEIGE 등) → 색상 떼고 기본 모델명으로 재매칭
-      bk = tsNorm_(idBaseModel_(s));
-      if (bk && bk !== nk) { if (cd == null) cd = idCbm[bk]; if (st == null) st = latestMm[bk]; }
-    }
-    cd = cd || '';
-    var tr = iilk[nk]; if (tr == null && cd) tr = iilk[tsNorm_(cd)]; if (tr == null && bk) tr = iilk[bk];
+    var nk = tsNorm_(s), key = stock.cached ? idResolveKey_(s, idCbm, idNameKeys) : null;   // 설치 모델명 → 수불부 키(색상 매칭)
+    if (!key) key = nk;
+    var cd = idCbm[key] || '', st = stock.cached ? latestMm[key] : null;
+    var tr = iilk[key]; if (tr == null && cd) tr = iilk[tsNorm_(cd)]; if (tr == null && key !== nk) tr = iilk[nk];
     return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
   });
 
