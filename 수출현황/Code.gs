@@ -22,9 +22,12 @@ const PORT_WHITELIST = [
   '캐나다', '태국 법인', 'NECO'
 ];
 
+/** [2026-12-28] 포트 글자 비교용 — 띄어쓰기·대소문자 무시 ("미국시판LA" = "미국 시판 LA") */
+function portPlain_(s) { return String(s == null ? '' : s).replace(/[\s\u200b]+/g, '').toUpperCase(); }
 function matchPortWhitelist(cleanedPortText) {
+  const t = portPlain_(cleanedPortText);
   for (let i = 0; i < PORT_WHITELIST.length; i++) {
-    if (cleanedPortText.indexOf(PORT_WHITELIST[i]) !== -1) return PORT_WHITELIST[i];
+    if (t.indexOf(portPlain_(PORT_WHITELIST[i])) !== -1) return PORT_WHITELIST[i];
   }
   return null;
 }
@@ -1219,7 +1222,8 @@ function normPort(raw) {
    '작업건 회수', '쉬핑마크 부착'].forEach(w => { s = s.split(w).join(''); });
   s = s.replace(/토론토/g, '캐나다');
   s = s.replace(/\s+/g, ' ').trim();
-  return ALIAS[s] || s;
+  const k = portPlain_(s), a = Object.keys(ALIAS).find(x => portPlain_(x) === k);   // 별칭도 띄어쓰기 무시
+  return a ? ALIAS[a] : s;
 }
 
 function parseSheetDate(name) {
