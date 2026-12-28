@@ -20,13 +20,45 @@ function corpOfRow_(r) {
   return '';
 }
 
+/* [2026-12-28] 30분 제한 초과(12/24·12/25) 대응: 전 국가 생산현황을 매번 두 번 새로 계산하던 것 →
+ *   화면 저장본(refreshWebSnapshots, 매일 08:30·12:30·19:30)에 든 같은 결과를 읽는다.
+ *   저장본이 없거나 TH_SNAP_MAX_H 시간보다 오래됐으면 직접 계산. 한 번 실행하는 동안 결과는 한 번만 구함(운송중·펜딩PO 공용) */
+var TH_SNAP_MAX_H = 20;
+var TH_STATUS_MEMO_ = null;
+function openPoStatusForExport_() {
+  if (TH_STATUS_MEMO_) return TH_STATUS_MEMO_;
+  var t0 = Date.now(), why = '저장본 없음';
+  try {
+    var json = snapLoad_('ledger'), snap = json ? JSON.parse(json) : null, m = snap && snap.malaysia;
+    if (m && m.rows && m.rows.length && m.generatedAt) {
+      var ageH = (Date.now() - Utilities.parseDate(m.generatedAt, 'Asia/Seoul', 'yyyy-MM-dd HH:mm').getTime()) / 3600000;
+      if (ageH <= TH_SNAP_MAX_H) {
+        Logger.log('화면 저장본 사용 (%s 생성, %s줄, %s초)', m.generatedAt, m.rows.length, ((Date.now() - t0) / 1000).toFixed(1));
+        return (TH_STATUS_MEMO_ = m);
+      }
+      why = '저장본이 오래됨(' + m.generatedAt + ')';
+    }
+  } catch (e) { why = '저장본 읽기 실패: ' + e.message; }
+  Logger.log('%s → 직접 계산', why);
+  TH_STATUS_MEMO_ = getMalaysiaOpenPoStatus_(getContainerPartIndex_(), getTrackingRecords_(), true);
+  Logger.log('직접 계산 %s초', ((Date.now() - t0) / 1000).toFixed(1));
+  return TH_STATUS_MEMO_;
+}
+/** 날짜 → 'yyyy-MM-dd' (저장본에서는 Date 가 "…T15:00:00.000Z" 글자로 바뀌어 있어 한국 날짜로 되돌림) */
+function thYmd_(v) {
+  if (!v) return '';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(v)) v = new Date(v);
+  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v) ? '' : Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd');
+  return String(v).trim();
+}
+
 function getThIntransit_() {
-  var res = getMalaysiaOpenPoStatus_(getContainerPartIndex_(), getTrackingRecords_(), true);   // 전 국가
+  var res = openPoStatusForExport_();   // 전 국가 (화면 저장본 재사용)
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var byKey = {}, total = 0;
   (res.rows || []).forEach(function (r) {
     var corp = corpOfRow_(r); if (!corp) return;
-    var etd = String(r.etd || ''), eta = String(r.eta || ''), qty = +r.shippedQtyActual || 0;
+    var etd = thYmd_(r.etd), eta = thYmd_(r.eta), qty = +r.shippedQtyActual || 0;
     if (qty <= 0 || !etd || !eta) return;
     if (!(etd <= today && eta > today)) return;            // 출항했고(ETD≤오늘) 아직 도착 전(ETA>오늘)
     var code = String(r.code || '').trim(); if (!code) return;
@@ -52,7 +84,7 @@ function exportThIntransit() {
 
 /** 전 법인 펜딩PO(발행했으나 아직 미선적) = Open PO 요청수량 − 실제 출하수량.  법인·제품코드별 대수. */
 function getThPendingPo_() {
-  var res = getMalaysiaOpenPoStatus_(getContainerPartIndex_(), getTrackingRecords_(), true);   // 전 국가
+  var res = openPoStatusForExport_();   // 전 국가 (화면 저장본 재사용)
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var byKey = {}, total = 0;
   (res.rows || []).forEach(function (r) {
