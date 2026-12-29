@@ -70,6 +70,12 @@ var PSI = {
     sheetId: '1ahbBJp9Vknb8U4GCE4Sos2Pvhe0qwpyebudyPQ0SB0E',   // 수출현황 컨테이너 시트(SPREADSHEET_ID)
     tab: '법인_운송중_요약'
   },
+  // 전 법인 당월 도착 — 수출현황 앱 exportThArrival() 가 같은 컨테이너 시트에 생성(법인·제품코드·모델명·도착대수·기준일·대상월).
+  //   도착 = ETA 이번 달 · 오늘까지 도착(실시간). 월 바뀌면 리셋. 판매현황 '도착' 열(참고, 가용 미반영).
+  thArrival: {
+    sheetId: '1ahbBJp9Vknb8U4GCE4Sos2Pvhe0qwpyebudyPQ0SB0E',
+    tab: '법인_도착_요약'
+  },
   // 태국 일일재고 탭 — 매일 오는 "[태국법인] 일일 재고 현황" 본문 HTML 표를 Gmail 에서 직접 긁어 누적.
   //   누적 시트는 앱이 자동 생성(ScriptProperties 'TH_SHEET_ID' 에 ID 저장). 수동 생성 불필요.
   th: {

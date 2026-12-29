@@ -119,13 +119,16 @@ function getSalesId_(filter) {
   var latestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 자체 In-Transit → 재고는 순수 기말로
   var idCbm = (stock.cached && stock.codeByModel) || {};
   var idNameKeys = Object.keys(idCbm).filter(function (k) { return !/^\d+$/.test(k); });   // 이름키만(코드키 제외)
-  var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
+  var iitr = getThIntransit('인도네시아'), iilk = (iitr && iitr.lookup) || {};   // 수출현황 법인_운송중_요약(실시간, 참고용)
+  var iarr = getThArrival('인도네시아'), ialk = (iarr && iarr.lookup) || {};     // 수출현황 당월 도착(실시간, 월 리셋)
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
     var nk = tsNorm_(s), key = stock.cached ? idResolveKey_(s, idCbm, idNameKeys) : null;   // 설치 모델명 → 수불부 키(색상 매칭)
     if (!key) key = nk;
     var cd = idCbm[key] || '', st = (stock.cached && latestMm[key] != null) ? (latestMm[key] - (latestMmT[key] || 0)) : null;   // 기말재고(수불부 운송중 제외)
-    var tr = iilk[key]; if (tr == null && cd) tr = iilk[tsNorm_(cd)]; if (tr == null && key !== nk) tr = iilk[nk];
-    return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], avg3: idA3.avg[s] || 0, task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    var tr = (stock.cached && latestMmT[key] != null) ? latestMmT[key] : null;   // 이동중 = 수불부 In-Transit(선적 후 당월 미입고)
+    var ex = iilk[key]; if (ex == null && cd) ex = iilk[tsNorm_(cd)]; if (ex == null && key !== nk) ex = iilk[nk];   // 수출운송중(수출현황 실시간, 가용 미반영)
+    var ar = ialk[key]; if (ar == null && cd) ar = ialk[tsNorm_(cd)]; if (ar == null && key !== nk) ar = ialk[nk];   // 도착(수출현황 당월, 참고)
+    return { rank: i + 1, code: cd, name: s, cat: catSku[s] || '', sales: bySku[s], avg3: idA3.avg[s] || 0, task: taskSku[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr), exTransit: (ex == null ? null : ex), arrival: (ar == null ? null : ar) };
   });
 
   var series = [{ name: '설치완료', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
@@ -155,8 +158,9 @@ function getSalesId_(filter) {
     },
     basis: '· <b>설치완료</b> = dashboard.coway.id 월별 <b>Complete</b>(설치 완료) 수량, 모델별. <b>순주문(Net)</b>=Task(전월이월 포함).<br>' +
       '· <b>3개월평균</b> = 최근 3개월(' + (idA3.months.join('·') || '—') + ') 월평균 설치완료(기간 선택과 무관).<br>' +
-      '· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>' +
-      '· <b>가용 = 기말재고 + 운송중 − 순주문</b>(남은 재고), <b>회전월 = 가용 ÷ 월평균 설치완료</b>(남은 재고로 몇 개월).<br>' +
+      '· <b>기말재고</b> = 수불부 기말(순수) · <b>이동중</b> = 수불부 In-Transit(선적 후 당월 미입고). 기말+이동중 = 재고·PSI 총재고.<br>' +
+      '· <b>수출운송중</b> = 수출현황 실시간 운송중(ETD지남·ETA전) · <b>도착</b> = 수출현황 당월 도착(ETA 이번 달, 월 리셋). 참고용(가용 미반영).<br>' +
+      '· <b>가용 = 기말재고 + 이동중 − 순주문</b>(남은 재고), <b>회전월 = 가용 ÷ 월평균 설치완료</b>(남은 재고로 몇 개월).<br>' +
       '· 모델을 누르면 그 모델의 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }

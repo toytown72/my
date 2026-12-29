@@ -117,6 +117,30 @@ function getThIntransit(corp) {
   return { total: total, lookup: lookup, asOf: asOf };
 }
 
+/** 전 법인 당월 도착(수출현황 exportThArrival 생성) → 판매현황 '도착' 열(참고). corp 지정 시 해당 법인만. */
+function getThArrival(corp) {
+  var c = PSI.thArrival; if (!c) return { total: 0, lookup: {} };
+  var ss; try { ss = SpreadsheetApp.openById(c.sheetId); } catch (e) { return { error: '수출현황 도착 시트를 열지 못했어요(공유 확인).', total: 0, lookup: {} }; }
+  var sh = ss.getSheetByName(c.tab);
+  if (!sh) return { note: '도착 요약 시트 없음 — 수출현황에서 exportThArrival 실행 필요', total: 0, lookup: {} };
+  var last = sh.getLastRow(); if (last < 2) return { total: 0, lookup: {}, asOf: '' };
+  var V = sh.getRange(2, 1, last - 1, 6).getValues();   // 법인, 제품코드, 모델명, 도착대수, 기준일, 대상월
+  var want = String(corp || '').trim();
+  var lookup = {}, total = 0, asOf = '', ym = '';
+  V.forEach(function (r) {
+    if (want && String(r[0] || '').trim() !== want) return;
+    var code = String(r[1] || '').trim(), name = String(r[2] || '').trim(), qty = +r[3] || 0;
+    if (r[4]) asOf = (Object.prototype.toString.call(r[4]) === '[object Date]') ? Utilities.formatDate(r[4], 'Asia/Seoul', 'yyyyMMdd') : String(r[4]);
+    if (r[5]) ym = String(r[5]).trim();
+    if (!qty) return;
+    total += qty;
+    var kc = tsNorm_(code), kn = tsNorm_(name);
+    if (kc) lookup[kc] = (lookup[kc] || 0) + qty;
+    if (kn && kn !== kc) lookup[kn] = (lookup[kn] || 0) + qty;
+  });
+  return { total: total, lookup: lookup, asOf: asOf, ym: ym };
+}
+
 /** 편집기 1회: 권한 승인 + 집계 확인 */
 function checkThSales() {
   var d = thSalesData_();

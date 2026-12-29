@@ -397,17 +397,23 @@
     rows.forEach(function (r) {
       var pv = pvOf(r), stk = (r.stock == null ? null : r.stock), tr = (r.transit == null ? null : r.transit);
       var sold = (r.task != null) ? (+r.task || 0) : (pv || 0);   // 가용 차감 = 순주문(있으면) 아니면 판매
-      r._transit = tr;
-      r._avail = (stk == null && tr == null) ? null : ((stk || 0) + (tr || 0) - sold);   // 가용 = 기말 + 운송중 − 판매
+      r._transit = tr;                                            // 이동중 = 수불부 In-Transit(가용 반영)
+      r._ex = (r.exTransit == null ? null : r.exTransit);         // 수출운송중(수출현황 실시간, 참고)
+      r._arr = (r.arrival == null ? null : r.arrival);            // 도착(수출현황 당월, 참고)
+      r._avail = (stk == null && tr == null) ? null : ((stk || 0) + (tr || 0) - sold);   // 가용 = 기말 + 이동중 − 판매
       r._turn = (r._avail != null && pv > 0) ? Math.round(Math.max(0, r._avail) / (pv / monthsEff) * 10) / 10 : null;   // 가용 ÷ 월평균판매
       r._share = (pv != null && totalSales > 0) ? Math.round(pv / totalSales * 1000) / 10 : null;
     });
-    var cols = baseCols.concat([
-      { key: '_transit', label: '운송중', align: 'right', mute: true },
-      { key: '_avail', label: '가용', align: 'right', mute: true },
-      { key: '_turn', label: '회전월', align: 'right', dec: true },
-      { key: '_share', label: '비중%', align: 'right', mute: true, dec: true }
-    ]);
+    var hasEx = rows.some(function (r) { return r._ex != null; });     // 수출현황 운송중 있는 법인만 열 표시
+    var hasArr = rows.some(function (r) { return r._arr != null; });   // 수출현황 당월 도착 있는 법인만
+    var cols = baseCols.concat([{ key: '_transit', label: '이동중', align: 'right', mute: true }])
+      .concat(hasEx ? [{ key: '_ex', label: '수출운송중', align: 'right', mute: true }] : [])
+      .concat(hasArr ? [{ key: '_arr', label: '도착', align: 'right', mute: true }] : [])
+      .concat([
+        { key: '_avail', label: '가용', align: 'right', mute: true },
+        { key: '_turn', label: '회전월', align: 'right', dec: true },
+        { key: '_share', label: '비중%', align: 'right', mute: true, dec: true }
+      ]);
     var q = ($('slQ').value || '').trim().toLowerCase();
     if (q) rows = rows.filter(function (r) { return String(r.name || '').toLowerCase().indexOf(q) >= 0; });
     $('slHead').innerHTML = '<tr>' + cols.map(function (c) { return '<th' + (c.align === 'left' ? ' class="l"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr>';

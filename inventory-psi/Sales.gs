@@ -193,12 +193,15 @@ function getSalesVn_(filter) {
   var latestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var latestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 운송중 → 재고는 순수 기말
   var vnCbm = (stock.cached && stock.codeByModel) || {};
-  var vitr = getThIntransit('베트남'), vilk = (vitr && vitr.lookup) || {};   // 인트랜짓 = 법인_운송중_요약
+  var vitr = getThIntransit('베트남'), vilk = (vitr && vitr.lookup) || {};   // 수출현황 운송중(실시간, 참고)
+  var varr = getThArrival('베트남'), valk = (varr && varr.lookup) || {};     // 수출현황 당월 도착(월 리셋, 참고)
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
     var nk = tsNorm_(s), cd = codeBySku[s] || vnCbm[nk] || '';
     var st = (stock.cached && latestMm[nk] != null) ? (latestMm[nk] - (latestMmT[nk] || 0)) : null;   // 기말재고
-    var tr = vilk[nk]; if (tr == null && cd) tr = vilk[tsNorm_(cd)];
-    return { rank: i + 1, code: cd, name: s, sales: bySku[s], avg3: vnA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    var tr = (stock.cached && latestMmT[nk] != null) ? latestMmT[nk] : null;   // 이동중 = 수불부 In-Transit
+    var ex = vilk[nk]; if (ex == null && cd) ex = vilk[tsNorm_(cd)];   // 수출운송중
+    var ar = valk[nk]; if (ar == null && cd) ar = valk[tsNorm_(cd)];   // 도착(당월)
+    return { rank: i + 1, code: cd, name: s, sales: bySku[s], avg3: vnA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr), exTransit: (ex == null ? null : ex), arrival: (ar == null ? null : ar) };
   });
 
   return {
@@ -220,7 +223,7 @@ function getSalesVn_(filter) {
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환. <b>3개월평균</b> = 최근 3개월(' + (vnA3.months.join('·') || '—') + ') 월평균 설치완료.<br>· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>· <b>가용 = 기말재고 + 운송중 − 판매실적</b>, <b>회전월 = 가용 ÷ 월평균 판매</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매실적</b> = 설치완료(COM) 수량(설치일 기준). 상단에서 전체유형 전환. <b>3개월평균</b> = 최근 3개월(' + (vnA3.months.join('·') || '—') + ') 월평균 설치완료.<br>· <b>기말재고</b> = 수불부 기말(순수) · <b>이동중</b> = 수불부 In-Transit(선적 후 당월 미입고). 기말+이동중 = 재고·PSI 총재고.<br>· <b>수출운송중</b> = 수출현황 실시간 운송중 · <b>도착</b> = 수출현황 당월 도착(월 리셋). 참고용(가용 미반영).<br>· <b>가용 = 기말재고 + 이동중 − 판매실적</b>, <b>회전월 = 가용 ÷ 월평균 판매</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 function pickSkuStock_(bySku, model) {
@@ -478,10 +481,14 @@ function getSalesTh_(filter) {
   var thLatestMm = (stock.cached && stock.byMonthModel) ? (stock.byMonthModel[stock.latestYm] || {}) : {};
   var thLatestMmT = (stock.cached && stock.byMonthModelT) ? (stock.byMonthModelT[stock.latestYm] || {}) : {};   // 수불부 운송중 → 재고는 순수 기말
   var thCbm = (stock.cached && stock.codeByModel) || {};               // 모델명→자재코드(수불부)
-  var itr = getThIntransit('태국'), ilk = (itr && itr.lookup) || {};   // 인트랜짓 = 수출현황 '법인_운송중_요약'
+  var titr = getThIntransit('태국'), tilk = (titr && titr.lookup) || {};   // 수출현황 운송중(실시간, 참고)
+  var tarr = getThArrival('태국'), talk = (tarr && tarr.lookup) || {};     // 수출현황 당월 도착(월 리셋, 참고)
   var skuRows = Object.keys(bySku).sort(function (a, b) { return bySku[b] - bySku[a]; }).map(function (s, i) {
-    var nk = tsNorm_(s), st = (stock.cached && thLatestMm[nk] != null) ? (thLatestMm[nk] - (thLatestMmT[nk] || 0)) : null, tr = ilk[nk];   // 기말재고
-    return { rank: i + 1, code: thCbm[nk] || '', name: s, sales: bySku[s], avg3: thA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr) };
+    var nk = tsNorm_(s), cd = thCbm[nk] || '', st = (stock.cached && thLatestMm[nk] != null) ? (thLatestMm[nk] - (thLatestMmT[nk] || 0)) : null;   // 기말재고
+    var tr = (stock.cached && thLatestMmT[nk] != null) ? thLatestMmT[nk] : null;   // 이동중 = 수불부 In-Transit
+    var ex = tilk[nk]; if (ex == null && cd) ex = tilk[tsNorm_(cd)];   // 수출운송중
+    var ar = talk[nk]; if (ar == null && cd) ar = talk[tsNorm_(cd)];   // 도착(당월)
+    return { rank: i + 1, code: cd, name: s, sales: bySku[s], avg3: thA3.avg[s] || 0, stock: (st == null ? null : st), transit: (tr == null ? null : tr), exTransit: (ex == null ? null : ex), arrival: (ar == null ? null : ar) };
   });
 
   return {
@@ -504,7 +511,7 @@ function getSalesTh_(filter) {
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
     },
-    basis: '· <b>판매(순주문)</b> = 월중판매_누적의 <b>순주문</b>(Net Order) 건수, <b>주문월</b> 기준(Gross YM·Order Date). <b>3개월평균</b> = 최근 3개월(' + (thA3.months.join('·') || '—') + ') 월평균 순주문.<br>· <b>기말재고</b> = 수불부 기말(제품만, 수불부 운송중 제외) · <b>운송중</b> = 수출현황 법인_운송중_요약.<br>· <b>가용 = 기말재고 + 운송중 − 순주문</b>, <b>회전월 = 가용 ÷ 월평균 순주문</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
+    basis: '· <b>판매(순주문)</b> = 월중판매_누적의 <b>순주문</b>(Net Order) 건수, <b>주문월</b> 기준(Gross YM·Order Date). <b>3개월평균</b> = 최근 3개월(' + (thA3.months.join('·') || '—') + ') 월평균 순주문.<br>· <b>기말재고</b> = 수불부 기말(순수) · <b>이동중</b> = 수불부 In-Transit(선적 후 당월 미입고). 기말+이동중 = 재고·PSI 총재고.<br>· <b>수출운송중</b> = 수출현황 실시간 운송중 · <b>도착</b> = 수출현황 당월 도착(월 리셋). 참고용(가용 미반영).<br>· <b>가용 = 기말재고 + 이동중 − 순주문</b>, <b>회전월 = 가용 ÷ 월평균 순주문</b>. 제품을 누르면 재고 꺾은선이 함께 나와요.' + (stockNote ? '<br>· ' + stockNote : '')
   };
 }
 

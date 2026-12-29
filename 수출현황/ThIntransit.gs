@@ -8,6 +8,7 @@
  */
 var INTRANSIT_TAB = '법인_운송중_요약';
 var PENDINGPO_TAB = '법인_펜딩PO_요약';
+var ARRIVAL_TAB = '법인_도착_요약';
 
 /** 수출국/바이어 → PSI 법인명. 매칭 안 되면 ''(제외: 인도 등). */
 function corpOfRow_(r) {
@@ -79,6 +80,38 @@ function exportThIntransit() {
   sh.getRange(1, 1, out.length, 5).setValues(out);
   Logger.log('운송중 %s건 · 합계 %s대 (기준 %s) → "%s" 탭 갱신', Object.keys(d.byKey).length, d.total, d.asOf, INTRANSIT_TAB);
   try { exportThPendingPo(); } catch (e) { Logger.log('펜딩PO 내보내기 실패: %s', e.message); }   // 같은 트리거로 펜딩PO도 갱신
+  try { exportThArrival(); } catch (e) { Logger.log('도착 내보내기 실패: %s', e.message); }        // 같은 트리거로 당월 도착도 갱신
+  return d;
+}
+
+/** 전 법인 당월 도착(ETA 이번 달 · 오늘까지 도착) = 실시간 '도착으로 변경'된 분. 월이 바뀌면 자동 리셋. 법인·제품코드별 대수. */
+function getThArrival_() {
+  var res = openPoStatusForExport_();   // 전 국가 (화면 저장본 재사용)
+  var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var ym = today.slice(0, 7);           // 이번 달(yyyy-MM)
+  var byKey = {}, total = 0;
+  (res.rows || []).forEach(function (r) {
+    var corp = corpOfRow_(r); if (!corp) return;
+    var eta = thYmd_(r.eta), qty = +r.shippedQtyActual || 0;
+    if (qty <= 0 || !eta) return;
+    if (eta.slice(0, 7) !== ym || eta > today) return;     // ETA 가 이번 달이고 오늘까지(이미 도착)
+    var code = String(r.code || '').trim(); if (!code) return;
+    var k = corp + '|' + code;
+    var o = byKey[k] || (byKey[k] = { corp: corp, code: code, name: String(r.name || '').trim(), qty: 0 });
+    o.qty += qty; total += qty;
+  });
+  return { asOf: today, ym: ym, byKey: byKey, total: total, generatedAt: res.generatedAt };
+}
+
+function exportThArrival() {
+  var d = getThArrival_();
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName(ARRIVAL_TAB) || ss.insertSheet(ARRIVAL_TAB);
+  sh.clearContents();
+  var out = [['법인', '제품코드', '모델명', '도착대수', '기준일', '대상월']];
+  Object.keys(d.byKey).sort().forEach(function (k) { var o = d.byKey[k]; out.push([o.corp, o.code, o.name, o.qty, d.asOf, d.ym]); });
+  sh.getRange(1, 1, out.length, 6).setValues(out);
+  Logger.log('당월 도착 %s건 · 합계 %s대 (%s, 기준 %s) → "%s" 탭 갱신', Object.keys(d.byKey).length, d.total, d.ym, d.asOf, ARRIVAL_TAB);
   return d;
 }
 
