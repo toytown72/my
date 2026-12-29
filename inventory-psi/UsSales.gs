@@ -415,8 +415,6 @@ function getSalesUs_(filter) {
         { key: 'cat', label: '제품군', align: 'left', mute: true },
         { key: 'sales', label: '실적', align: 'right' },
         { key: 'avg3', label: '3개월평균', align: 'right', mute: true },
-        { key: 'target', label: '목표', align: 'right', mute: true },
-        { key: 'rate', label: '달성%', align: 'right' },
         { key: 'stock', label: '기말재고', align: 'right', mute: true }
       ],
       rows: salesCatRows_(skuRows, stock, filter.cat)
