@@ -529,9 +529,10 @@ function salesPartRows_(stock) {
 function salesCatRows_(skuRows, stock, catF) {
   catF = catF || 'all';
   if (catF === 'prod') return skuRows;
-  var parts = salesPartRows_(stock);
-  if (catF === 'part') return parts;
-  return skuRows.concat(parts);
+  var parts = salesPartRows_(stock);                                               // 필터·부품(수불부 재고 행)
+  if (catF === 'part') return parts.filter(function (r) { return r.cat === '부품'; });   // 부품만
+  if (catF === 'filter') return parts.filter(function (r) { return r.cat === '필터'; }); // 필터만
+  return skuRows.concat(parts);                                                    // 전체(제품+필터+부품)
 }
 
 function salesPeriods_(ys, ms, ds, url) {
