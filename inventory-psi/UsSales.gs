@@ -206,9 +206,9 @@ function usLatest_(data) { var m = usMonths_(data); return m.length ? m[m.length
 
 /* ── 통합 자재마스터 '국가별'(국가코드 US) → 사용모델 → 자재코드 맵 (6h 캐시) ── */
 function usMatMap_() {
-  var cache = CacheService.getUserCache(), hit = cache.get('us_matmap');
+  var cache = CacheService.getUserCache(), hit = cache.get('us_matmap2');
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  var map = {};
+  var exact = {}, list = [];
   try {
     var sh = SpreadsheetApp.openById(FOB_BOOK).getSheetById(FOB_GID);
     var V = sh.getDataRange().getDisplayValues();
@@ -217,19 +217,24 @@ function usMatMap_() {
       if (usNorm_(row[15]) !== 'US') continue;                  // 국가코드
       var code = String(row[1] || '').trim();                   // 자재코드
       if (!code) continue;
-      var models = String(row[7] || '').split(/[,\n/]/);        // 사용 모델(복수 가능)
-      models.push(code);                                        // 자재코드 자체로도 매칭
-      models.forEach(function (mm) { var k = usNorm_(mm); if (k && map[k] == null) map[k] = code; });
+      var raw = String(row[7] || '');                           // 사용 모델(복수/장식어 포함 가능)
+      raw.split(/[,\n/]/).concat([code]).forEach(function (mm) { var k = usNorm_(mm); if (k && exact[k] == null) exact[k] = code; });
+      // 부분매칭용: 사용모델이 '미주향 윈디3 CHP-6330L'·'CHPI-5820L_WT'·'BAS42-BEUS'·'CHP-5710L(US-700076)'처럼 장식돼 정확일치가 깨지는 경우 대비
+      if (raw && !/DUMMY/i.test(raw)) { var lk = usNorm_(raw); if (lk.length >= 5) list.push([lk, code]); }
     }
   } catch (e) { /* 마스터 접근 실패 → 빈 맵(모델명만 표시) */ }
-  try { cache.put('us_matmap', JSON.stringify(map), 21600); } catch (e) {}
-  return map;
+  var out = { exact: exact, list: list };
+  try { cache.put('us_matmap2', JSON.stringify(out), 21600); } catch (e) {}
+  return out;
 }
-function usCodeOf_(map, model) {
+function usCodeOf_(mm, model) {
+  var map = (mm && mm.exact) || mm || {}, list = (mm && mm.list) || [];
   var k = usNorm_(model);
   if (map[k]) return map[k];
+  // 사용모델열이 판매모델명을 '포함'하면 그 코드(장식어 _WT·US·(US-xxx)·미주향 등 대응). 오매칭 방지로 5자 이상만.
+  if (k.length >= 5) { for (var i = 0; i < list.length; i++) { if (list[i][0].indexOf(k) >= 0) return list[i][1]; } }
   var k2 = k.replace(/\([^)]*\)/g, '').replace(/(W|B|G|GR|GN|WT|BK)$/, '');   // 색상 접미 제거 후 재시도
-  return map[usNorm_(model).replace(/[^A-Z0-9]/g, '')] || map[k2] || '';
+  return map[k2] || '';
 }
 
 /* ── 집계용: 시트 → (월,모델) 정규화 ── */
