@@ -404,16 +404,14 @@
       r._turn = (r._avail != null && pv > 0) ? Math.round(Math.max(0, r._avail) / (pv / monthsEff) * 10) / 10 : null;   // 가용 ÷ 월평균판매
       r._share = (pv != null && totalSales > 0) ? Math.round(pv / totalSales * 1000) / 10 : null;
     });
-    var hasEx = rows.some(function (r) { return r._ex != null; });     // 수출현황 운송중 있는 법인만 열 표시
-    var hasArr = rows.some(function (r) { return r._arr != null; });   // 수출현황 당월 도착 있는 법인만
-    var cols = baseCols.concat([{ key: '_transit', label: '이동중', align: 'right', mute: true }])
-      .concat(hasEx ? [{ key: '_ex', label: '수출운송중', align: 'right', mute: true }] : [])
-      .concat(hasArr ? [{ key: '_arr', label: '도착', align: 'right', mute: true }] : [])
-      .concat([
-        { key: '_avail', label: '가용', align: 'right', mute: true },
-        { key: '_turn', label: '회전월', align: 'right', dec: true },
-        { key: '_share', label: '비중%', align: 'right', mute: true, dec: true }
-      ]);
+    var cols = baseCols.concat([
+      { key: '_transit', label: '이동중', align: 'right', mute: true },
+      { key: '_ex', label: '수출운송중', align: 'right', mute: true },
+      { key: '_arr', label: '도착', align: 'right', mute: true },
+      { key: '_avail', label: '가용', align: 'right', mute: true },
+      { key: '_turn', label: '회전월', align: 'right', dec: true },
+      { key: '_share', label: '비중%', align: 'right', mute: true, dec: true }
+    ]);
     var q = ($('slQ').value || '').trim().toLowerCase();
     if (q) rows = rows.filter(function (r) { return String(r.name || '').toLowerCase().indexOf(q) >= 0; });
     $('slHead').innerHTML = '<tr>' + cols.map(function (c) { return '<th' + (c.align === 'left' ? ' class="l"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr>';
