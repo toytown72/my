@@ -198,6 +198,91 @@
   }
   function monthSeq(year, m, n) { var o = []; for (var i = 0; i < n; i++) { var mm = ((m - 1 + i) % 12) + 1, yy = year + Math.floor((m - 1 + i) / 12); o.push(String(yy) + (mm < 10 ? '0' + mm : '' + mm)); } return o; }
 
+  /* ── 인니: 한 파일에 PO_221(법인 PO) · Forecast 3 Month(수요) · PSI(BOH/WH-In/Sales/EOH/DIO) 탭 분리 ──
+   *   코드로 세 탭을 조인 → 당월(PSI Dec) + 1·2·3월(FCST) 수요, 기초=BOH, 입고예정=WH-In, 법인회전월=DIO/30, 법인PO=PO_221 Qty. */
+  function parseIndoWorkbook(wb) {
+    var fcSn = wb.SheetNames.filter(function (n) { return /forecast/i.test(n); })[0];
+    if (!fcSn) return [];
+    var psiSn = wb.SheetNames.filter(function (n) { return /^psi$/i.test(String(n).trim()); })[0] || wb.SheetNames.filter(function (n) { return /psi/i.test(n); })[0];
+    var poSn = wb.SheetNames.filter(function (n) { return /^po/i.test(String(n).trim()); })[0];
+    // PSI: code → {boh, inPlan, sales, dio}
+    var psi = {};
+    if (psiSn) {
+      var Ap = sheetAOA(wb, psiSn), hp = findHeader(Ap, /item\s*code/i);
+      if (hp >= 0) {
+        var cp = colTexts(Ap, hp);
+        var pCode = firstCol(cp, /item\s*code/i), pBoh = firstCol(cp, /\bBOH\b|beginning/i), pIn = firstCol(cp, /WH-?\s*In|in\s*plan|입고\s*예정/i);
+        var pSal = firstCol(cp, /\bsales\b|판매/i), pDio = firstCol(cp, /\bDIO\b/i);
+        var dp = dataStart(Ap, hp, pCode < 0 ? 1 : pCode);
+        for (var rp = dp; rp < Ap.length; rp++) {
+          var pc = cellTxt(Ap[rp][pCode]); if (!/^\d{4,}$/.test(pc)) continue;
+          psi[pc] = { boh: pBoh >= 0 ? pnum(Ap[rp][pBoh]) : 0, inPlan: pIn >= 0 ? pnum(Ap[rp][pIn]) : 0, sales: pSal >= 0 ? pnum(Ap[rp][pSal]) : 0, dio: pDio >= 0 ? pnum(Ap[rp][pDio]) : 0 };
+        }
+      }
+    }
+    // PO_221: code → 법인 PO 수량(카테고리 헤더행은 코드 비숫자라 건너뜀)
+    var po = {};
+    if (poSn) {
+      var Ao = sheetAOA(wb, poSn), ho = findHeader(Ao, /\bcode\b/i, 20);
+      if (ho >= 0) {
+        var co = colTexts(Ao, ho), oCode = firstCol(co, /\bcode\b/i), oQty = firstCol(co, /\bQ[\s'’]*TY\b|\bqty\b|수량/i);
+        for (var ro = ho + 1; ro < Ao.length; ro++) {
+          var oc = cellTxt(Ao[ro][oCode]); if (!/^\d{4,}$/.test(oc)) continue;
+          po[oc] = (po[oc] || 0) + (oQty >= 0 ? pnum(Ao[ro][oQty]) : 0);
+        }
+      }
+    }
+    // Forecast 3 Month: 수요(월별) → 행 생성
+    var Af = sheetAOA(wb, fcSn), hf = findHeader(Af, /item\s*code/i);
+    if (hf < 0) return [];
+    var cf = colTexts(Af, hf);
+    var fCode = firstCol(cf, /item\s*code/i), fName = firstCol(cf, /product\s*name|description/i), fCat = firstCol(cf, /\bcat\b|category/i);
+    var cM = [];
+    for (var j = 0; j < cf.length; j++) { if (/(\d{1,2}\s*월|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[\s·\-]*['’]?\d{2}/i.test(cf[j])) cM.push(j); }
+    cM = cM.slice(0, 3);
+    var df = dataStart(Af, hf, fCode < 0 ? 1 : fCode), gr = { 제품: [], 필터: [], 부품: [] };
+    for (var rf = df; rf < Af.length; rf++) {
+      var fc = cellTxt(Af[rf][fCode]); if (!/^\d{4,}$/.test(fc)) continue;   // Total 소계행 제외
+      var catTxt = fCat >= 0 ? cellTxt(Af[rf][fCat]) : '';
+      var catL = /filter/i.test(catTxt) ? '필터' : (/part|consumable/i.test(catTxt) ? '부품' : '제품');
+      var fcv = cM.map(function (c) { return pnum(Af[rf][c]); });
+      var p = psi[fc] || {}, q = po[fc] || 0;
+      var sales = [p.sales || 0, fcv[0] || 0, fcv[1] || 0, fcv[2] || 0];   // 당월(PSI) + 1·2·3월(FCST)
+      var open = p.boh || 0, inPlan = p.inPlan || 0, dio = p.dio;
+      gr[catL].push({
+        cat: catL === '제품' ? 'prod' : 'pf', catL: catL, code: fc, name: (fName >= 0 ? cellTxt(Af[rf][fName]) : '') || fc,
+        sales: sales, open: open, avail: open + inPlan, inc: [inPlan, 0, 0, 0], moq: 0,
+        corpPO: [q, 0, 0, 0], corpTurn: (isFinite(dio) && dio > 0) ? [Math.round(dio / 30 * 10) / 10] : null,
+        demand: sales[0], month: 12
+      });
+    }
+    var out = [];
+    if (gr['제품'].length) out.push({ rows: gr['제품'], label: '제품(' + gr['제품'].length + ')', month: 12 });
+    if (gr['필터'].length) out.push({ rows: gr['필터'], label: '필터(' + gr['필터'].length + ')', month: 12 });
+    if (gr['부품'].length) out.push({ rows: gr['부품'], label: '부품(' + gr['부품'].length + ')', month: 12 });
+    return out;
+  }
+
+  /* 업로드·드라이브 공용: 워크북 → [{rows,label,month}, …]. 인니(탭 분리)면 통합 파서, 아니면 태국 3양식. */
+  function parseAnyWorkbook(wb) {
+    var nm = wb.SheetNames.join(' | ');
+    if (/forecast\s*3\s*month/i.test(nm) || (/\bpsi\b/i.test(nm) && /(^|\|)\s*po/i.test(nm))) return parseIndoWorkbook(wb);
+    var out = [];
+    [parseProduct, parseFilter, parsePart].forEach(function (fn) { try { var r = fn(wb); if (r && r.rows && r.rows.length) out.push(r); } catch (e) {} });
+    return out;
+  }
+  function mergeParsed(resList, added) {
+    if (!resList || !resList.length) return false;
+    resList.forEach(function (res) {
+      if (!res || !res.rows || !res.rows.length) return;
+      var catL = res.rows[0].catL;
+      F.rows = F.rows.filter(function (x) { return x.catL !== catL; }).concat(res.rows);
+      F.month = res.month || F.month; added.push(res.label);
+    });
+    return true;
+  }
+  function b64ToU8(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
   function detectAndParse(wb) {
     // 시트 이름으로 양식 판별
     if (wb.SheetNames.some(function (n) { return /^PO FCST/i.test(n); })) return parseProduct(wb);
@@ -220,14 +305,7 @@
         fr.onload = function () {
           try {
             var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' });
-            var res = detectAndParse(wb);
-            if (res && res.rows.length) {
-              // 같은 카테고리 기존 행은 교체
-              var catL = res.rows[0].catL;
-              F.rows = F.rows.filter(function (x) { return x.catL !== catL; }).concat(res.rows);
-              F.month = res.month || F.month;
-              added.push(res.label);
-            } else { added.push('(' + f.name + ': 인식 실패)'); }
+            if (!mergeParsed(parseAnyWorkbook(wb), added)) added.push('(' + f.name + ': 인식 실패)');
           } catch (e) { added.push('(' + f.name + ': ' + (e.message || e) + ')'); }
           if (++done === fs.length) { setMsg('📎 ' + added.join(' · ')); render(); }
         };
@@ -235,6 +313,26 @@
         fr.readAsArrayBuffer(f);
       });
     }).catch(function (e) { setMsg(e.message || '엑셀 라이브러리 오류'); });
+  };
+
+  /* ───────── 드라이브에서 가져오기 ───────── */
+  if ($('fcstDriveBtn')) $('fcstDriveBtn').onclick = function () {
+    setMsg('☁️ 드라이브에서 ' + F.corp + ' 최신 FCST 가져오는 중…');
+    rpc('getFcstDrive', F.corp).then(function (d) {
+      if (!d || d.error) { setMsg((d && d.error) || '드라이브 가져오기 실패'); return; }
+      if (!d.files || !d.files.length) { setMsg('해당 법인 FCST 파일을 못 찾았어요.'); return; }
+      loadXlsxLib().then(function () {
+        var added = [];
+        d.files.forEach(function (fo) {
+          if (fo.error || !fo.b64) { added.push('(' + fo.name + ': ' + (fo.error || '빈 파일') + ')'); return; }
+          try {
+            var wb = XLSX.read(b64ToU8(fo.b64), { type: 'array' });
+            if (!mergeParsed(parseAnyWorkbook(wb), added)) added.push('(' + fo.name + ': 인식 실패)');
+          } catch (e) { added.push('(' + fo.name + ': ' + (e.message || e) + ')'); }
+        });
+        setMsg('☁️ ' + d.corp + ' · ' + added.join(' · ')); render();
+      }).catch(function (e) { setMsg(e.message || '엑셀 라이브러리 오류'); });
+    }).catch(function (e) { setMsg((e && e.message) || '드라이브 호출 실패'); });
   };
 
   /* ───────── 검증·제시 계산 ─────────
@@ -309,7 +407,7 @@
     if (q) rows = rows.filter(function (r) { return norm(r.code).indexOf(q) >= 0 || norm(r.name).indexOf(q) >= 0; });
     if (!F.rows.length) {
       $('fcstHead').innerHTML = '';
-      $('fcstRows').innerHTML = '<tr><td style="padding:28px;color:var(--mute);text-align:center">📎 FCST 업로드로 태국 FCST 파일(제품 <b>PRODUCT_PO_FCST</b> · 부품 <b>Parts &amp; Consumable</b> · 필터 <b>Filter FCST</b>)을 올리면 회전율 검증과 제시 PO가 나와요. 세 파일을 함께 올려도 됩니다.</td></tr>';
+      $('fcstRows').innerHTML = '<tr><td style="padding:28px;color:var(--mute);text-align:center"><b>☁️ 드라이브에서 가져오기</b>로 FCST 폴더의 이 법인 <b>최신 날짜</b> 파일을 바로 읽거나, <b>📎 FCST 업로드</b>로 직접 올리면 회전율 검증·제시 PO가 나와요.<br><span style="font-size:12px">태국=제품·부품·필터 3파일 · 인니=PO·Forecast·PSI 탭 1파일(자동 인식).</span></td></tr>';
       $('fcstCount').textContent = '';
       return;
     }
