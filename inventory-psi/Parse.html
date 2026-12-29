@@ -99,6 +99,8 @@ var P = (function () {
     };
     // 영문 신양식 입고: 단일 '입고(수량)' 열이 없고 'Received (Qty)' 밑에 Purchase/Others/Total 로 쪼개진 경우 Total 열을 입고로
     if (c.inq < 0) c.inq = subTotal(/Received\s*\(\s*Qty|(^|[\s)])입고(?!\s*\/)/i);
+    // 한국 양식 6개월 출고 이력 — 미국 등은 '고객/주문출고(수량)' 대신 '주문출고및 기타출고'(월별 6칸) 블록 사용
+    if (c.out < 0) c.out = find(/주문\s*출고\s*및\s*기타\s*출고/i);
     c.it = c.end < 0 ? -1 : find(/In-?\s*Transit/i, c.end + 1);
     if (c.end < 0) throw new Error('기말재고(수량) 열을 찾지 못했어요.');
     if (channel && c.ch < 0) throw new Error('방판/시판 구분 열을 찾지 못했어요.');

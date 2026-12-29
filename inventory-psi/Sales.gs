@@ -287,7 +287,7 @@ function thStockSeries_() {
   var hit = cache.get(key);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   var out = thStockComputed_();
-  try { cache.put(key, JSON.stringify(out), 600); } catch (e) {}
+  if (out && out.cached) { try { cache.put(key, JSON.stringify(out), 600); } catch (e) {} }   // 빈 결과는 캐시 안 함 — 재파싱 직후 10분 공란 방지
   return out;
 }
 function thStockComputed_() {
@@ -330,8 +330,16 @@ function corpStockSeries_(corp) {
   var cache = CacheService.getUserCache(), key = 'corpstk_' + PSI.parser + '_' + corp;
   var hit = cache.get(key); if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   var out = corpStockComputed_(corp);
-  try { cache.put(key, JSON.stringify(out), 600); } catch (e) {}
+  if (out && out.cached) { try { cache.put(key, JSON.stringify(out), 600); } catch (e) {} }   // 빈(캐시없음) 결과는 캐시 안 함 — 재파싱 직후 10분 공란 방지
   return out;
+}
+/** 편집기 1회 실행용 — 재고 캐시(corpstk_/th_stock2_) 즉시 삭제. 재파싱 직후 10분 공란을 바로 해소. */
+function __clearStockCache() {
+  var c = CacheService.getUserCache(), ks = ['th_stock2_' + PSI.parser];
+  ['인도네시아', '베트남', '태국', '미국 방판', '미국'].forEach(function (corp) { ks.push('corpstk_' + PSI.parser + '_' + corp); });
+  try { c.removeAll(ks); } catch (e) {}
+  Logger.log('재고 캐시 삭제: %s', ks.join(', '));
+  return ks;
 }
 function corpStockComputed_(corp) {
   var list;
