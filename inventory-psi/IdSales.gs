@@ -135,7 +135,7 @@ function getSalesId_(filter) {
   var stockNote = stockLine_(series, keys, unit, model, stock, instByMonthM, '인도네시아');
 
   return {
-    ok: true, country: 'id', sheetUrl: raw.url, rows: rows, model: model,
+    ok: true, stockCold: !stock.cached, country: 'id', sheetUrl: raw.url, rows: rows, model: model,
     periodLabel: salesPeriodLabel_(unit, keys),
     kpi: [
       { k: '설치완료', v: total, s: '설치 수량(Complete)' + (model ? ' · ' + model : '') },

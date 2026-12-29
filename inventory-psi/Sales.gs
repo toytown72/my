@@ -205,7 +205,7 @@ function getSalesVn_(filter) {
   });
 
   return {
-    ok: true, country: 'vn', sheetUrl: raw.url, rows: rows,
+    ok: true, stockCold: !stock.cached, country: 'vn', sheetUrl: raw.url, rows: rows,
     periodLabel: salesPeriodLabel_(unit, keys), model: model,
     kpi: [
       { k: '판매실적(설치완료)', v: total, s: (salesOnly ? '렌탈+일시불' : '전체유형') + (model ? ' · ' + model : '') },
@@ -492,7 +492,7 @@ function getSalesTh_(filter) {
   });
 
   return {
-    ok: true, country: 'th', sheetUrl: d.url, rows: rows, model: model,
+    ok: true, stockCold: !stock.cached, country: 'th', sheetUrl: d.url, rows: rows, model: model,
     periodLabel: salesPeriodLabel_(unit, keys),
     kpi: [
       { k: '판매(순주문)', v: total, s: '주문월(Net Order) 기준' + (model ? ' · ' + model : '') },

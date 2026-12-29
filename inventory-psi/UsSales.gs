@@ -314,7 +314,7 @@ function getSalesUsDaily_(filter) {
   var series = [{ name: '일별 판매(증분)', data: keys.map(function (k) { return perKey[k] || 0; }), color: '#185FA5', type: 'bar', axis: 'y' }];
 
   return {
-    ok: true, country: 'us', sheetUrl: raw.url, rows: rows, model: model,
+    ok: true, stockCold: !stock.cached, country: 'us', sheetUrl: raw.url, rows: rows, model: model,
     periodLabel: salesPeriodLabel_('d', keys),
     kpi: [
       { k: '일별 판매 합', v: total, s: '선택 기간 증분' + (model ? ' · ' + model : '') },

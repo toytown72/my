@@ -1,7 +1,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var S = { country: 'vn', unit: 'm', mode: 'pick', periods: { years: [], months: [], days: [] }, picked: {}, from: '', to: '', scope: 1, cat: 'all', chart: null, loaded: false, data: null, thSynced: false, seq: 0, model: '' };
+  var S = { country: 'vn', unit: 'm', mode: 'pick', periods: { years: [], months: [], days: [] }, picked: {}, from: '', to: '', scope: 1, cat: 'all', chart: null, loaded: false, data: null, thSynced: false, seq: 0, model: '', warmed: {} };
   function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
@@ -87,7 +87,7 @@
   document.addEventListener('click', function (e) { if (!$('slPick').contains(e.target)) $('slPickPanel').hidden = true; });
   $('slFrom').onchange = function () { S.from = $('slFrom').value; load(); };
   $('slTo').onchange = function () { S.to = $('slTo').value; load(); };
-  $('slReload').onclick = function () { S.thSynced = false; initCountry(S.country); };
+  $('slReload').onclick = function () { S.thSynced = false; S.warmed = {}; initCountry(S.country); };
   $('slQ').addEventListener('input', renderTable);
   /* 제품(SKU) 행 클릭 → 세부 팝업 즉시 + 그 제품 추이 필터(서버는 백그라운드) */
   $('slRows').addEventListener('click', function (e) {
@@ -271,6 +271,25 @@
     }).catch(function (e) { if (seq !== S.seq) return; $('slStatus').classList.add('err'); $('slStatusText').textContent = '집계 실패: ' + e.message; });
   }
 
+  /* 재고 캐시 자가 워밍 — 판매현황이 재고·PSI에 의존하지 않도록, 캐시가 비면 그 법인 '최신월 수불부 1개'만
+     브라우저에서 파싱(P.parseFile)·저장(saveMonth)한다. 최신월 1개라 빠르고, 이후 load() 1회로 재고가 채워진다. */
+  function warmStock(country) {
+    var map = { th: ['태국', ''], vn: ['베트남', ''], id: ['인도네시아', ''], us: ['미국 방판', '방판'] };
+    var e = map[country];
+    if (!e || !window.P || !P.parseFile) return Promise.resolve(false);
+    var corp = e[0], channel = e[1];
+    return rpc('getInit', corp, false).then(function (r) {
+      var list = (r && r.ledgers) || [];
+      if (!list.length) return false;
+      var x = list[0];                      // 목록은 월 내림차순 정렬 → 최신월
+      if (x.cached) return false;           // 최신월은 이미 캐시됨(콜드 원인이 다름) → 재파싱 불필요
+      return rpc('getFile', corp, x.id).then(function (f) {
+        var pr = P.parseFile(f, corp, channel);
+        return rpc('saveMonth', corp, { id: x.id, mod: x.mod, name: x.name }, pr.agg, pr.skusJson).then(function () { return true; });
+      });
+    }).catch(function () { return false; });
+  }
+
   function render(d) {
     S.data = d;
     if (!d || d.error) { $('slStatus').classList.add('err'); $('slStatusText').textContent = (d && d.error) || '데이터 없음'; return; }
@@ -285,6 +304,13 @@
     renderTrend(d.trend || { labels: [], series: [] });
     renderTable();
     renderDetail();
+    // 재고 캐시가 비어 있으면(재고·PSI 미실행) 최신월 1개만 백그라운드 워밍 후 1회 재조회 — 판매는 먼저 보이고 재고가 뒤이어 채워짐
+    if (d.stockCold && !S.warmed[d.country]) {
+      S.warmed[d.country] = 1;
+      var wc = d.country;
+      $('slStatusText').textContent = ($('slStatusText').textContent || '') + ' · 재고 불러오는 중…';
+      warmStock(wc).then(function (did) { if (did && S.country === wc) load(); });
+    }
     $('slTrendTitle').textContent = S.model ? '추이 · ' + S.model + ' (제품 다시 누르면 전체)' : '추이';
     $('slSkuTitle').textContent = nm + ' SKU별' + (S.model ? ' · 선택: ' + S.model : '');
   }
