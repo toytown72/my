@@ -18,7 +18,7 @@ var PSI = {
    *   fx 는 임시값이에요. 회사 기준 환율로 바꿔 주세요. */
   corps: {
     '태국':       { keys: ['태국'],               cur: 'THB', fx: 42 },
-    '인도네시아': { keys: ['인니', '인도네시아'],  cur: 'IDR', fx: 0.085 },
+    '인도네시아': { keys: ['인니', '인도네시아'],  cur: 'USD', fx: 1400 },   // 영문 신양식(26.07~) 금액=USD(Price USD·Total Inventory Amt). 과거 IDR 0.085 이었음
     '베트남':     { keys: ['베트남'],             cur: 'VND', fx: 0.055 },
     '말레이시아': { keys: ['말련', '말레이시아'],  cur: 'MYR', fx: 320 },
     '미국 방판':  { keys: ['미국'],               cur: 'USD', fx: 1400, exclude: '시판', channel: '방판' },
