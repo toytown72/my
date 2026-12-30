@@ -299,13 +299,13 @@ function thStockComputed_() {
   if (!list || !list.length) return { cached: false };
   var ids = list.map(function (x) { return x.id; }), map;
   try { map = readSkus_(ids); } catch (e) { return { cached: false }; }
-  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, codeByModel = {}, partByYm = {}, latestYm = '';
+  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, codeByModel = {}, partByYm = {}, prodByYm = {}, latestYm = '';
   list.forEach(function (x) {
     var j = map[x.id]; if (j == null) return;
     var sk; try { sk = JSON.parse(j).skus || []; } catch (e) { return; }
     var ym = x.folderYm;
     if (byMonth[ym] != null) return;                 // 같은 달 여러 파일이면 최신(mod desc) 먼저 → 유지
-    var tot = 0, mm = {}, mt = {}, pm = {};
+    var tot = 0, mm = {}, mt = {}, pm = {}, pm2 = {};
     sk.forEach(function (s) {
       var tr = (+s.t || 0), e = (+s.e || 0), q = e + tr;         // q=총재고(기말+운송중), tr=운송중
       var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || ''), cc = String(s.c || '').trim();   // 코드·제품명 둘 다로 매칭
@@ -313,17 +313,18 @@ function thStockComputed_() {
         tot += q;
         if (kc) { mm[kc] = (mm[kc] || 0) + q; mt[kc] = (mt[kc] || 0) + tr; if (cc && !codeByModel[kc]) codeByModel[kc] = cc; }
         if (kn && kn !== kc) { mm[kn] = (mm[kn] || 0) + q; mt[kn] = (mt[kn] || 0) + tr; if (cc && !codeByModel[kn]) codeByModel[kn] = cc; }
+        var pdk = kc || kn; if (pdk) { var pdo = pm2[pdk] || (pm2[pdk] = { code: cc, name: String(s.n || '').trim() || cc, e: 0, t: 0 }); pdo.e += e; pdo.t += tr; if (!pdo.code && cc) pdo.code = cc; }   // 제품별 재고(판매 0 제품 표시용)
       } else if (s.cat === 'filter' || s.cat === 'part') {       // 부품/필터(재고만, 부품 토글용)
         var pk = kn || kc; if (!pk) return;
         var o = pm[pk] || (pm[pk] = { code: cc, name: String(s.n || '').trim() || cc, cat: s.cat, e: 0, t: 0 });
         o.e += e; o.t += tr; if (!o.code && cc) o.code = cc;
       }
     });
-    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; partByYm[ym] = pm; if (ym > latestYm) latestYm = ym;
+    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; partByYm[ym] = pm; prodByYm[ym] = pm2; if (ym > latestYm) latestYm = ym;
   });
   var cached = Object.keys(byMonth).length > 0;
   return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, byMonthModelT: byMonthModelT, codeByModel: codeByModel,
-    partsLatest: partByYm[latestYm] || {}, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+    partsLatest: partByYm[latestYm] || {}, prodLatest: prodByYm[latestYm] || {}, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
 }
 
 /* ───────── 공용: 법인 수불부 모델별 재고 (전 국가 판매현황 재고선) ─────────
@@ -350,13 +351,13 @@ function corpStockComputed_(corp) {
   if (!list || !list.length) return { cached: false };
   var ids = list.map(function (x) { return x.id; }), map;
   try { map = readSkus_(ids); } catch (e) { return { cached: false }; }
-  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, codeByModel = {}, partByYm = {}, latestYm = '';
+  var byMonth = {}, byMonthModel = {}, byMonthModelT = {}, codeByModel = {}, partByYm = {}, prodByYm = {}, latestYm = '';
   list.forEach(function (x) {
     var j = map[x.id]; if (j == null) return;
     var sk; try { sk = JSON.parse(j).skus || []; } catch (e) { return; }
     var ym = x.folderYm;
     if (byMonth[ym] != null) return;                 // 같은 달 여러 파일이면 최신(mod desc) 먼저 → 유지
-    var tot = 0, mm = {}, mt = {}, pm = {};
+    var tot = 0, mm = {}, mt = {}, pm = {}, pm2 = {};
     sk.forEach(function (s) {
       var tr = (+s.t || 0), e = (+s.e || 0), q = e + tr;         // q=총재고(기말+운송중), tr=운송중
       var kc = tsNorm_(s.c || ''), kn = tsNorm_(s.n || ''), cc = String(s.c || '').trim();
@@ -366,17 +367,18 @@ function corpStockComputed_(corp) {
         if (kc) { mm[kc] = (mm[kc] || 0) + q; mt[kc] = (mt[kc] || 0) + tr; if (cc && !codeByModel[kc]) codeByModel[kc] = cc; }
         if (kn && kn !== kc) { mm[kn] = (mm[kn] || 0) + q; mt[kn] = (mt[kn] || 0) + tr; if (cc && !codeByModel[kn]) codeByModel[kn] = cc; }
         if (kn2 && kn2 !== kn && kn2 !== kc) { mm[kn2] = (mm[kn2] || 0) + q; mt[kn2] = (mt[kn2] || 0) + tr; if (cc && !codeByModel[kn2]) codeByModel[kn2] = cc; }
+        var pdk = kc || kn; if (pdk) { var pdo = pm2[pdk] || (pm2[pdk] = { code: cc, name: String(s.n || '').trim() || cc, e: 0, t: 0 }); pdo.e += e; pdo.t += tr; if (!pdo.code && cc) pdo.code = cc; }   // 제품별 재고(판매 0 제품 표시용)
       } else if (s.cat === 'filter' || s.cat === 'part') {
         var pk = kn || kc; if (!pk) return;
         var o = pm[pk] || (pm[pk] = { code: cc, name: String(s.n || '').trim() || cc, cat: s.cat, e: 0, t: 0 });
         o.e += e; o.t += tr; if (!o.code && cc) o.code = cc;
       }
     });
-    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; partByYm[ym] = pm; if (ym > latestYm) latestYm = ym;
+    byMonth[ym] = tot; byMonthModel[ym] = mm; byMonthModelT[ym] = mt; partByYm[ym] = pm; prodByYm[ym] = pm2; if (ym > latestYm) latestYm = ym;
   });
   var cached = Object.keys(byMonth).length > 0;
   return { cached: cached, byMonth: byMonth, byMonthModel: byMonthModel, byMonthModelT: byMonthModelT, codeByModel: codeByModel,
-    partsLatest: partByYm[latestYm] || {}, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
+    partsLatest: partByYm[latestYm] || {}, prodLatest: prodByYm[latestYm] || {}, latestYm: latestYm, latestTotal: cached ? byMonth[latestYm] : null };
 }
 /** 추이 series 에 재고 꺾은선 추가 — 모델 미선택=총재고, 선택=그 모델 재고.
  *   instByMonth = 설치완료(차감) 월별 총합('YYYY-MM' 키) → 최신 수불부 이후 투영. 반환 = 안내문(없으면 ''). */
@@ -528,11 +530,32 @@ function salesPartRows_(stock) {
 }
 function salesCatRows_(skuRows, stock, catF) {
   catF = catF || 'all';
-  if (catF === 'prod') return skuRows;
+  var prod = mergeStockedProducts_(skuRows, (stock && stock.cached && stock.prodLatest) || null);   // 판매 0이어도 재고 있는 제품 포함
+  if (catF === 'prod') return prod;
   var parts = salesPartRows_(stock);                                               // 필터·부품(수불부 재고 행)
   if (catF === 'part') return parts.filter(function (r) { return r.cat === '부품'; });   // 부품만
   if (catF === 'filter') return parts.filter(function (r) { return r.cat === '필터'; }); // 필터만
-  return skuRows.concat(parts);                                                    // 전체(제품+필터+부품)
+  return prod.concat(parts);                                                       // 전체(제품+필터+부품)
+}
+/** 판매행에 없는 '재고 보유 제품'을 제품 목록에 덧붙임 — 판매 0·재고만 표시. 코드·제품명(접미사 A/B 포함·제거)으로 중복 제거. */
+function mergeStockedProducts_(skuRows, prodLatest) {
+  skuRows = skuRows || [];
+  if (!prodLatest) return skuRows;
+  var seen = {}, strip = function (s) { return s.replace(/[A-Z]$/, ''); };
+  skuRows.forEach(function (r) {
+    var nn = tsNorm_(r.name || ''), nc = tsNorm_(r.code || '');
+    if (nn) { seen[nn] = 1; var st = strip(nn); if (st) seen[st] = 1; }            // AP-3018 ↔ AP-3018B 접미사 매칭
+    if (nc) seen[nc] = 1;
+  });
+  var add = [];
+  Object.keys(prodLatest).forEach(function (pk) {
+    var p = prodLatest[pk], nn = tsNorm_(p.name || ''), nc = tsNorm_(p.code || ''), st = nn ? strip(nn) : '';
+    if ((nn && seen[nn]) || (st && seen[st]) || (nc && seen[nc])) return;          // 이미 판매행에 있음
+    if (nn) seen[nn] = 1; if (nc) seen[nc] = 1;                                    // 재고 제품끼리 중복만 방지(접미사 변형은 각각 표시)
+    add.push({ code: p.code || '', name: p.name || p.code || pk, sales: 0, avg3: 0, stock: (p.e || 0), transit: (p.t || null), noSale: true });
+  });
+  add.sort(function (a, b) { return (b.stock || 0) - (a.stock || 0); });
+  return skuRows.concat(add);
 }
 
 function salesPeriods_(ys, ms, ds, url) {
