@@ -1,0 +1,202 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var P = { country: 'th', loaded: false, data: null };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (n == null || n === '') ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+  function pct(n) { return (n == null) ? '—' : (n > 0 ? '+' : '') + (Math.round(n * 10) / 10) + '%'; }
+  function ymShort(ym) { var s = String(ym || '').replace(/[^0-9]/g, ''); return s.length >= 6 ? s.slice(2, 4) + '.' + s.slice(4, 6) : (ym || ''); }
+  var DTN = { pct: '%', amount: '할인액', freeMonths: '무료개월' };
+  function discLabel(t, v) { if (v == null) return ''; return t === 'pct' ? v + '%' : t === 'freeMonths' ? v + '개월' : fmt(v); }
+
+  /* 탭 전환 — 프로모션분석 패널만 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-promo').hidden = tab !== 'promo';
+    if ($('promoCtl')) $('promoCtl').hidden = tab !== 'promo';
+    if (tab !== 'promo') return;
+    if (!P.loaded) { P.loaded = true; firstOpen(); }
+    else load();
+  });
+
+  function firstOpen() {
+    rpc('getPromoInit').then(function (d) {
+      var cs = (d && d.countries) || [{ code: 'th', name: '태국' }];
+      if (!cs.some(function (c) { return c.code === P.country; })) P.country = cs[0].code;
+      $('promoCountry').innerHTML = cs.map(function (c) {
+        return '<option value="' + esc(c.code) + '"' + (c.code === P.country ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('');
+      load();
+    }).catch(function (e) { setStatus('초기화 실패: ' + (e && e.message || e), true); });
+  }
+
+  if ($('promoCountry')) $('promoCountry').onchange = function () { P.country = $('promoCountry').value; load(); };
+  if ($('promoQ')) $('promoQ').addEventListener('input', renderTable);
+  if ($('promoAdd')) $('promoAdd').onclick = openAdd;
+
+  function setStatus(msg, warn) { var el = $('promoStatusText'); if (!el) return; el.textContent = msg; $('promoStatus').style.color = warn ? '#B9770E' : ''; }
+
+  function load() {
+    setStatus((cname()) + ' 프로모션·판매 불러오는 중…');
+    rpc('getPromoAnalysis', P.country).then(function (d) { P.data = d || { months: [], rows: [] }; render(); })
+      .catch(function (e) { P.data = { months: [], rows: [] }; setStatus('불러오기 실패: ' + (e && e.message || e), true); render(); });
+  }
+  function cname() { var o = $('promoCountry'); return (o && o.options[o.selectedIndex] && o.options[o.selectedIndex].text) || P.country; }
+
+  function render() {
+    var d = P.data || {}, rows = d.rows || [], months = d.months || [];
+    $('promoEyebrow').textContent = '프로모션분석 · ' + (d.cname || cname());
+    var matched = rows.filter(function (r) { return r.matched; });
+    var pSum = 0, bSum = 0, dSum = 0, dN = 0, upPos = 0;
+    matched.forEach(function (r) {
+      if (r.promoAvg != null) pSum += r.promoAvg;
+      if (r.baseAvg != null) bSum += r.baseAvg;
+      if (r.avgDiscount != null) { dSum += r.avgDiscount; dN++; }
+      if (r.uplift != null && r.uplift > 0) upPos++;
+    });
+    var overall = (bSum > 0) ? Math.round((pSum - bSum) / bSum * 1000) / 10 : null;
+    var promoMonths = {}; rows.forEach(function (r) { Object.keys(r.byYm).forEach(function (m) { if (r.byYm[m].onPromo) promoMonths[m] = 1; }); });
+
+    setStatus(!d.hasPromo
+      ? ((d.cname || cname()) + ' 프로모션 기록이 아직 없어요 — 상단 "＋ 프로모션 추가"로 입력하거나, 수집기로 사이트에서 모아 주세요.' + (d.salesNote ? ' · ' + d.salesNote : ''))
+      : (rows.length + '개 제품 · 프로모션 ' + Object.keys(promoMonths).length + '개월 · 판매매칭 ' + matched.length + '개' + (d.salesNote ? ' · ' + d.salesNote : '')));
+
+    $('promoTiles').innerHTML = [
+      { k: '전체 uplift', v: pct(overall), s: '프로모션 월 vs 평상 월', c: overall > 0 ? 'b' : (overall < 0 ? 'r' : '') },
+      { k: '평균 할인폭', v: dN ? (Math.round(dSum / dN * 10) / 10) : '—', s: '기록된 할인 평균' },
+      { k: '프로모션 집행', v: fmt(Object.keys(promoMonths).length), s: '개월(누적)' },
+      { k: '효과 제품', v: fmt(upPos) + ' / ' + fmt(matched.length), s: 'uplift>0 / 매칭' }
+    ].map(function (t) {
+      return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v num"' + (t.c === 'r' ? ' style="color:#C0392B"' : t.c === 'b' ? ' style="color:var(--blue)"' : '') + '>' + t.v + '</div><div class="s">' + esc(t.s) + '</div></div>';
+    }).join('');
+
+    // 월별 총판매(막대) + 프로모션 월 하이라이트
+    var totByYm = {}, promoByYm = {}; months.forEach(function (m) { totByYm[m] = 0; });
+    rows.forEach(function (r) { months.forEach(function (m) { var b = r.byYm[m]; if (b) { totByYm[m] += b.sales || 0; if (b.onPromo) promoByYm[m] = (promoByYm[m] || 0) + 1; } }); });
+    $('promoChart').innerHTML = months.length ? barsPromo(months, totByYm, promoByYm) : '<div class="cmp-empty">표시할 월 데이터가 없어요.</div>';
+    renderTable();
+  }
+
+  function visRows() {
+    var rows = (P.data && P.data.rows) || [];
+    var q = ($('promoQ') && $('promoQ').value || '').trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) { return String(r.name || '').toLowerCase().indexOf(q) >= 0 || String(r.sku || '').toLowerCase().indexOf(q) >= 0; });
+    return rows;
+  }
+  function renderTable() {
+    var rows = visRows();
+    $('promoHead').innerHTML = '<tr><th class="l">제품</th><th class="l">코드</th><th>평균할인</th><th>프로모션월 평균판매</th><th>평상월 평균판매</th><th>uplift</th></tr>';
+    $('promoRows').innerHTML = rows.map(function (r) {
+      var up = r.uplift, col = up == null ? 'color:var(--mute)' : up > 0 ? 'color:var(--blue)' : up < 0 ? 'color:#C0392B' : '';
+      return '<tr data-sku="' + esc(r.sku) + '" data-name="' + esc(r.name) + '" style="cursor:pointer">' +
+        '<td class="l">' + esc(r.name || '') + (r.matched ? '' : ' <span class="catchip" style="background:#FDEBEC;color:#C0392B">판매 미매칭</span>') + '</td>' +
+        '<td class="l mono">' + esc(r.sku || '—') + '</td>' +
+        '<td class="num">' + (r.avgDiscount == null ? '—' : r.avgDiscount) + '</td>' +
+        '<td class="num">' + fmt(r.promoAvg) + '</td>' +
+        '<td class="num">' + fmt(r.baseAvg) + '</td>' +
+        '<td class="num" style="' + col + '">' + pct(up) + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="6">자료 없음 — 프로모션을 추가하거나 수집해 주세요.</td></tr>';
+    $('promoCount').textContent = rows.length + ' 제품';
+  }
+
+  $('promoRows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-sku]'); if (!tr) return;
+    openSku(tr.dataset.sku, tr.dataset.name);
+  });
+
+  /* ── 월별 막대(프로모션 월 파랑 하이라이트 + 할인 라벨) ── */
+  function barsPromo(months, totByYm, promoByYm) {
+    var W = Math.max(520, months.length * 72 + 50), H = 230, padB = 42, padT = 24, padL = 8, padR = 8;
+    var max = 1; months.forEach(function (m) { max = Math.max(max, totByYm[m] || 0); });
+    var plotH = H - padB - padT, bw = 26;
+    var gw = (W - padL - padR) / months.length, bars = '', labs = '';
+    months.forEach(function (m, i) {
+      var cx = padL + gw * i + gw / 2, h = Math.round(((totByYm[m] || 0) / max) * plotH), on = (promoByYm[m] || 0) > 0;
+      bars += '<rect x="' + (cx - bw / 2) + '" y="' + (padT + plotH - h) + '" width="' + bw + '" height="' + h + '" rx="3" fill="' + (on ? '#185FA5' : '#C4CBD4') + '"></rect>';
+      labs += '<text x="' + cx + '" y="' + (padT + plotH - h - 5) + '" text-anchor="middle" font-size="10.5" fill="#44506A">' + fmt(totByYm[m] || 0) + '</text>';
+      if (on) labs += '<text x="' + cx + '" y="' + (padT - 8) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#185FA5">\uD83C\uDFF7\uFE0F</text>';
+      labs += '<text x="' + cx + '" y="' + (H - padB + 16) + '" text-anchor="middle" font-size="11" fill="' + (on ? '#185FA5' : '#6E7781') + '">' + esc(ymShort(m)) + '</text>';
+    });
+    var legend = '<g transform="translate(' + padL + ',' + (H - 10) + ')" font-size="11" fill="#6E7781">' +
+      '<rect x="0" y="-9" width="11" height="11" rx="2" fill="#185FA5"></rect><text x="16" y="0">프로모션 월</text>' +
+      '<rect x="92" y="-9" width="11" height="11" rx="2" fill="#C4CBD4"></rect><text x="108" y="0">평상 월</text></g>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMinYMin meet" style="max-width:' + W + 'px">' +
+      '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#E3E7EC"></line>' + bars + labs + legend + '</svg>';
+  }
+
+  /* ── SKU 팝업: 월별 판매·프로모션·할인 ── */
+  function openSku(sku, name) {
+    var rows = (P.data && P.data.rows) || [], r = null;
+    for (var i = 0; i < rows.length; i++) if (String(rows[i].sku) === String(sku) && String(rows[i].name) === String(name)) { r = rows[i]; break; }
+    if (!r) { for (var j = 0; j < rows.length; j++) if (String(rows[j].name) === String(name)) { r = rows[j]; break; } }
+    if (!r) return;
+    var months = (P.data && P.data.months) || [];
+    $('promoMTitle').textContent = (r.name || r.sku) + (r.sku ? ' · ' + r.sku : '');
+    $('promoMMeta').textContent = '프로모션월 평균 ' + fmt(r.promoAvg) + ' · 평상월 평균 ' + fmt(r.baseAvg) + ' · uplift ' + pct(r.uplift) + (r.matched ? '' : ' · (판매 미매칭)');
+    var totByYm = {}, promoByYm = {};
+    months.forEach(function (m) { var b = r.byYm[m]; totByYm[m] = b ? (b.sales || 0) : 0; if (b && b.onPromo) promoByYm[m] = 1; });
+    $('promoMChart').innerHTML = months.length ? barsPromo(months, totByYm, promoByYm) : '';
+    var trs = months.map(function (m) {
+      var b = r.byYm[m]; if (!b) return '';
+      return '<tr><td class="l mono">' + esc(ymShort(m)) + '</td><td class="num">' + fmt(b.sales) + '</td>' +
+        '<td class="l">' + (b.onPromo ? '<span class="catchip" style="background:#E7F0FA;color:#185FA5">' + esc(b.title || '프로모션') + '</span>' : '—') + '</td>' +
+        '<td class="num">' + (b.onPromo ? esc(discLabel(b.discountType, b.discountValue) || '—') : '—') + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="4">월 데이터 없음</td></tr>';
+    $('promoMBody').innerHTML = '<table class="cmp-mtab"><thead><tr><th class="l">월</th><th>판매</th><th class="l">프로모션</th><th>할인</th></tr></thead><tbody>' + trs + '</tbody></table>';
+    $('promoModal').showModal ? $('promoModal').showModal() : ($('promoModal').open = true);
+  }
+  if ($('promoMX')) $('promoMX').onclick = function () { $('promoModal').close(); };
+  if ($('promoModal')) $('promoModal').addEventListener('click', function (e) { if (e.target === $('promoModal')) $('promoModal').close(); });
+
+  /* ── 수동 프로모션 추가 ── */
+  function openAdd() {
+    $('paMsg').textContent = ''; $('paMsg').style.color = '';
+    ['paName', 'paCode', 'paTitle', 'paDiscVal', 'paStart', 'paEnd', 'paUrl'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+    if ($('paYm')) $('paYm').value = (new Date()).toISOString().slice(0, 7);
+    if ($('paType')) $('paType').value = '할인';
+    if ($('paDiscType')) $('paDiscType').value = 'pct';
+    $('promoAddModal').showModal ? $('promoAddModal').showModal() : ($('promoAddModal').open = true);
+  }
+  if ($('paX')) $('paX').onclick = function () { $('promoAddModal').close(); };
+  if ($('paSave')) $('paSave').onclick = function () {
+    var name = ($('paName').value || '').trim();
+    if (!name && !($('paCode').value || '').trim()) { $('paMsg').style.color = '#C0392B'; $('paMsg').textContent = '제품명 또는 코드를 입력하세요.'; return; }
+    var ym = ($('paYm').value || '').trim();
+    if (!/^\d{4}-\d{2}$/.test(ym)) { $('paMsg').style.color = '#C0392B'; $('paMsg').textContent = '귀속월은 YYYY-MM 형식으로.'; return; }
+    var row = {
+      productName: name, skuCode: ($('paCode').value || '').trim(), ym: ym,
+      promoTitle: ($('paTitle').value || '').trim(), promoType: $('paType').value,
+      discountType: $('paDiscType').value, discountValue: ($('paDiscVal').value || '').trim(),
+      startDate: ($('paStart').value || '').trim(), endDate: ($('paEnd').value || '').trim(), url: ($('paUrl').value || '').trim()
+    };
+    $('paSave').disabled = true; $('paMsg').style.color = ''; $('paMsg').textContent = '저장 중…';
+    rpc('addPromoManual', P.country, row).then(function (res) {
+      $('paSave').disabled = false;
+      if (res && res.error) { $('paMsg').style.color = '#C0392B'; $('paMsg').textContent = res.error; return; }
+      $('promoAddModal').close(); load();
+    }).catch(function (e) { $('paSave').disabled = false; $('paMsg').style.color = '#C0392B'; $('paMsg').textContent = '저장 실패: ' + (e && e.message || e); });
+  };
+
+  /* ── 수집 붙여넣기(북마클릿이 복사한 JSON) ── */
+  if ($('promoImport')) $('promoImport').onclick = function () {
+    if ($('piText')) $('piText').value = ''; if ($('piMsg')) { $('piMsg').textContent = ''; $('piMsg').style.color = ''; }
+    $('promoImpModal').showModal ? $('promoImpModal').showModal() : ($('promoImpModal').open = true);
+    if ($('piText')) $('piText').focus();
+  };
+  if ($('piX')) $('piX').onclick = function () { $('promoImpModal').close(); };
+  if ($('piSave')) $('piSave').onclick = function () {
+    var txt = ($('piText').value || '').trim();
+    if (!txt) { $('piMsg').style.color = '#C0392B'; $('piMsg').textContent = 'JSON을 붙여넣으세요.'; return; }
+    $('piSave').disabled = true; $('piMsg').style.color = ''; $('piMsg').textContent = '기록 중…';
+    rpc('importPromo', P.country, txt).then(function (res) {
+      $('piSave').disabled = false;
+      if (res && res.error) { $('piMsg').style.color = '#C0392B'; $('piMsg').textContent = res.error; return; }
+      $('piMsg').style.color = '#1E7A34'; $('piMsg').textContent = (res && res.saved || 0) + '건 기록(' + (res && res.ym || '') + ').';
+      load();
+      setTimeout(function () { if ($('promoImpModal').open) $('promoImpModal').close(); }, 900);
+    }).catch(function (e) { $('piSave').disabled = false; $('piMsg').style.color = '#C0392B'; $('piMsg').textContent = '기록 실패: ' + (e && e.message || e); });
+  };
+})();
+</script>

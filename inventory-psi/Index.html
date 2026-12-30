@@ -211,8 +211,8 @@
       <button data-tab="fcst">FCST검증</button>
       <button data-tab="npi">신제품</button>
       <button data-tab="fob">FOB산출</button>
-      <button data-tab="sop">S&amp;OP</button>
       <button data-tab="cmp">비교</button>
+      <button data-tab="promo">프로모션분석</button>
     </div>
   </div></div>
   <div class="ctlbar">
@@ -298,6 +298,12 @@
       <div class="seg" id="cmpKind"><button data-k="po" class="on">PO</button><button data-k="fcst">FCST</button></div>
       <div class="seg" id="cmpCat"><button data-c="all" class="on">전체</button><button data-c="product">제품</button><button data-c="filter">필터</button><button data-c="part">부품</button></div>
       <input type="search" id="cmpQ" placeholder="자재코드 · 제품명 검색">
+    </div>
+    <div class="ctl" id="promoCtl" hidden>
+      <select id="promoCountry" aria-label="국가"></select>
+      <input type="search" id="promoQ" placeholder="제품 · 코드 검색">
+      <button id="promoImport" title="수집 북마클릿이 복사한 JSON을 붙여넣어 기록">📋 수집 붙여넣기</button>
+      <button id="promoAdd" class="primary" title="프로모션을 수동으로 추가">＋ 프로모션 추가</button>
     </div>
     <div class="ctl" id="sopCtl" hidden>
       <a id="sopFolder2" href="#" target="_blank" rel="noopener" style="font-size:13px;padding:8px 12px;border:1px solid #D2D2D7;border-radius:10px;background:#fff;color:var(--ink);text-decoration:none">드라이브 폴더 열기 ↗</a>
@@ -712,6 +718,79 @@
 </div>
 <!-- panel-cmp -->
 
+<div id="panel-promo" hidden>
+  <style>
+    #panel-promo .catchip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:#EEF1F5;color:var(--sub)}
+    #panel-promo td.num,#panel-promo th{white-space:nowrap}
+    #panel-promo .cmp-empty{text-align:center;color:var(--mute);padding:28px 0}
+    #promoModal,#promoAddModal{border:0;border-radius:16px;padding:0;max-width:660px;width:92%;box-shadow:0 20px 60px rgba(16,40,80,.28)}
+    #promoModal::backdrop,#promoAddModal::backdrop{background:rgba(10,20,36,.42)}
+    #panel-promo .mhead{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+    #panel-promo .mhead h3{margin:0;font-size:17px}
+    #panel-promo .mx{margin-left:auto;border:0;background:#EEF1F5;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}
+    #panel-promo .mbody{padding:14px 18px 20px}
+    #panel-promo .cmp-mtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+    #panel-promo .cmp-mtab th,#panel-promo .cmp-mtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+    #panel-promo .cmp-mtab th.l,#panel-promo .cmp-mtab td.l{text-align:left}
+    #panel-promo .pa-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+    #panel-promo .pa-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub)}
+    #panel-promo .pa-grid .full{grid-column:1 / -1}
+    #panel-promo .pa-grid input,#panel-promo .pa-grid select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #D9DEE3;border-radius:9px}
+  </style>
+  <div class="status" id="promoStatus"><span id="promoStatusText">국가를 선택하세요.</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="promoEyebrow">프로모션분석</div><h2>프로모션 할인폭 ↔ 판매 증가 분석</h2>
+      <p class="desc">각국 사이트에서 모은 <b>프로모션(제품별·월·할인폭)</b>을 <b>판매현황</b>과 엮어, 프로모션이 걸린 달과 평상 달의 판매를 비교해 <b>증가율(uplift)</b>을 봐요. <b>＋ 프로모션 추가</b>로 아는 프로모션을 입력하거나 수집기로 모으면 축적됩니다. 행을 누르면 그 제품의 월별 상세가 떠요.</p></div></div>
+    <div class="tiles" id="promoTiles" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">월별</div><h2>월별 판매 · 프로모션 월 표시</h2></div></div>
+    <div class="scroll" id="promoChart" style="padding:6px 2px"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">제품</div><h2>제품별 프로모션 효과</h2>
+      <p class="desc">uplift = (프로모션 월 평균판매 − 평상 월 평균판매) / 평상 월. 큰 순. 행을 누르면 월별 상세.</p></div>
+      <span class="note" id="promoCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="promoHead"></thead><tbody id="promoRows"></tbody></table></div>
+  </section>
+  <dialog id="promoModal">
+    <div class="mhead"><div><h3 id="promoMTitle">—</h3><div class="note" id="promoMMeta" style="margin:2px 0 0"></div></div><button class="mx" id="promoMX" title="닫기">✕</button></div>
+    <div class="mbody"><div class="scroll" id="promoMChart" style="padding:2px"></div><div id="promoMBody"></div></div>
+  </dialog>
+  <dialog id="promoAddModal">
+    <div class="mhead"><div><h3>프로모션 추가</h3><div class="note" style="margin:2px 0 0">선택한 국가에 수동으로 1건 기록해요.</div></div><button class="mx" id="paX" title="닫기">✕</button></div>
+    <div class="mbody">
+      <div class="pa-grid">
+        <label class="full">제품명<input id="paName" placeholder="사이트 제품명 (예: NEON CHP-6210N)"></label>
+        <label>자재코드(있으면)<input id="paCode" placeholder="예: 114331"></label>
+        <label>귀속월<input id="paYm" placeholder="YYYY-MM"></label>
+        <label>프로모션명<input id="paTitle" placeholder="예: 신년 15개월 반값"></label>
+        <label>유형<select id="paType"><option>할인</option><option>무료개월</option><option>사은품</option><option>번들</option></select></label>
+        <label>할인지표<select id="paDiscType"><option value="pct">% 할인</option><option value="amount">할인액</option><option value="freeMonths">무료개월</option></select></label>
+        <label>할인값<input id="paDiscVal" placeholder="예: 30 / 3"></label>
+        <label>시작일<input id="paStart" placeholder="YYYY-MM-DD(선택)"></label>
+        <label>종료일<input id="paEnd" placeholder="YYYY-MM-DD(선택)"></label>
+        <label class="full">URL(선택)<input id="paUrl" placeholder="https://"></label>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
+        <button id="paSave" class="primary">저장</button>
+        <span class="note" id="paMsg" style="margin:0"></span>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="promoImpModal">
+    <div class="mhead"><div><h3>수집 붙여넣기</h3><div class="note" style="margin:2px 0 0">수집 북마클릿이 복사한 JSON(행 배열)을 붙여넣으세요 — 선택한 국가로 기록돼요.</div></div><button class="mx" id="piX" title="닫기">✕</button></div>
+    <div class="mbody">
+      <textarea id="piText" placeholder='[{"skuCode":"CHP-6210N","productName":"...","discountType":"pct","discountValue":80.2,"priceNormal":499,"pricePromo":99, ...}, ...]' style="width:100%;height:180px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid #D9DEE3;border-radius:10px;padding:10px;box-sizing:border-box"></textarea>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:12px">
+        <button id="piSave" class="primary">기록</button>
+        <span class="note" id="piMsg" style="margin:0"></span>
+      </div>
+    </div>
+  </dialog>
+</div>
+<!-- panel-promo -->
+
 <div id="panel-sop" hidden>
   <style>
     #panel-sop .sop-hero { padding: 8px 0 10px; }
@@ -787,6 +866,7 @@
 <?!= include('NpiApp'); ?>
 <?!= include('FobApp'); ?>
 <?!= include('CompareApp'); ?>
+<?!= include('PromoApp'); ?>
 <?!= include('SopApp'); ?>
 </body>
 </html>
