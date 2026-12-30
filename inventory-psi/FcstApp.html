@@ -56,7 +56,7 @@
     rpc('recordFcstCompare', F.corp, snap).then(function (res) {
       $('fcstRecord').disabled = false;
       if (res && res.error) { setMsg(res.error); return; }
-      setMsg('📊 비교 탭에 기록했어요 — ' + (res.saved || 0) + '건(SKU×월) · 상단 “비교” 탭에서 확인');
+      setMsg('📊 비교 탭에 기록했어요 — ' + (res.saved || 0) + '건(SKU×월)' + (res.replaced ? ' · 이전 ' + res.replaced + '건 교체' : '') + ' · 상단 “비교” 탭에서 확인');
     }).catch(function (ex) { $('fcstRecord').disabled = false; setMsg('기록 실패: ' + (ex && ex.message || ex)); });
   };
 

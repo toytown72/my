@@ -60,7 +60,7 @@
     rpc('recordPoCompare', P.corp, rows).then(function (r) {
       $('poRecord').disabled = false;
       if (r && r.error) { $('poStatus').classList.add('err'); $('poStatusText').textContent = r.error; return; }
-      $('poStatusText').textContent = '📊 비교 탭에 기록했어요 — ' + (r.saved || 0) + '품목 · 입고월 ' + (r.ym || '') + ' (상단 “비교” 탭에서 확인)';
+      $('poStatusText').textContent = '📊 비교 탭에 기록했어요 — ' + (r.saved || 0) + '품목 · 입고월 ' + (r.ym || '') + (r.replaced ? ' · 이전 ' + r.replaced + '건 교체' : '') + ' (상단 “비교” 탭에서 확인)';
     }).catch(function (e) { $('poRecord').disabled = false; $('poStatus').classList.add('err'); $('poStatusText').textContent = '기록 실패: ' + (e && e.message || e); });
   };
   if ($('poSend')) $('poSend').onclick = openSendModal;

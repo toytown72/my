@@ -1,10 +1,12 @@
 /**
  * 비교 탭 — 내 제시 수량 ↔ 법인이 보낸 PO·FCST 수량을 SKU별·월별로 누적 비교.
- *   누적 저장: 캐시 스프레드시트(cacheSs_)의 '비교이력' 시트(append-only).
+ *   누적 저장: 캐시 스프레드시트(cacheSs_)의 '비교이력' 시트.
  *   열: capturedAt | corp | kind(po|fcst) | ym(YYYY-MM) | code | name | cat | corpQty | propQty
  *   - PO  : recordPoCompare  — 법인 PO 판정행 + getPoPropose(live) 제시 → 입고월(m2)에 기록
  *   - FCST: recordFcstCompare — FcstApp가 만든 월별(4개월) corpPO·제시 스냅샷을 그대로 기록
- *   읽기: getCompare — (corp,kind)별, (ym,code) 최신 capturedAt 1건으로 dedupe 후 집계.
+ *   재기록 = '그 달 전체 교체': 기록하는 입고월(들)의 기존 (corp,kind) 행을 지우고 새로 씀
+ *     → 수정본에서 빠진 코드도 자동 정리(clearCompareYms_). 다른 월은 그대로 누적.
+ *   읽기: getCompare — (corp,kind)별, (ym,code) 최신 1건 집계 + 예상 기말재고·회전월.
  */
 
 var COMPARE_SHEET = '비교이력';
@@ -57,9 +59,11 @@ function recordPoCompare(corp, rows) {
     out.push([String(cap), String(corp), 'po', ym, code, String(r.name || r.desc || ''), String(r.cat || 'product'), qty, p]);
   });
   if (!out.length) return { error: '기록할 유효 품목이 없어요.' };
+  var ymSet = {}; ymSet[ym] = 1;
+  var replaced = clearCompareYms_(corp, 'po', ymSet);        // 같은 입고월 기존 기록 교체(이전 코드 정리)
   var sh = compareSheet_();
   sh.getRange(sh.getLastRow() + 1, 1, out.length, 9).setValues(out);
-  return { saved: out.length, ym: ym };
+  return { saved: out.length, ym: ym, replaced: replaced };
 }
 
 /** FcstApp 스냅샷 → 비교이력 기록. rows=[{code,name,cat,ym,corpQty,propQty}] (SKU×4개월) */
@@ -72,9 +76,24 @@ function recordFcstCompare(corp, rows) {
     out.push([String(cap), String(corp), 'fcst', ym, code, String(r.name || ''), String(r.cat || 'product'), +r.corpQty || 0, +r.propQty || 0]);
   });
   if (!out.length) return { error: '기록할 유효 품목이 없어요.' };
+  var ymSet = {}; out.forEach(function (r) { ymSet[r[3]] = 1; });
+  var replaced = clearCompareYms_(corp, 'fcst', ymSet);      // 업로드한 월 전체 교체(이전 코드 정리)
   var sh = compareSheet_();
   sh.getRange(sh.getLastRow() + 1, 1, out.length, 9).setValues(out);
-  return { saved: out.length };
+  return { saved: out.length, replaced: replaced };
+}
+
+/** (corp,kind)에서 ym 집합에 해당하는 기존 행 제거 — 재기록 시 '그 달 전체 교체'용 */
+function clearCompareYms_(corp, kind, yms) {
+  var sh = compareSheet_(), last = sh.getLastRow();
+  if (last < 2) return 0;
+  var vals = sh.getRange(2, 1, last - 1, 4).getValues();   // capturedAt,corp,kind,ym
+  var removed = 0;
+  for (var i = last - 1; i >= 2; i--) {
+    var r = vals[i - 2];
+    if (String(r[1]) === corp && String(r[2]) === kind && yms[String(r[3])]) { sh.deleteRow(i); removed++; }
+  }
+  return removed;
 }
 
 /** (corp,kind)별 누적 비교 — (ym,code) 최신 1건 dedupe 후 SKU 집계 */
