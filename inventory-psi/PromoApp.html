@@ -193,7 +193,8 @@
     rpc('importPromo', P.country, txt).then(function (res) {
       $('piSave').disabled = false;
       if (res && res.error) { $('piMsg').style.color = '#C0392B'; $('piMsg').textContent = res.error; return; }
-      $('piMsg').style.color = '#1E7A34'; $('piMsg').textContent = (res && res.saved || 0) + '건 기록(' + (res && res.ym || '') + ').';
+      if (res && res.country) { P.country = res.country; if ($('promoCountry')) $('promoCountry').value = res.country; }   // 페이로드 국가로 전환
+      $('piMsg').style.color = '#1E7A34'; $('piMsg').textContent = (res && res.saved || 0) + '건 기록(' + (res && res.ym || '') + ') · ' + cname() + '.';
       load();
       setTimeout(function () { if ($('promoImpModal').open) $('promoImpModal').close(); }, 900);
     }).catch(function (e) { $('piSave').disabled = false; $('piMsg').style.color = '#C0392B'; $('piMsg').textContent = '기록 실패: ' + (e && e.message || e); });

@@ -13,13 +13,18 @@ var PROMO_SHEET = '프로모션이력';
 var PROMO_COLS = ['capturedAt', 'country', 'ym', 'productName', 'skuCode', 'promoTitle', 'promoType', 'discountType', 'discountValue', 'priceNormal', 'pricePromo', 'startDate', 'endDate', 'url'];
 var PROMO_CNAME = { th: '태국', vn: '베트남', id: '인니', us: '미국시판' };
 
-/** 수집 북마클릿이 클립보드로 복사한 JSON(행 배열)을 앱에서 붙여넣어 기록 — 인증된 google.script.run 경로. */
+/** 수집 북마클릿이 클립보드로 복사한 JSON 을 앱에서 붙여넣어 기록 — 인증된 google.script.run 경로.
+ *  통합 북마클릿은 {country, rows} 를 복사하므로 payload 의 country 를 우선 사용(없으면 앱 선택 국가). */
 function importPromo(country, json) {
-  var rows;
-  try { rows = JSON.parse(json); } catch (e) { return { error: 'JSON 파싱 실패: ' + (e && e.message || e) }; }
-  if (!Array.isArray(rows)) { rows = (rows && rows.rows) || null; }
+  var parsed;
+  try { parsed = JSON.parse(json); } catch (e) { return { error: 'JSON 파싱 실패: ' + (e && e.message || e) }; }
+  var rows = Array.isArray(parsed) ? parsed : (parsed && parsed.rows) || null;
+  var ctry = (parsed && !Array.isArray(parsed) && parsed.country) || country;
   if (!Array.isArray(rows) || !rows.length) return { error: '행 배열(JSON)이 아니에요.' };
-  return recordPromo(country, rows);
+  if (!ctry) return { error: '국가를 알 수 없어요(페이로드에 country 없음).' };
+  var res = recordPromo(ctry, rows);
+  if (res && !res.error) res.country = ctry;
+  return res;
 }
 
 function promoSheet_() {
@@ -127,8 +132,24 @@ function salesBySkuMonth_(country) {
       var mk = r.inst.y + '-' + ('0' + r.inst.mo).slice(-2);
       put(key, mk, 1, sku, r.code);
     });
+  } else if (country === 'id') {
+    var idr = idRows_();
+    if (idr.error) return { bySku: bySku, nameByKey: nameByKey, codeByKey: codeByKey, note: idr.error };
+    var icbm = (corpStockSeries_('인도네시아') || {}).codeByModel || {};
+    (idr.recs || []).forEach(function (r) {
+      if (!r.model) return;
+      var key = tsNorm_(r.model);
+      put(key, r.ym, r.complete || 0, r.model, icbm[key] || '');
+    });
+  } else if (country === 'us') {
+    var ur = usrRaw_();
+    if (ur && ur.error) return { bySku: bySku, nameByKey: nameByKey, codeByKey: codeByKey, note: ur.error };
+    ((ur && ur.sellout) || []).forEach(function (r) {   // 미국시판 셀아웃(실판매), 월별
+      var nm = r.model || r.code;
+      put(tsNorm_(nm || r.code), String(r.date).slice(0, 7), r.qty || 0, nm, r.code);
+    });
   } else {
-    return { bySku: bySku, nameByKey: nameByKey, codeByKey: codeByKey, note: (PROMO_CNAME[country] || country) + ' 판매 월시계열은 준비중이에요(태국·베트남 먼저).' };
+    return { bySku: bySku, nameByKey: nameByKey, codeByKey: codeByKey, note: (PROMO_CNAME[country] || country) + ' 판매 월시계열은 준비중이에요.' };
   }
   return { bySku: bySku, nameByKey: nameByKey, codeByKey: codeByKey, note: '' };
 }
