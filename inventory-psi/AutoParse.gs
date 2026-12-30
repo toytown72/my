@@ -18,9 +18,14 @@
  *     - XLSX.read(base64) → Drive 변환 + getValues().
  *   파싱 로직(열 찾기·분류·집계)은 Parse.html 과 동일하게 유지할 것. Parse.html 을 고치면 여기도 맞춰야 한다.
  *
- *   ■ 설치: Apps Script 편집기에서 서비스 + → "Drive API"(고급 서비스, v2) 추가.
- *           그 뒤 installPsiAutoParse() 1회 실행(권한 승인) → 매일 1회 트리거 생성.
- *           즉시 한 번 채우려면 psiAutoParse() 수동 실행.
+ *   ■ 설치:
+ *     1) 편집기 서비스에 "Drive API"(고급 서비스, v3) 가 추가돼 있어야 한다(보통 이미 추가됨).
+ *     2) appsscript.json 의 oauthScopes 에 .../auth/drive.file 이 있어야 한다(drive.readonly 와 함께).
+ *        수불부는 drive.readonly 로 읽고, 변환 임시시트는 drive.file(앱이 만든 파일)로 생성·삭제한다.
+ *     3) psiAutoParse() 수동 실행 → (스코프가 바뀌었으면) 1회 승인창 → 승인 → 저장.
+ *     4) installPsiAutoParse() 로 매일 1회 트리거 생성.
+ *   xlsx→시트 변환은 Drive 고급서비스 v3 의 Drive.Files.create 로 한다
+ *   (대상 mimeType=google-apps.spreadsheet + xlsx 업로드 → 자동 변환), 임시시트는 즉시 삭제.
  * ═══════════════════════════════════════════════════════════════ */
 
 var SP = (function () {
@@ -287,37 +292,57 @@ function psiFileBlob_(id, name) {
   throw new Error('파일 바이트를 못 읽음(' + r.getResponseCode() + '): ' + (name || id));
 }
 
-/** 수불부 1개를 서버에서 파싱 → {agg, skusJson}. xlsx→임시 구글시트 변환 후 읽고 삭제. (Drive 고급 서비스 필요) */
+/** xlsx Blob → 임시 구글시트로 변환하고 그 파일 id 반환. Drive 고급서비스 v3(Drive.Files.create). */
+function psiXlsxToSheet_(blob) {
+  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.create)
+    throw new Error('Drive 고급서비스(v3)가 없어요 — 편집기 서비스+에서 "Drive API"를 추가해 주세요.');
+  var created = Drive.Files.create(
+    { name: 'tmp_psi_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }, blob);
+  return created.id;
+}
+function psiDeleteFile_(id) {
+  try { Drive.Files.remove(id); }
+  catch (e) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e2) {} }
+}
+
+/** 수불부 1개를 서버에서 파싱 → {agg, skusJson}. xlsx→임시 구글시트 변환 후 읽고 삭제. */
 function psiParseFileServer_(corp, x) {
-  if (typeof Drive === 'undefined') throw new Error('Drive 고급 서비스가 꺼져 있어요 — 편집기 서비스 +에서 "Drive API"를 추가해 주세요.');
   var channel = (PSI.corps[corp] && PSI.corps[corp].channel) || '';
   var blob = psiFileBlob_(x.id, x.name);
-  var created = Drive.Files.insert({ title: 'tmp_psi_' + x.id + '_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' },
-    blob, { convert: true, supportsAllDrives: true });
+  var tmpId = psiXlsxToSheet_(blob);
   try {
-    var ss = SpreadsheetApp.openById(created.id);
+    var ss = SpreadsheetApp.openById(tmpId);
     return SP.parseConverted(ss, corp, channel, x.folderYm);
   } finally {
-    try { Drive.Files.remove(created.id); } catch (e) {}
+    psiDeleteFile_(tmpId);
   }
 }
 
 /** 트리거 본체: 전 법인에서 아직 캐시 안 된(새 달·수정·파서버전) 수불부를 서버 파싱·저장.
- *   6분 한도 대비 한 번에 PSI_AUTO_BUDGET 개만 — 최신월부터. 못 끝낸 건 다음 실행이 이어 감. */
-var PSI_AUTO_BUDGET = 8;
+ *   ★ 너비 우선(breadth-first): 모든 법인의 최신월을 먼저 채우고, 그 다음 라운드에서 과거월.
+ *     (판매현황은 법인별 최신월이 핵심 — 한 법인의 옛 이력으로 예산을 다 쓰지 않게)
+ *   6분 한도 대비 한 번에 PSI_AUTO_BUDGET 개만. 못 끝낸 과거월은 다음 실행이 이어 감. */
+var PSI_AUTO_BUDGET = 12;
 function psiAutoParse() {
   var corps = Object.keys(PSI.corps), budget = PSI_AUTO_BUDGET, done = [], fail = [];
-  for (var ci = 0; ci < corps.length && budget > 0; ci++) {
+  // 법인별 미캐시 목록(최신월 먼저) 수집
+  var todoByCorp = [], maxLen = 0;
+  for (var ci = 0; ci < corps.length; ci++) {
     var corp = corps[ci], init;
     try { init = getInit(corp, true); } catch (e) { fail.push(corp + ':목록(' + e.message + ')'); continue; }
-    var todo = (init.ledgers || []).filter(function (v) { return !v.cached; });   // 목록은 월 내림차순 → 최신월 먼저
-    for (var k = 0; k < todo.length && budget > 0; k++) {
-      var x = todo[k];
+    var todo = (init.ledgers || []).filter(function (v) { return !v.cached; });   // 월 내림차순 → [0]=최신월
+    if (todo.length) { todoByCorp.push({ corp: corp, todo: todo }); maxLen = Math.max(maxLen, todo.length); }
+  }
+  // 라운드별 interleave: pass 0 = 각 법인 최신월, pass 1 = 각 법인 2번째 최신월, …
+  for (var pass = 0; pass < maxLen && budget > 0; pass++) {
+    for (var t = 0; t < todoByCorp.length && budget > 0; t++) {
+      var x = todoByCorp[t].todo[pass]; if (!x) continue;
+      var c = todoByCorp[t].corp;
       try {
-        var r = psiParseFileServer_(corp, x);
-        saveMonth(corp, { id: x.id, mod: x.mod, name: x.name }, r.agg, r.skusJson);
-        done.push(corp + ' ' + x.folderYm); budget--;
-      } catch (e) { fail.push(corp + ' ' + x.folderYm + ': ' + e.message); budget--; }
+        var r = psiParseFileServer_(c, x);
+        saveMonth(c, { id: x.id, mod: x.mod, name: x.name }, r.agg, r.skusJson);
+        done.push(c + ' ' + x.folderYm); budget--;
+      } catch (e) { fail.push(c + ' ' + x.folderYm + ': ' + e.message); budget--; }
     }
   }
   var msg = 'psiAutoParse 저장 ' + done.length + '개' + (done.length ? ' [' + done.join(', ') + ']' : '') + (fail.length ? ' · 실패 ' + fail.length + ' [' + fail.join(' / ') + ']' : '');
