@@ -31,6 +31,7 @@
   .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 1240px; margin: auto; padding: 11px 28px; }
   .ctl::-webkit-scrollbar { height: 6px; }
   .ctl > * { flex: none; }
+  #poSelect { max-width: 300px; }
   select, input[type=search], button { font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid #D9DEE3; border-radius: 10px; background: #fff; color: var(--ink); }
   select { padding-right: 28px; }
   button { cursor: pointer; }
@@ -210,6 +211,8 @@
       <button data-tab="fcst">FCST검증</button>
       <button data-tab="npi">신제품</button>
       <button data-tab="fob">FOB산출</button>
+      <button data-tab="sop">S&amp;OP</button>
+      <button data-tab="cmp">비교</button>
     </div>
   </div></div>
   <div class="ctlbar">
@@ -249,6 +252,7 @@
       <button id="poReload" title="Gmail에서 PO 메일 다시 확인">새로고침</button>
       <button id="poUpload" title="PO 엑셀 파일을 직접 올려 검증(메일 없이)">⬆ 엑셀 첨부</button>
       <input type="file" id="poFile" accept=".xlsx,.xls,.xlsm" hidden>
+      <button id="poRecord" title="이 PO 품목·수량을 비교 탭에 누적 기록">비교에 기록</button>
     </div>
     <div class="ctl" id="popCtl" hidden>
       <select id="popCorp" aria-label="법인"></select>
@@ -273,6 +277,7 @@
       <input type="file" id="fcstFile" accept=".xlsx,.xls,.xlsm" multiple hidden>
       <button id="fcstDriveBtn" title="드라이브 FCST 폴더에서 이 법인의 최신 날짜 FCST를 가져옵니다">☁️ 드라이브에서 가져오기</button>
       <button id="fcstClear" title="올린 FCST 지우기">지우기</button>
+      <button id="fcstRecord" title="이 FCST 검증(월별 법인PO·제시)을 비교 탭에 누적 기록">비교에 기록</button>
       <span id="fcstMsg" style="font-size:12px;color:var(--mute)"></span>
     </div>
     <div class="ctl" id="npiCtl" hidden>
@@ -287,6 +292,12 @@
       <label style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px">적용 환율(KRW/USD) <input id="fobFx" type="number" step="any" min="0.01" value="1351" style="width:92px;padding:7px 9px;border:1px solid #D2D2D7;border-radius:8px"></label>
       <span class="note" style="margin:0">본사 판관비 15.70% · 마진 8.00%</span>
       <button id="fobHistReload" title="최근 산출 이력 다시 읽기">이력 새로고침</button>
+    </div>
+    <div class="ctl" id="cmpCtl" hidden>
+      <select id="cmpCorp" aria-label="법인"></select>
+      <div class="seg" id="cmpKind"><button data-k="po" class="on">PO</button><button data-k="fcst">FCST</button></div>
+      <div class="seg" id="cmpCat"><button data-c="all" class="on">전체</button><button data-c="product">제품</button><button data-c="filter">필터</button><button data-c="part">부품</button></div>
+      <input type="search" id="cmpQ" placeholder="자재코드 · 제품명 검색">
     </div>
     <div class="ctl" id="sopCtl" hidden>
       <a id="sopFolder2" href="#" target="_blank" rel="noopener" style="font-size:13px;padding:8px 12px;border:1px solid #D2D2D7;border-radius:10px;background:#fff;color:var(--ink);text-decoration:none">드라이브 폴더 열기 ↗</a>
@@ -662,6 +673,45 @@
 </div>
 <!-- panel-fob -->
 
+<div id="panel-cmp" hidden>
+  <style>
+    #panel-cmp .catchip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:#EEF1F5;color:var(--sub)}
+    #panel-cmp table .mono{font-variant-numeric:tabular-nums}
+    #panel-cmp td.num,#panel-cmp th{white-space:nowrap}
+    #panel-cmp .cmp-empty{text-align:center;color:var(--mute);padding:28px 0}
+    #cmpModal{border:0;border-radius:16px;padding:0;max-width:660px;width:92%;box-shadow:0 20px 60px rgba(16,40,80,.28)}
+    #cmpModal::backdrop{background:rgba(10,20,36,.42)}
+    #cmpModal .mhead{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+    #cmpModal .mhead h3{margin:0;font-size:17px}
+    #cmpModal .mx{margin-left:auto;border:0;background:#EEF1F5;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}
+    #cmpModal .mbody{padding:14px 18px 20px}
+    #panel-cmp .cmp-mtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+    #panel-cmp .cmp-mtab th,#panel-cmp .cmp-mtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+    #panel-cmp .cmp-mtab th.l,#panel-cmp .cmp-mtab td.l{text-align:left}
+  </style>
+  <div class="status" id="cmpStatus"><span id="cmpStatusText">법인·비교 대상을 선택하세요.</span></div>
+  <section class="summary">
+    <div class="head"><div><div class="eyebrow" id="cmpEyebrow">비교</div><h2>제시 ↔ 법인 PO·FCST 비교 (누적)</h2>
+      <p class="desc">법인이 보낸 <b>PO·FCST</b> 수량과 내가 제시한 수량을 SKU별·월별로 비교해요. <b>PO검증·FCST검증</b> 탭에서 “비교에 기록”을 누르면 그 시점이 누적돼, 아래에서 월별 추이와 차이를 봐요. 상단 <b>PO/FCST</b>·<b>전체·제품·필터·부품</b> 토글로 나눠 보고, 행을 누르면 그 SKU의 월별 상세가 팝업으로 떠요.</p></div></div>
+    <div class="tiles" id="cmpTiles" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">월별</div><h2>월별 수량 · 법인 vs 제시</h2></div></div>
+    <div class="scroll" id="cmpChart" style="padding:6px 2px"></div>
+  </section>
+  <section class="card">
+    <div class="head"><div><div class="eyebrow">SKU</div><h2>SKU별 누적 비교</h2>
+      <p class="desc">차이 = 제시 − 법인. 파랑 = 내 제시가 많음 · 빨강 = 법인이 많음. 행을 누르면 월별 상세.</p></div>
+      <span class="note" id="cmpCount" style="margin:0"></span></div>
+    <div class="scroll skus"><table><thead id="cmpHead"></thead><tbody id="cmpRows"></tbody></table></div>
+  </section>
+  <dialog id="cmpModal">
+    <div class="mhead"><div><h3 id="cmpMTitle">—</h3><div class="note" id="cmpMMeta" style="margin:2px 0 0"></div></div><button class="mx" id="cmpMX" title="닫기">✕</button></div>
+    <div class="mbody"><div class="scroll" id="cmpMChart" style="padding:2px"></div><div id="cmpMBody"></div></div>
+  </dialog>
+</div>
+<!-- panel-cmp -->
+
 <div id="panel-sop" hidden>
   <style>
     #panel-sop .sop-hero { padding: 8px 0 10px; }
@@ -736,6 +786,7 @@
 <?!= include('FcstApp'); ?>
 <?!= include('NpiApp'); ?>
 <?!= include('FobApp'); ?>
+<?!= include('CompareApp'); ?>
 <?!= include('SopApp'); ?>
 </body>
 </html>

@@ -1,0 +1,163 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var C = { corp: '태국', kind: 'po', cat: 'all', loaded: false, data: null };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (n == null || n === '') ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+  function sgn(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function ymShort(ym) { var s = String(ym || '').replace(/[^0-9]/g, ''); return s.length >= 6 ? s.slice(2, 4) + '.' + s.slice(4, 6) : (ym || ''); }
+  var CATN = { all: '전체', product: '제품', filter: '필터', part: '부품' };
+  var KINDN = { po: '법인 PO', fcst: '법인 FCST' };
+
+  /* 탭 전환 — 비교 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-cmp').hidden = tab !== 'cmp';
+    if ($('cmpCtl')) $('cmpCtl').hidden = tab !== 'cmp';
+    if (tab !== 'cmp') return;
+    if (!C.loaded) { C.loaded = true; firstOpen(); }
+    else load();   // 돌아올 때마다 최신 기록 반영(다른 탭에서 '비교에 기록' 후 바로 보이도록)
+  });
+
+  function firstOpen() {
+    rpc('getCompareInit').then(function (d) {
+      var corps = (d && d.corps) || ['태국', '인니', '베트남', '미국'];
+      if (corps.indexOf(C.corp) < 0) C.corp = corps[0];
+      $('cmpCorp').innerHTML = corps.map(function (c) {
+        return '<option value="' + esc(c) + '"' + (c === C.corp ? ' selected' : '') + '>' + esc(c) + '</option>';
+      }).join('');
+      load();
+    }).catch(function (e) { setStatus('초기화 실패: ' + (e && e.message || e), true); });
+  }
+
+  if ($('cmpCorp')) $('cmpCorp').onchange = function () { C.corp = $('cmpCorp').value; load(); };
+  if ($('cmpKind')) $('cmpKind').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    C.kind = b.dataset.k; load();
+  });
+  if ($('cmpCat')) $('cmpCat').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    C.cat = b.dataset.c; render();
+  });
+  if ($('cmpQ')) $('cmpQ').addEventListener('input', renderTable);
+
+  function setStatus(msg, warn) {
+    var el = $('cmpStatusText'); if (!el) return;
+    el.textContent = msg; $('cmpStatus').style.color = warn ? '#B9770E' : '';
+  }
+
+  function load() {
+    setStatus(KINDN[C.kind] + ' · ' + C.corp + ' 불러오는 중…');
+    rpc('getCompare', C.corp, C.kind).then(function (d) {
+      C.data = d || { months: [], rows: [] };
+      render();
+    }).catch(function (e) { C.data = { months: [], rows: [] }; setStatus('불러오기 실패: ' + (e && e.message || e), true); render(); });
+  }
+
+  function catRows() {
+    var rows = (C.data && C.data.rows) || [];
+    if (C.cat === 'all') return rows;
+    return rows.filter(function (r) { return (r.cat || 'product') === C.cat; });
+  }
+
+  function render() {
+    $('cmpEyebrow').textContent = '비교 · ' + C.corp + ' · ' + KINDN[C.kind];
+    var months = (C.data && C.data.months) || [], rows = catRows();
+    var sumC = 0, sumP = 0; rows.forEach(function (r) { sumC += r.sumC || 0; sumP += r.sumP || 0; });
+    var diff = sumP - sumC;
+    var cap = C.data && C.data.capturedAt ? new Date(C.data.capturedAt) : null;
+    setStatus(rows.length
+      ? (CATN[C.cat] + ' · ' + months.length + '개월 누적 · SKU ' + rows.length + '개' + (cap ? ' · 최근 기록 ' + cap.toLocaleDateString('ko-KR') : ''))
+      : (KINDN[C.kind] + ' 기록이 아직 없어요 — ' + (C.kind === 'po' ? 'PO검증' : 'FCST검증') + ' 탭에서 “비교에 기록”을 눌러 주세요.'));
+    // 합계 타일
+    $('cmpTiles').innerHTML = [
+      { k: KINDN[C.kind] + ' 합계', v: fmt(sumC), s: CATN[C.cat] + ' · 누적' },
+      { k: '내 제시 합계', v: fmt(sumP), s: '실판매 기준' },
+      { k: '차이 (제시 − 법인)', v: sgn(diff), s: diff > 0 ? '내 제시가 많음' : (diff < 0 ? '법인이 많음' : '동일'), c: diff > 0 ? 'b' : (diff < 0 ? 'r' : '') },
+      { k: 'SKU 수', v: fmt(rows.length), s: CATN[C.cat] }
+    ].map(function (t) {
+      return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v num"' + (t.c === 'r' ? ' style="color:#C0392B"' : t.c === 'b' ? ' style="color:var(--blue)"' : '') + '>' + t.v + '</div><div class="s">' + esc(t.s) + '</div></div>';
+    }).join('');
+    // 월별 그래프
+    var ser = {}; months.forEach(function (m) { ser[m] = { c: 0, p: 0 }; });
+    rows.forEach(function (r) { months.forEach(function (m) { var b = r.byYm[m]; if (b) { ser[m].c += b.c || 0; ser[m].p += b.p || 0; } }); });
+    $('cmpChart').innerHTML = months.length ? groupBars(months, ser) : '<div class="cmp-empty">표시할 월 데이터가 없어요.</div>';
+    renderTable();
+  }
+
+  function renderTable() {
+    var months = (C.data && C.data.months) || [];
+    var rows = catRows().slice();
+    var q = ($('cmpQ') && $('cmpQ').value || '').trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) { return String(r.code).toLowerCase().indexOf(q) >= 0 || String(r.name || '').toLowerCase().indexOf(q) >= 0; });
+    $('cmpHead').innerHTML = '<tr><th class="l">코드</th><th class="l">제품명</th><th>구분</th><th>' + esc(KINDN[C.kind]) + ' 합계</th><th>제시 합계</th><th>차이</th></tr>';
+    $('cmpRows').innerHTML = rows.map(function (r) {
+      var d = r.sumD || 0, col = d > 0 ? 'color:var(--blue)' : (d < 0 ? 'color:#C0392B' : '');
+      return '<tr data-code="' + esc(r.code) + '" style="cursor:pointer">' +
+        '<td class="l mono">' + esc(r.code) + '</td>' +
+        '<td class="l">' + esc(r.name || '') + '</td>' +
+        '<td class="l"><span class="catchip">' + esc(CATN[r.cat] || r.cat || '') + '</span></td>' +
+        '<td class="num">' + fmt(r.sumC) + '</td>' +
+        '<td class="num">' + fmt(r.sumP) + '</td>' +
+        '<td class="num" style="' + col + '">' + sgn(d) + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="6">자료 없음</td></tr>';
+    $('cmpCount').textContent = rows.length + ' SKU · ' + months.length + '개월';
+  }
+
+  $('cmpRows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-code]'); if (!tr) return;
+    openSku(tr.dataset.code);
+  });
+
+  /* ───────── 그룹 막대 SVG (법인 vs 제시, 월별, 차이 라벨) ───────── */
+  function groupBars(months, ser) {
+    var W = Math.max(520, months.length * 86 + 60), H = 240, padB = 42, padT = 26, padL = 8, padR = 8;
+    var max = 1; months.forEach(function (m) { max = Math.max(max, ser[m].c, ser[m].p); });
+    var plotH = H - padB - padT, bw = 18, gap = 6;
+    var gw = (W - padL - padR) / months.length;
+    var bars = '', labs = '';
+    months.forEach(function (m, i) {
+      var cx = padL + gw * i + gw / 2;
+      var hc = Math.round((ser[m].c / max) * plotH), hp = Math.round((ser[m].p / max) * plotH);
+      var x0 = cx - bw - gap / 2, x1 = cx + gap / 2;
+      bars += '<rect x="' + x0 + '" y="' + (padT + plotH - hc) + '" width="' + bw + '" height="' + hc + '" rx="3" fill="#9AA4B2"></rect>';
+      bars += '<rect x="' + x1 + '" y="' + (padT + plotH - hp) + '" width="' + bw + '" height="' + hp + '" rx="3" fill="#185FA5"></rect>';
+      var d = ser[m].p - ser[m].c;
+      labs += '<text x="' + cx + '" y="' + (padT - 8) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + (d > 0 ? '#185FA5' : d < 0 ? '#C0392B' : '#8A8F98') + '">' + (d > 0 ? '+' : '') + fmt(d) + '</text>';
+      labs += '<text x="' + cx + '" y="' + (H - padB + 16) + '" text-anchor="middle" font-size="11" fill="#6E7781">' + esc(ymShort(m)) + '</text>';
+    });
+    var legend = '<g transform="translate(' + padL + ',' + (H - 12) + ')" font-size="11" fill="#6E7781">' +
+      '<rect x="0" y="-9" width="11" height="11" rx="2" fill="#9AA4B2"></rect><text x="16" y="0">' + esc(KINDN[C.kind]) + '</text>' +
+      '<rect x="78" y="-9" width="11" height="11" rx="2" fill="#185FA5"></rect><text x="94" y="0">내 제시</text>' +
+      '<text x="168" y="0">· 위 숫자 = 제시−법인</text></g>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMinYMin meet" style="max-width:' + W + 'px">' +
+      '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#E3E7EC"></line>' +
+      bars + labs + legend + '</svg>';
+  }
+
+  /* ───────── SKU 팝업 ───────── */
+  function openSku(code) {
+    var rows = (C.data && C.data.rows) || [], r = null;
+    for (var i = 0; i < rows.length; i++) if (String(rows[i].code) === String(code)) { r = rows[i]; break; }
+    if (!r) return;
+    var months = (C.data && C.data.months) || [];
+    $('cmpMTitle').textContent = (r.name || r.code) + ' · ' + (r.code || '');
+    $('cmpMMeta').textContent = KINDN[C.kind] + ' · ' + (CATN[r.cat] || r.cat || '') + ' · 합계 차이 ' + sgn(r.sumD || 0);
+    var ser = {}; months.forEach(function (m) { var b = r.byYm[m] || { c: 0, p: 0 }; ser[m] = { c: b.c || 0, p: b.p || 0 }; });
+    var trs = months.map(function (m) {
+      var b = r.byYm[m]; if (!b) return '';
+      var d = b.d != null ? b.d : (b.p - b.c), col = d > 0 ? 'color:var(--blue)' : (d < 0 ? 'color:#C0392B' : '');
+      return '<tr><td class="l mono">' + esc(ymShort(m)) + '</td><td class="num">' + fmt(b.c) + '</td><td class="num">' + fmt(b.p) + '</td><td class="num" style="' + col + '">' + sgn(d) + '</td></tr>';
+    }).join('') || '<tr><td class="empty" colspan="4">월 데이터 없음</td></tr>';
+    $('cmpMChart').innerHTML = months.length ? groupBars(months, ser) : '';
+    $('cmpMBody').innerHTML = '<table class="cmp-mtab"><thead><tr><th class="l">월</th><th>' + esc(KINDN[C.kind]) + '</th><th>제시</th><th>차이</th></tr></thead><tbody>' + trs + '</tbody></table>';
+    $('cmpModal').showModal ? $('cmpModal').showModal() : ($('cmpModal').open = true);
+  }
+  if ($('cmpMX')) $('cmpMX').onclick = function () { $('cmpModal').close(); };
+  if ($('cmpModal')) $('cmpModal').addEventListener('click', function (e) { if (e.target === $('cmpModal')) $('cmpModal').close(); });
+})();
+</script>

@@ -52,6 +52,17 @@
     window.__poHandoff = { corp: P.corp, incoming: inc };
     var btn = document.querySelector('#tabs [data-tab="pop"]'); if (btn) btn.click();
   };
+  if ($('poRecord')) $('poRecord').onclick = function () {
+    var rows = (P.data && P.data.rows) || [];
+    if (!rows.length) { $('poStatus').classList.add('err'); $('poStatusText').textContent = '기록할 PO 품목이 없어요 — 먼저 PO를 불러오세요.'; return; }
+    $('poRecord').disabled = true;
+    $('poStatus').classList.remove('err'); $('poStatusText').textContent = '비교 탭에 기록 중…';
+    rpc('recordPoCompare', P.corp, rows).then(function (r) {
+      $('poRecord').disabled = false;
+      if (r && r.error) { $('poStatus').classList.add('err'); $('poStatusText').textContent = r.error; return; }
+      $('poStatusText').textContent = '📊 비교 탭에 기록했어요 — ' + (r.saved || 0) + '품목 · 입고월 ' + (r.ym || '') + ' (상단 “비교” 탭에서 확인)';
+    }).catch(function (e) { $('poRecord').disabled = false; $('poStatus').classList.add('err'); $('poStatusText').textContent = '기록 실패: ' + (e && e.message || e); });
+  };
   if ($('poSend')) $('poSend').onclick = openSendModal;
   if ($('poCancel')) $('poCancel').onclick = closeSendModal;
   if ($('poMX')) $('poMX').onclick = closeSendModal;

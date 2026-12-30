@@ -41,6 +41,24 @@
     b.classList.add('on'); F.cat = b.dataset.c; renderTable();
   });
   if ($('fcstClear')) $('fcstClear').onclick = function () { F.rows = []; setMsg(''); render(); };
+  if ($('fcstRecord')) $('fcstRecord').onclick = function () {
+    if (!F.rows.length) { setMsg('기록할 FCST가 없어요 — 먼저 파일을 올리세요.'); return; }
+    var y = new Date().getFullYear(), snap = [];
+    F.rows.forEach(function (r) {
+      var e = evalRow(r), m0 = r.month || F.month || 12;
+      var cat = r.cat === 'prod' ? 'product' : (r.catL === '필터' ? 'filter' : 'part');
+      for (var k = 0; k < 4; k++) {
+        var mm = m0 - 1 + k, yy = y + Math.floor(mm / 12), mn = (mm % 12) + 1;
+        snap.push({ code: r.code, name: r.name, cat: cat, ym: yy + '-' + ('0' + mn).slice(-2), corpQty: (e.corpPOArr[k] || 0), propQty: (e.propArr[k] || 0) });
+      }
+    });
+    $('fcstRecord').disabled = true; setMsg('비교 탭에 기록 중…');
+    rpc('recordFcstCompare', F.corp, snap).then(function (res) {
+      $('fcstRecord').disabled = false;
+      if (res && res.error) { setMsg(res.error); return; }
+      setMsg('📊 비교 탭에 기록했어요 — ' + (res.saved || 0) + '건(SKU×월) · 상단 “비교” 탭에서 확인');
+    }).catch(function (ex) { $('fcstRecord').disabled = false; setMsg('기록 실패: ' + (ex && ex.message || ex)); });
+  };
 
   /* ───────── 목표 회전월 ───────── */
   function targetTurn(cat, monthNum) {
