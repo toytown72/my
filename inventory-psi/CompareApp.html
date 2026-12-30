@@ -6,6 +6,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return (n == null || n === '') ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
   function sgn(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function turnTxt(t) { return (t == null) ? '—' : (t < 0 ? '품절위험' : t.toFixed(1) + '개월'); }
+  function ovcol(t, tgt) { if (t == null) return ''; if (t < 0) return 'r'; if (tgt && t > tgt * 1.3) return 'r'; return ''; }   // 과재고/품절위험=빨강
   function ymShort(ym) { var s = String(ym || '').replace(/[^0-9]/g, ''); return s.length >= 6 ? s.slice(2, 4) + '.' + s.slice(4, 6) : (ym || ''); }
   var CATN = { all: '전체', product: '제품', filter: '필터', part: '부품' };
   var KINDN = { po: '법인 PO', fcst: '법인 FCST' };
@@ -74,12 +76,19 @@
       ? (CATN[C.cat] + ' · ' + months.length + '개월 누적 · SKU ' + rows.length + '개' + (cap ? ' · 최근 기록 ' + cap.toLocaleDateString('ko-KR') : ''))
       : (KINDN[C.kind] + ' 기록이 아직 없어요 — ' + (C.kind === 'po' ? 'PO검증' : 'FCST검증') + ' 탭에서 “비교에 기록”을 눌러 주세요.'));
     // 합계 타일
-    $('cmpTiles').innerHTML = [
+    var tiles = [
       { k: KINDN[C.kind] + ' 합계', v: fmt(sumC), s: CATN[C.cat] + ' · 누적' },
       { k: '내 제시 합계', v: fmt(sumP), s: '실판매 기준' },
       { k: '차이 (제시 − 법인)', v: sgn(diff), s: diff > 0 ? '내 제시가 많음' : (diff < 0 ? '법인이 많음' : '동일'), c: diff > 0 ? 'b' : (diff < 0 ? 'r' : '') },
       { k: 'SKU 수', v: fmt(rows.length), s: CATN[C.cat] }
-    ].map(function (t) {
+    ];
+    var st = C.data && C.data.stock;
+    if (st && st.available) {
+      tiles.push({ k: '예상 기말 (제시)', v: fmt(st.endProp), s: '회전 ' + turnTxt(st.turnProp) });
+      tiles.push({ k: '예상 기말 (법인)', v: fmt(st.endCorp), s: '회전 ' + turnTxt(st.turnCorp), c: ovcol(st.turnCorp, st.turnTargetAvg) });
+      tiles.push({ k: '목표 회전', v: turnTxt(st.turnTargetAvg), s: '현재고·월판매 가정 · ' + st.nSku + '개 SKU' });
+    }
+    $('cmpTiles').innerHTML = tiles.map(function (t) {
       return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v num"' + (t.c === 'r' ? ' style="color:#C0392B"' : t.c === 'b' ? ' style="color:var(--blue)"' : '') + '>' + t.v + '</div><div class="s">' + esc(t.s) + '</div></div>';
     }).join('');
     // 월별 그래프
@@ -94,17 +103,27 @@
     var rows = catRows().slice();
     var q = ($('cmpQ') && $('cmpQ').value || '').trim().toLowerCase();
     if (q) rows = rows.filter(function (r) { return String(r.code).toLowerCase().indexOf(q) >= 0 || String(r.name || '').toLowerCase().indexOf(q) >= 0; });
-    $('cmpHead').innerHTML = '<tr><th class="l">코드</th><th class="l">제품명</th><th>구분</th><th>' + esc(KINDN[C.kind]) + ' 합계</th><th>제시 합계</th><th>차이</th></tr>';
+    var hasStk = !!(C.data && C.data.stock && C.data.stock.available);
+    var tgt = hasStk ? C.data.stock.turnTargetAvg : null;
+    $('cmpHead').innerHTML = '<tr><th class="l">코드</th><th class="l">제품명</th><th>구분</th><th>' + esc(KINDN[C.kind]) + ' 합계</th><th>제시 합계</th><th>차이</th>' +
+      (hasStk ? '<th>예상회전<br>(제시)</th><th>예상회전<br>(법인)</th>' : '') + '</tr>';
     $('cmpRows').innerHTML = rows.map(function (r) {
       var d = r.sumD || 0, col = d > 0 ? 'color:var(--blue)' : (d < 0 ? 'color:#C0392B' : '');
+      var stkTd = '';
+      if (hasStk) {
+        var tp = (r.turnProp != null) ? turnTxt(r.turnProp) : '—';
+        var tc = (r.turnCorp != null) ? turnTxt(r.turnCorp) : '—';
+        var cc = ovcol(r.turnCorp, r.turnTarget != null ? r.turnTarget : tgt);
+        stkTd = '<td class="num">' + tp + '</td><td class="num"' + (cc === 'r' ? ' style="color:#C0392B"' : '') + '>' + tc + '</td>';
+      }
       return '<tr data-code="' + esc(r.code) + '" style="cursor:pointer">' +
         '<td class="l mono">' + esc(r.code) + '</td>' +
         '<td class="l">' + esc(r.name || '') + '</td>' +
         '<td class="l"><span class="catchip">' + esc(CATN[r.cat] || r.cat || '') + '</span></td>' +
         '<td class="num">' + fmt(r.sumC) + '</td>' +
         '<td class="num">' + fmt(r.sumP) + '</td>' +
-        '<td class="num" style="' + col + '">' + sgn(d) + '</td></tr>';
-    }).join('') || '<tr><td class="empty" colspan="6">자료 없음</td></tr>';
+        '<td class="num" style="' + col + '">' + sgn(d) + '</td>' + stkTd + '</tr>';
+    }).join('') || '<tr><td class="empty" colspan="' + (hasStk ? 8 : 6) + '">자료 없음</td></tr>';
     $('cmpCount').textContent = rows.length + ' SKU · ' + months.length + '개월';
   }
 
@@ -154,7 +173,16 @@
       return '<tr><td class="l mono">' + esc(ymShort(m)) + '</td><td class="num">' + fmt(b.c) + '</td><td class="num">' + fmt(b.p) + '</td><td class="num" style="' + col + '">' + sgn(d) + '</td></tr>';
     }).join('') || '<tr><td class="empty" colspan="4">월 데이터 없음</td></tr>';
     $('cmpMChart').innerHTML = months.length ? groupBars(months, ser) : '';
-    $('cmpMBody').innerHTML = '<table class="cmp-mtab"><thead><tr><th class="l">월</th><th>' + esc(KINDN[C.kind]) + '</th><th>제시</th><th>차이</th></tr></thead><tbody>' + trs + '</tbody></table>';
+    var stkBlock = '';
+    if (r.endProp != null && r.demand != null) {
+      var tgt = r.turnTarget;
+      stkBlock = '<div style="margin:2px 0 10px;padding:8px 10px;background:#F6F8FA;border:1px solid #E3E7EC;border-radius:8px;font-size:12px;line-height:1.7">' +
+        '<b>예상 기말재고·회전</b> <span style="color:#6E7781">(현재고 ' + fmt(r.base) + ' · 월판매 ' + fmt(r.demand) + ' · 목표회전 ' + turnTxt(tgt) + ' 가정)</span><br>' +
+        '· 내 제시대로: 기말 <b>' + fmt(r.endProp) + '</b> → 회전 <b>' + turnTxt(r.turnProp) + '</b><br>' +
+        '· 법인 PO대로: 기말 <b>' + fmt(r.endCorp) + '</b> → 회전 <b' + (ovcol(r.turnCorp, tgt) === 'r' ? ' style="color:#C0392B"' : '') + '>' + turnTxt(r.turnCorp) + '</b>' +
+        (ovcol(r.turnCorp, tgt) === 'r' ? ' <span style="color:#C0392B">(' + (r.turnCorp < 0 ? '품절위험' : '과재고') + ')</span>' : '') + '</div>';
+    }
+    $('cmpMBody').innerHTML = stkBlock + '<table class="cmp-mtab"><thead><tr><th class="l">월</th><th>' + esc(KINDN[C.kind]) + '</th><th>제시</th><th>차이</th></tr></thead><tbody>' + trs + '</tbody></table>';
     $('cmpModal').showModal ? $('cmpModal').showModal() : ($('cmpModal').open = true);
   }
   if ($('cmpMX')) $('cmpMX').onclick = function () { $('cmpModal').close(); };

@@ -107,7 +107,44 @@ function getCompare(corp, kind) {
   var monthsArr = Object.keys(months).sort();
   var rows = Object.keys(skus).map(function (code) { var s = skus[code]; s.sumD = s.sumP - s.sumC; return s; });
   rows.sort(function (a, b) { return Math.abs(b.sumD) - Math.abs(a.sumD); });   // 차이 큰 순
-  return { corp: corp, kind: kind, months: monthsArr, rows: rows, capturedAt: lastCap || null };
+
+  // ── 예상 기말재고·회전월 (현재고·월평균판매 가정, getPoPropose 재사용) ──
+  //   재고포지션 = 현재고 + 운송중 + 펜딩,  소진 = 월평균판매 × 누적월수
+  //   기말(제시) = 재고포지션 + 제시PO누적 − 소진,  기말(법인) = 재고포지션 + 법인PO누적 − 소진
+  //   회전월 = 기말 ÷ 월평균판매  → 제시는 목표 근처, 법인은 과재고/부족이 드러남
+  var stk = { available: false };
+  try {
+    var pp = getPoPropose(corp, { bases: ['live'], cat: 'all' });
+    var pm = {};
+    (pp && pp.rows || []).forEach(function (r) {
+      var k = poNorm_(r.code); if (!k) return;
+      var base = (r.stock == null) ? null : (r.stock + (+r.intransit || 0) + (+r.pending || 0));
+      pm[k] = { base: base, demand: (r.dLive != null ? +r.dLive : null), turn: r.turn };
+    });
+    var nM = monthsArr.length || 1, sB = 0, sDem = 0, sEP = 0, sEC = 0, nOk = 0, sTurn = 0;
+    rows.forEach(function (s) {
+      var m = pm[poNorm_(s.code)];
+      if (!m || m.base == null || !(m.demand > 0)) return;
+      var consume = m.demand * nM;
+      s.base = Math.round(m.base); s.demand = Math.round(m.demand * 10) / 10; s.turnTarget = m.turn;
+      s.endProp = Math.round(m.base + s.sumP - consume);
+      s.endCorp = Math.round(m.base + s.sumC - consume);
+      s.turnProp = Math.round((s.endProp / m.demand) * 10) / 10;
+      s.turnCorp = Math.round((s.endCorp / m.demand) * 10) / 10;
+      sB += m.base; sDem += m.demand; sEP += s.endProp; sEC += s.endCorp; nOk++;
+      if (m.turn) sTurn += m.turn;
+    });
+    if (nOk) stk = {
+      available: true, nSku: nOk, nMonths: nM,
+      baseSum: Math.round(sB), demandSum: Math.round(sDem),
+      endProp: Math.round(sEP), endCorp: Math.round(sEC),
+      turnProp: sDem > 0 ? Math.round((sEP / sDem) * 10) / 10 : null,
+      turnCorp: sDem > 0 ? Math.round((sEC / sDem) * 10) / 10 : null,
+      turnTargetAvg: Math.round((sTurn / nOk) * 10) / 10
+    };
+  } catch (e) { stk = { available: false, err: String(e && e.message || e) }; }
+
+  return { corp: corp, kind: kind, months: monthsArr, rows: rows, stock: stk, capturedAt: lastCap || null };
 }
 
 /** 특정 달 교정 삭제 — (corp,kind,ym) 행 제거 */
