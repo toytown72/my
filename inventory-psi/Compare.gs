@@ -7,6 +7,8 @@
  *   재기록 = '그 달 전체 교체': 기록하는 입고월(들)의 기존 (corp,kind) 행을 지우고 새로 씀
  *     → 수정본에서 빠진 코드도 자동 정리(clearCompareYms_). 다른 월은 그대로 누적.
  *   읽기: getCompare — (corp,kind)별, (ym,code) 최신 1건 집계 + 예상 기말재고·회전월.
+ *   궤적: 2026 기말(현재고포지션) 출발 → 기록월마다 입고(제시/법인)−판매(동일) → 월별 누적 기말재고 2선.
+ *         제시·법인 궤적 간격 = 누적 PO 차이(판매·현재고 상쇄) → 연말로 벌어지는 재고차가 그대로 드러남.
  */
 
 var COMPARE_SHEET = '비교이력';
@@ -141,6 +143,8 @@ function getCompare(corp, kind) {
       pm[k] = { base: base, demand: (r.dLive != null ? +r.dLive : null), turn: r.turn };
     });
     var nM = monthsArr.length || 1, sB = 0, sDem = 0, sEP = 0, sEC = 0, nOk = 0, sTurn = 0;
+    var totP = [], totC = [];                                  // 월별 누적 기말재고(합계) — 궤적
+    for (var mi = 0; mi < nM; mi++) { totP[mi] = 0; totC[mi] = 0; }
     rows.forEach(function (s) {
       var m = pm[poNorm_(s.code)];
       if (!m || m.base == null || !(m.demand > 0)) return;
@@ -150,6 +154,18 @@ function getCompare(corp, kind) {
       s.endCorp = Math.round(m.base + s.sumC - consume);
       s.turnProp = Math.round((s.endProp / m.demand) * 10) / 10;
       s.turnCorp = Math.round((s.endCorp / m.demand) * 10) / 10;
+      // ── 월별 누적 궤적: 2026 기말(현재고포지션) 출발 → 월마다 입고−판매 ──
+      var curP = m.base, curC = m.base, pP = [], pC = [], qP = [], qC = [];
+      for (var i = 0; i < nM; i++) {
+        var by = s.byYm[monthsArr[i]] || { c: 0, p: 0 };
+        curP += (by.p || 0) - m.demand;
+        curC += (by.c || 0) - m.demand;
+        pP.push(Math.round(curP)); pC.push(Math.round(curC));
+        qP.push(Math.round((curP / m.demand) * 10) / 10);
+        qC.push(Math.round((curC / m.demand) * 10) / 10);
+        totP[i] += curP; totC[i] += curC;
+      }
+      s.pathProp = pP; s.pathCorp = pC; s.turnPathProp = qP; s.turnPathCorp = qC;
       sB += m.base; sDem += m.demand; sEP += s.endProp; sEC += s.endCorp; nOk++;
       if (m.turn) sTurn += m.turn;
     });
@@ -159,7 +175,12 @@ function getCompare(corp, kind) {
       endProp: Math.round(sEP), endCorp: Math.round(sEC),
       turnProp: sDem > 0 ? Math.round((sEP / sDem) * 10) / 10 : null,
       turnCorp: sDem > 0 ? Math.round((sEC / sDem) * 10) / 10 : null,
-      turnTargetAvg: Math.round((sTurn / nOk) * 10) / 10
+      turnTargetAvg: Math.round((sTurn / nOk) * 10) / 10,
+      // 합계 궤적(월별 기말재고·회전월) — 연말로 벌어지는 재고차이
+      pathProp: totP.map(function (v) { return Math.round(v); }),
+      pathCorp: totC.map(function (v) { return Math.round(v); }),
+      turnPathProp: totP.map(function (v) { return sDem > 0 ? Math.round((v / sDem) * 10) / 10 : null; }),
+      turnPathCorp: totC.map(function (v) { return sDem > 0 ? Math.round((v / sDem) * 10) / 10 : null; })
     };
   } catch (e) { stk = { available: false, err: String(e && e.message || e) }; }
 
