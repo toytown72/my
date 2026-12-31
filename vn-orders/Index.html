@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#F5F5F7; --card:#fff; --ink:#1D1D1F; --sub:#6E6E73; --mute:#86868B; --line:#E8E8ED; --soft:#FBFBFD;
+    --tot:#B5D4F4; --totLine:#185FA5; --net:#185FA5; --accent:#0071E3; --over:#D70015; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif; }
+  .num { font-variant-numeric:tabular-nums; }
+  header { background:rgba(255,255,255,.86); backdrop-filter:saturate(180%) blur(18px); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; }
+  .bar { max-width:1120px; margin:auto; padding:12px 24px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .bar .ttl { font-weight:700; } .bar .sub { color:var(--sub); font-size:13px; }
+  select, button { font:inherit; font-size:13px; padding:8px 12px; border:1px solid #D2D2D7; border-radius:10px; background:#fff; color:var(--ink); }
+  button { cursor:pointer; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .seg { display:inline-flex; background:#EDEDF0; border-radius:10px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:6px 12px; border-radius:8px; font-weight:600; color:var(--sub); }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  main { max-width:1120px; margin:auto; padding:22px 24px 60px; }
+  .status { color:var(--sub); font-size:13px; min-height:20px; margin-bottom:14px; }
+  .card { background:var(--card); border-radius:22px; padding:24px 26px; margin-bottom:18px; }
+  .card h2 { font-size:19px; margin:0 0 4px; } .desc { color:var(--sub); font-size:13px; margin:0 0 16px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .tile { background:var(--soft); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .tile .k { font-size:12px; color:var(--sub); font-weight:600; } .tile .v { font-size:28px; font-weight:700; letter-spacing:-.8px; margin:6px 0 2px; }
+  .tile.net .v { color:var(--net); } .tile .s { font-size:12px; color:var(--mute); }
+  .chartbox { position:relative; height:300px; margin-top:8px; }
+  .legend { display:flex; gap:16px; font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .legend i { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:5px; vertical-align:-1px; }
+  .scroll { overflow:auto; } table { border-collapse:collapse; width:100%; white-space:nowrap; }
+  th,td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; font-size:13px; } th { color:var(--mute); font-weight:600; font-size:12px; }
+  th.l,td.l { text-align:left; } .cols2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; } @media(max-width:700px){ .cols2{grid-template-columns:1fr;} .tiles{grid-template-columns:1fr 1fr;} }
+  .empty { color:var(--mute); text-align:center; padding:30px 0; }
+  .note { font-size:12px; color:var(--mute); line-height:1.6; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <span class="ttl">베트남 월중 판매</span><span class="sub">총주문 · 순주문 누적</span>
+  <span style="flex:1"></span>
+  <select id="year"></select>
+  <select id="month"><option value="0">월 전체</option></select>
+  <div class="seg" id="segScope"><button data-v="1" class="on">렌탈+일시불</button><button data-v="0">전체유형</button></div>
+  <button id="go" class="primary">조회</button>
+</div></header>
+<main>
+  <p class="status" id="status">누적 시트를 불러오는 중…</p>
+  <section class="card">
+    <div class="tiles">
+      <div class="tile"><div class="k">총주문 <span id="t1lab">(오더일)</span></div><div class="v num" id="t1">—</div><div class="s" id="t1s">&nbsp;</div></div>
+      <div class="tile net"><div class="k">순주문 (설치완료)</div><div class="v num" id="t2">—</div><div class="s" id="t2s">&nbsp;</div></div>
+      <div class="tile"><div class="k">설치전환율</div><div class="v num" id="t3">—</div><div class="s">순주문 ÷ 총주문</div></div>
+      <div class="tile"><div class="k">누적 저장 건수</div><div class="v num" id="t4">—</div><div class="s">전체 오더 행</div></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2 id="chTitle">추이</h2><p class="desc" id="chDesc"></p>
+    <div class="legend"><span><i style="background:var(--tot)"></i>총주문(오더일)</span><span><i style="background:var(--net)"></i>순주문(설치일·COM)</span></div>
+    <div class="chartbox"><canvas id="chart" role="img" aria-label="총주문과 순주문 추이"></canvas></div>
+    <p class="note" id="chNote"></p>
+  </section>
+  <div class="cols2">
+    <section class="card"><h2>순주문 구성</h2><p class="desc">선택 기간 설치완료 기준</p>
+      <div class="scroll"><table><thead><tr><th class="l">신청유형</th><th>건수</th></tr></thead><tbody id="appRows"></tbody></table></div>
+      <div class="scroll" style="margin-top:14px"><table><thead><tr><th class="l">제품</th><th>건수</th></tr></thead><tbody id="prodRows"></tbody></table></div>
+    </section>
+    <section class="card"><h2>순주문 상위 SKU</h2><p class="desc">선택 기간 설치완료 기준</p>
+      <div class="scroll" style="max-height:360px"><table><thead><tr><th class="l">SKU</th><th>건수</th></tr></thead><tbody id="skuRows"></tbody></table></div>
+    </section>
+  </div>
+  <p class="note">총주문 = 오더일 기준, 순주문 = 설치일(상태 COM) 기준이라 전월 오더가 당월 설치되면 당월 순주문에 들어가요. 데이터는 <a id="sheetLink" target="_blank">누적 시트</a>에 쌓여요. 새 데이터는 eTrust Order Summary 화면에서 북마클릿으로 올려요.</p>
+</main>
+<?!= include('App'); ?>
+</body>
+</html>

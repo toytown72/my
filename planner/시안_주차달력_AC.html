@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A+C 주차 달력 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#fff;--soft:#F6F8FB;--line:#E7EAF0;--line2:#EEF0F4;--ink:#111827;--ink2:#4B5563;--ink3:#8A93A3;
+  --blue:#2563EB;--blue2:#1D4FD8;--blue-soft:#EEF3FF;--blue-line:#D9E4FF;--amber:#B45309;--amber-soft:#FFF8EC;--amber-line:#F6E3BC;--r:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Malgun Gothic",sans-serif;font-size:14px;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:22px 20px 80px}
+.note{background:var(--amber-soft);border:1px solid var(--amber-line);color:var(--amber);border-radius:10px;padding:9px 13px;font-size:12.5px;line-height:1.7;margin-bottom:18px}
+/* 앱 머리글 축약 */
+.top{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line2)}
+.top b{font-size:20px;font-weight:800}
+.top b span{color:#00A6E2;letter-spacing:-.5px;margin-right:6px}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line2);border-radius:12px;padding:4px;gap:2px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;color:var(--ink2);cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(17,24,39,.08)}
+/* 일정 탭 머리 */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
+.bar h2{margin:0;font-size:22px;letter-spacing:-.6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar h2 small{font-size:12.5px;color:var(--ink3);font-weight:500}
+.wk{display:inline-flex;align-items:center;background:var(--blue);color:#fff;border-radius:7px;padding:3px 9px;font-weight:800;font-size:13px}
+.wk.soft{background:var(--blue-soft);color:var(--blue)}
+.right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nv{display:flex;gap:6px}
+.nv button{border:1px solid var(--line);background:#fff;border-radius:9px;height:34px;padding:0 12px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
+.nv button:hover{border-color:var(--blue);color:var(--blue)}
+.card{border:1px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:0 1px 2px rgba(17,24,39,.03),0 6px 24px rgba(17,24,39,.035)}
+.ev{display:block;margin-top:4px;border-radius:6px;padding:3px 6px;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.r{background:var(--soft);color:var(--ink2)}
+.ev.p{background:var(--blue-soft);color:#1E3A8A}
+.ev.m{background:var(--amber-soft);color:var(--amber)}
+/* 주간 */
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:12px;color:var(--ink3)}
+.chip{border:1px solid var(--amber-line);background:var(--amber-soft);color:var(--amber);border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.day{padding:13px 12px;min-height:210px}
+.day.today{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.day.pick{border-color:var(--blue-line);background:#FBFCFF}
+.day .dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.day .dh b{font-size:17px;letter-spacing:-.4px}
+.day.today .dh b{color:var(--blue)}
+.day .dh span{font-size:11.5px;color:var(--ink3)}
+/* 월간 */
+.month{padding:14px}
+.mg{display:grid;grid-template-columns:96px repeat(7,1fr);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.mg>div{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);min-height:92px;padding:7px 8px;font-size:12px;min-width:0}
+.mg .h{min-height:0;background:var(--soft);color:var(--ink3);font-weight:600;text-align:center;padding:7px 0}
+.mg .wc{background:#FBFCFE;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:background .15s}
+.mg .wc:hover{background:var(--blue-soft)}
+.mg .wc small{color:var(--ink3);font-size:10.5px}
+.mg .wc .cnt{font-size:10.5px;color:var(--amber);font-weight:600}
+.mg .wc .go{font-size:10.5px;color:var(--blue);opacity:0;transition:.15s}
+.mg .wc:hover .go{opacity:1}
+.mg .now{background:var(--blue-soft)}
+.mg .d{cursor:pointer;transition:background .15s}
+.mg .d:hover{background:#FAFBFF}
+.mg .d .dn{font-weight:700;font-size:13px}
+.mg .d.out{color:#C4C9D2;background:#FCFCFD}
+.mg .d.we{background:#FBFBFC}.mg .d.we .dn{color:var(--ink3)}
+.mg .d.today{box-shadow:inset 0 0 0 2px var(--blue)}.mg .d.today .dn{color:var(--blue)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--ink3)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.why{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px;line-height:1.75}
+.why div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.why>div>b:first-child{display:block;margin-bottom:4px}
+@media (max-width:760px){.days{grid-template-columns:1fr}.day{min-height:0}.mg{grid-template-columns:58px repeat(7,1fr)}.mg>div{min-height:60px;padding:5px}.mg .ev{display:none}.why{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note"><b>A+C 시안</b> — 실제 앱의 [일정] 탭에 들어갈 모습이에요. <b>주간 · 월간</b>을 눌러 바꿔 보고, 월간에서 <b>W 칸이나 날짜를 누르면</b> 그 주의 주간 보기로 넘어가요. (예시 데이터)</div>
+
+  <div class="top"><b><span>coway</span>Smart Coway</b>
+    <div class="seg"><button>브리핑</button><button class="on">일정</button><button>보관함</button><button>설정</button></div></div>
+
+  <div class="bar">
+    <h2 id="title"></h2>
+    <div class="right">
+      <div class="seg" id="view"><button data-v="week" class="on">주간</button><button data-v="month">월간</button></div>
+      <div class="nv"><button id="prev"></button><button id="now">오늘</button><button id="next"></button></div>
+    </div>
+  </div>
+
+  <section id="vWeek">
+    <div class="chips" id="chips"></div>
+    <div class="days" id="days"></div>
+  </section>
+  <section id="vMonth" hidden>
+    <div class="card month"><div class="mg" id="mg"></div>
+      <div class="legend"><span><i style="background:var(--amber-soft);border:1px solid var(--amber-line)"></i>월 주차 업무 (그 주 월요일에 표시)</span><span><i style="background:var(--soft)"></i>요일 업무</span><span><i style="background:var(--blue-soft)"></i>개인일정</span><span><i style="background:var(--blue)"></i>이번 주</span></div></div>
+  </section>
+
+  <div class="why">
+    <div><b style="color:#15803D">이렇게 쓰면 좋아요</b>매일은 <b>주간</b>으로 이번 주 할 일만, 월초·S&OP 준비 때는 <b>월간</b>으로 W45~W49 흐름을 한 번에. 주간 보기 제목의 W와 월 주차가 항상 함께 보여서 공급계획 W와 바로 맞춰 볼 수 있어요.</div>
+    <div><b style="color:#B45309">조정한 점</b>C 시안의 미니 달력은 월간 보기와 겹쳐서 뺐어요. 대신 주간에서는 <b>‹ W47 · W49 ›</b> 버튼으로, 월간에서는 <b>‹ 10월 · 12월 ›</b> 버튼으로 이동해요. 휴대폰에서는 월간이 날짜·W만 보이는 작은 달력으로 바뀌어요.</div>
+  </div>
+</div>
+
+<script>
+var DOW='일월화수목금토', TODAY=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+function $(id){return document.getElementById(id);}
+function P(s){var p=s.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]));}
+function S(d){return d.toISOString().slice(0,10);}
+function add(s,n){var d=P(s);d.setUTCDate(d.getUTCDate()+n);return S(d);}
+function dow(s){return P(s).getUTCDay();}
+function mon(s){return add(s,-((dow(s)+6)%7));}
+function iso(s){var t=P(add(mon(s),3)),y=t.getUTCFullYear();return 1+Math.floor((t-Date.UTC(y,0,1))/864e5/7);}
+function W(s){return 'W'+('0'+iso(s)).slice(-2);}
+function mw(s){var t=P(add(mon(s),3));return{m:t.getUTCMonth()+1,w:Math.ceil(t.getUTCDate()/7)};}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+var MT={1:['월간 비용 결재 기안','유관부서 자료 공유','분기 기안 작성'],2:['협력사 미팅','월간 보고 자료'],3:['법인 S&OP','자료 취합'],4:['월 마감 확인','다음 달 회의 메일']};
+var DT={1:['주간 계획 수립'],2:['지표 공유'],3:['수요 점검 회의'],4:['데이터 전송'],5:['내부 미팅']};
+var PE={};PE[TODAY]=['16:00 협력사 회신 확인'];PE[add(TODAY,1)]=['출하 계획 공유'];PE[add(TODAY,-6)]=['포장 사양 확인'];PE[add(TODAY,8)]=['분기 운임 검토'];PE[add(TODAY,-15)]=['법인 재고 점검'];
+function mt(s){var w=mw(s).w;return MT[w>4?4:w]||[];}
+
+var view='week', wk=mon(TODAY), pick=TODAY, mo=TODAY.slice(0,7)+'-01';
+function render(){
+  $('vWeek').hidden=view!=='week';$('vMonth').hidden=view!=='month';
+  [].forEach.call($('view').children,function(b){b.classList.toggle('on',b.dataset.v===view);});
+  if(view==='week'){
+    var M=mw(wk),cur=wk===mon(TODAY);
+    $('title').innerHTML='<span class="wk'+(cur?'':' soft')+'">'+W(wk)+'</span>'+(cur?'이번 주':wk.slice(5).replace('-','/')+' 주')+'<small>'+M.m+'월 '+M.w+'주차'+(M.w>4?' (4주차 업무 적용)':'')+' · '+wk.slice(5).replace('-','/')+' ~ '+add(wk,4).slice(5).replace('-','/')+'</small>';
+    $('prev').textContent='‹ '+W(add(wk,-7));$('next').textContent=W(add(wk,7))+' ›';
+    $('chips').innerHTML=mt(wk).length?'<span>'+M.m+'월 '+M.w+'주차 업무</span>'+mt(wk).map(function(x){return'<span class="chip">'+esc(x)+'</span>';}).join(''):'';
+    var h='';for(var i=0;i<5;i++){var d=add(wk,i),dw=dow(d);
+      h+='<div class="card day'+(d===TODAY?' today':'')+(d===pick&&d!==TODAY?' pick':'')+'"><div class="dh"><b>'+P(d).getUTCDate()+' '+DOW[dw]+'</b><span>'+(d===TODAY?'오늘':d.slice(5).replace('-','/'))+'</span></div>'+
+        (PE[d]||[]).map(function(x){return'<span class="ev p">'+esc(x)+'</span>';}).join('')+(DT[dw]||[]).map(function(x){return'<span class="ev r">'+esc(x)+'</span>';}).join('')+'</div>';}
+    $('days').innerHTML=h;
+  }else{
+    var f=P(mo),fm=f.getUTCMonth();
+    $('title').innerHTML=f.getUTCFullYear()+'년 '+(fm+1)+'월<small>'+W(mo)+' ~ '+W(add(S(new Date(Date.UTC(f.getUTCFullYear(),fm+1,0))),0))+'</small>';
+    var pm=new Date(Date.UTC(f.getUTCFullYear(),fm-1,1)),nm=new Date(Date.UTC(f.getUTCFullYear(),fm+1,1));
+    $('prev').textContent='‹ '+(pm.getUTCMonth()+1)+'월';$('next').textContent=(nm.getUTCMonth()+1)+'월 ›';
+    var h='<div class="h">주차</div>'+'월화수목금토일'.split('').map(function(d){return'<div class="h">'+d+'</div>';}).join(''),s=mon(mo);
+    for(var r=0;r<6;r++){
+      if(r>0&&P(s)>f&&P(s).getUTCMonth()!==fm)break;
+      var M=mw(s),cur=s===mon(TODAY),n=mt(s).length;
+      h+='<div class="wc'+(cur?' now':'')+'" data-w="'+s+'"><span class="wk'+(cur?'':' soft')+'">'+W(s)+'</span><small>'+M.m+'월 '+M.w+'주차</small>'+(n?'<span class="cnt">업무 '+n+'</span>':'')+'<span class="go">주간 보기 ›</span></div>';
+      for(var i=0;i<7;i++){var d=add(s,i),dw=dow(d),inM=P(d).getUTCMonth()===fm,ev='';
+        if(i===0&&inM)ev+=mt(s).slice(0,2).map(function(x){return'<span class="ev m">'+esc(x)+'</span>';}).join('');
+        if(inM)(DT[dw]||[]).forEach(function(x){ev+='<span class="ev r">'+esc(x)+'</span>';});
+        (PE[d]||[]).forEach(function(x){ev+='<span class="ev p">'+esc(x)+'</span>';});
+        h+='<div class="d'+(inM?'':' out')+(dw===0||dw===6?' we':'')+(d===TODAY?' today':'')+'" data-d="'+d+'"><span class="dn">'+P(d).getUTCDate()+'</span>'+ev+'</div>';}
+      s=add(s,7);
+    }
+    $('mg').innerHTML=h;
+  }
+}
+$('view').onclick=function(e){var b=e.target.closest('button');if(!b)return;view=b.dataset.v;if(view==='month')mo=add(wk,3).slice(0,7)+'-01';render();};
+$('prev').onclick=function(){if(view==='week')wk=add(wk,-7);else{var f=P(mo);mo=S(new Date(Date.UTC(f.getUTCFullYear(),f.getUTCMonth()-1,1)));}render();};
+$('next').onclick=function(){if(view==='week')wk=add(wk,7);else{var f=P(mo);mo=S(new Date(Date.UTC(f.getUTCFullYear(),f.getUTCMonth()+1,1)));}render();};
+$('now').onclick=function(){wk=mon(TODAY);pick=TODAY;mo=TODAY.slice(0,7)+'-01';render();};
+$('mg').onclick=function(e){var w=e.target.closest('[data-w]'),d=e.target.closest('[data-d]');
+  if(w){wk=w.dataset.w;pick='';view='week';render();}
+  else if(d){pick=d.dataset.d;wk=mon(pick);view='week';render();}};
+render();
+</script>
+</body>
+</html>

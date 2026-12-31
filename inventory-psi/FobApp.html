@@ -1,0 +1,653 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var F = { loaded: false, savedId: '', busy: false, registered: false, reqReady: false, subReady: false, subAttach: null };
+  var COUNTRIES = {
+    TH: ['태국', '700002'], ID: ['인니', '701412'], VN: ['베트남', '701437'],
+    USB: ['미국', '미국 방판'], USC: ['미국', '미국 시판'], USN: ['미국', '네코아'],
+    MY: ['말련', '700010']
+  };
+  var SUBREC = {
+    TH: { to: 'msm527@coway.com, taehyun@coway.co.th', lang: 'ko', label: '태국' },
+    ID: { to: 'nyj1074@coway.com, syahrul.karim@coway.id, scm@coway.id', lang: 'en', label: '인니' },
+    VN: { to: '', lang: 'ko', label: '베트남' },
+    USB: { to: '', lang: 'ko', label: '미국 방판' }, USC: { to: '', lang: 'ko', label: '미국 시판' }, USN: { to: '', lang: 'ko', label: '네코아' },
+    MY: { to: '', lang: 'ko', label: '말련' }
+  };
+  // 국가별 FOB 요율(판관비 sga·대당영업이익 margin). 말련은 영업이익 12.5% → ÷0.718, 그 외 8% → ÷0.763.
+  var FOB_RATE = {
+    TH: { sga: 0.157, margin: 0.08 }, ID: { sga: 0.157, margin: 0.08 }, VN: { sga: 0.157, margin: 0.08 },
+    USB: { sga: 0.157, margin: 0.08 }, USC: { sga: 0.157, margin: 0.08 }, USN: { sga: 0.157, margin: 0.08 },
+    MY: { sga: 0.157, margin: 0.125 }
+  };
+  function fobRate(c) { return FOB_RATE[c] || { sga: 0.157, margin: 0.08 }; }
+  function fobDiv(c) { var r = fobRate(c); return Math.round((1 - r.sga - r.margin) * 1000) / 1000; }
+  function pctTxt(v) { return (Math.round(v * 1000) / 10) + '%'; }   // 0.125 → '12.5%'
+  /** 산출대상 국가들의 FOB 공식 설명 — 예: "태국·인니·베트남 ÷0.763(판관비15.7%+영업이익8%), 말련 ÷0.718(…12.5%)" */
+  function fobFormulaText(items) {
+    var seen = {}, by = {};
+    items.forEach(function (x) {
+      var r = fobRate(x.country), key = r.sga + '|' + r.margin;
+      (by[key] = by[key] || { names: [], r: r }).names.push((COUNTRIES[x.country] || [''])[0] || x.country);
+      seen[key] = 1;
+    });
+    return Object.keys(by).map(function (k) {
+      var g = by[k], nm = uniq(g.names).join('·');
+      return nm + ' ÷' + (1 - g.r.sga - g.r.margin).toFixed(3) + '(판관비' + pctTxt(g.r.sga) + '+대당영업이익' + pctTxt(g.r.margin) + ')';
+    }).join(', ');
+  }
+  var NAMES = ['country', 'modelCode', 'model', 'code', 'name', 'english', 'type', 'cost'];
+
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function validEmail(s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s || '').trim()); }
+  function money(n) { return (Math.round(n * 100 + 1e-9) / 100).toFixed(2); }
+  function round(n) { return Math.round(n * 100 + 1e-9) / 100; }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });
+  }
+  function inform(t) { $('fobStatusText').textContent = t; }
+  function loadXlsx() {
+    if (window.XLSX && window.XLSX.__styled) return Promise.resolve();
+    var urls = [
+      'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',
+      'https://cdn.jsdelivr.net/npm/xlsx-js-style/dist/xlsx.bundle.js'
+    ];
+    return new Promise(function (ok, no) {
+      var i = 0;
+      (function tryNext() {
+        if (i >= urls.length) { no(new Error('엑셀 스타일 라이브러리 로드 실패 — 사내망 차단 여부 확인')); return; }
+        var s = document.createElement('script'); s.src = urls[i++];
+        s.onload = function () { if (window.XLSX) window.XLSX.__styled = true; ok(); };
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+      })();
+    });
+  }
+  function numbers(cost, fx, country) { var rt = fobRate(country), usd = round(cost / fx), fob = round(usd / (1 - rt.sga - rt.margin)); return { usd: usd, fob: fob, oh: round(fob * rt.sga), margin: round(fob * rt.margin), sga: rt.sga, mrate: rt.margin }; }
+  function fxVal() { return Number($('fobFx').value); }
+
+  /* 상단 탭 전환 — FOB 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-fob').hidden = tab !== 'fob';
+    if ($('fobCtl')) $('fobCtl').hidden = tab !== 'fob';
+    if (tab === 'fob' && !F.loaded) { F.loaded = true; fobInit(); }
+  });
+
+  function fobInit() {
+    addRow();
+    loadHistory();
+    rpc('fobWhoAmI').then(function (email) {
+      if ($('fobSender')) $('fobSender').textContent = '메일 발신 계정: ' + (email || '(로그인 계정 확인 필요)');
+    }).catch(function () {});
+  }
+
+  /* 품목 행 */
+  function addRow() {
+    if ($('fobItems').rows.length >= 500) { inform('한 번에 최대 500개 품목까지 산출할 수 있어요.'); return; }
+    var tr = document.createElement('tr');
+    var prev = $('fobItems').lastElementChild;
+    var prevC = prev ? prev.querySelector('select').value : 'TH';
+    tr.innerHTML =
+      '<td><select aria-label="국가"><option value="TH">태국</option><option value="ID">인니</option><option value="VN">베트남</option><option value="USB">미국(방판)</option><option value="USC">미국(시판)</option><option value="USN">미국(네코아)</option><option value="MY">말련</option></select></td>' +
+      '<td class="mcode"><input aria-label="제품코드" maxlength="300"></td>' +
+      '<td class="mname"><input aria-label="제품명" maxlength="300"></td>' +
+      '<td><input aria-label="자재코드" maxlength="300"></td>' +
+      '<td class="mname"><input aria-label="자재명" maxlength="300"></td>' +
+      '<td class="mname"><input aria-label="영문 자재명" maxlength="300"></td>' +
+      '<td><select aria-label="구분"><option>AS자재</option><option>본품</option></select></td>' +
+      '<td><input aria-label="원가(KRW)" type="number" min="0" max="1000000000000" step="any"></td>' +
+      '<td class="usd mc">—</td><td class="usd fob">—</td>' +
+      '<td><button class="fobbtn del" type="button" aria-label="품목 삭제">삭제</button></td>';
+    tr.querySelector('select').value = prevC;
+    tr.addEventListener('input', function () { refresh(); });
+    tr.querySelector('button').onclick = function () { tr.remove(); if (!$('fobItems').rows.length) addRow(); refresh(); };
+    $('fobItems').appendChild(tr);
+    refresh();
+  }
+
+  function refresh(reset) {
+    if (reset !== false) { /* 입력 변경 시 등록 대상 산출ID 초기화 */ }
+    if (reset === true) { F.savedId = ''; $('fobBody').value = ''; }
+    var fx = fxVal();
+    [].forEach.call($('fobItems').rows, function (tr) {
+      var cost = tr.querySelector('input[type=number]');
+      var ok = cost.value !== '' && cost.validity.valid && fx > 0;
+      var r = ok ? numbers(Number(cost.value), fx, tr.querySelector('select').value) : null;
+      tr.querySelector('.mc').textContent = r ? money(r.usd) : '—';
+      tr.querySelector('.fob').textContent = r ? money(r.fob) : '—';
+    });
+    $('fobCount').textContent = $('fobItems').rows.length + ' 품목';
+    $('fobRegister').disabled = !F.savedId || F.busy;
+    if ($('fobSubGen')) $('fobSubGen').disabled = F.busy || !F.registered;
+    if ($('fobReqSend')) $('fobReqSend').disabled = F.busy || !F.reqReady || !validEmail($('fobReqEmail') && $('fobReqEmail').value);
+    if ($('fobSubSend')) $('fobSubSend').disabled = F.busy || !F.subReady;
+    if ($('fobSubPreview')) $('fobSubPreview').disabled = F.busy || !F.subReady;
+  }
+  /* 입력이 바뀌면 저장본과 달라지므로 등록 비활성화 + 산출ID 초기화 */
+  function invalidate() {
+    F.savedId = ''; F.registered = false; F.reqReady = false; F.subReady = false; F.subAttach = null;
+    $('fobRegister').disabled = true;
+    if ($('fobSubGen')) $('fobSubGen').disabled = true;
+    if ($('fobReqSend')) $('fobReqSend').disabled = true;
+    if ($('fobSubSend')) $('fobSubSend').disabled = true;
+    if ($('fobSubPreview')) $('fobSubPreview').disabled = true;
+    if ($('fobSubAttach')) $('fobSubAttach').textContent = '첨부: 아직 생성 전';
+  }
+  $('fobItems') && $('fobItems').addEventListener('input', function () { if (F.savedId || F.registered || F.reqReady || F.subReady) invalidate(); });
+  $('fobFx') && $('fobFx').addEventListener('input', function () { invalidate(); refresh(); });
+
+  function batch(requireNames) {
+    var fx = fxVal();
+    if (!isFinite(fx) || fx <= 0 || fx > 100000) throw new Error('적용 환율(KRW/USD)을 확인해 주세요.');
+    var items = [].map.call($('fobItems').rows, function (tr) {
+      var vals = [].map.call(tr.querySelectorAll('input,select'), function (i) { return i.value.trim(); });
+      var o = {}; NAMES.forEach(function (n, i) { o[n] = vals[i]; });
+      if (o.cost === '' || Number(o.cost) < 0 || Number(o.cost) > 1e12 || (requireNames && (!o.code || !o.name)))
+        throw new Error('품목별 자재코드·자재명·원가(KRW)를 확인해 주세요.');
+      o.cost = Number(o.cost);
+      return o;
+    });
+    return { fx: fx, items: items };
+  }
+
+  function run(action) {
+    if (F.busy) return;
+    F.busy = true;
+    var controls = [].slice.call($('panel-fob').querySelectorAll('button,input,select,textarea')).concat([$('fobFx')]);
+    controls.forEach(function (e) { if (e) e.disabled = true; });
+    Promise.resolve().then(action).catch(function (e) { inform(e.message || String(e)); }).then(function () {
+      F.busy = false; controls.forEach(function (e) { if (e) e.disabled = false; }); refresh(false);
+    });
+  }
+
+  /* 버튼 */
+  $('fobAdd').onclick = addRow;
+  $('fobHistReload') && ($('fobHistReload').onclick = loadHistory);
+  $('fobRecords') && $('fobRecords').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr'); if (!tr || !tr.dataset.id) return;
+    resumeBatch(tr.dataset.id);
+  });
+  var FOBCNM = { TH: '태국', ID: '인니', VN: '베트남', USB: '미국(방판)', USC: '미국(시판)', USN: '미국(네코아)', MY: '말련' };
+  /* 자재마스터에 이미 있는 (국가+자재코드) 행의 자재코드 칸을 빨간 테두리로 표시 */
+  function fobMarkDupes(dups) {
+    var set = {}; (dups || []).forEach(function (d) { set[d.country + '|' + String(d.code).trim()] = 1; });
+    [].forEach.call($('fobItems').rows, function (tr) {
+      var el = tr.querySelectorAll('input,select'), codeInput = el[3];
+      var dup = codeInput && set[el[0].value.trim() + '|' + (codeInput.value || '').trim()];
+      if (!codeInput) return;
+      codeInput.style.outline = dup ? '2px solid #d93025' : '';
+      codeInput.title = dup ? '이미 자재마스터에 등록된 부품(국가+코드 동일) — FOB 생성 불가' : '';
+    });
+  }
+  $('fobSave').onclick = function () {
+    run(function () {
+      var b = batch(true), id = uuid();
+      inform('자재마스터 중복 확인 중…');
+      return rpc('fobCheckDupes', b.items).then(function (dups) {
+        fobMarkDupes(dups);
+        if (dups && dups.length) {
+          inform('⚠ 이미 자재마스터에 등록된 부품이에요(국가+코드 동일) — FOB 생성/저장 불가: ' +
+            dups.map(function (d) { return '[' + (FOBCNM[d.country] || d.country) + '] ' + d.code + (d.name ? (' ' + d.name) : ''); }).join(', ') +
+            '. 빨간색으로 표시된 행을 빼고 다시 저장해 주세요.');
+          return;
+        }
+        inform('산출 이력 저장 중…');
+        return rpc('saveFob', { id: id, fx: b.fx, items: b.items }).then(function (n) {
+          F.savedId = id;
+          inform('산출 이력 ' + n + '건 저장 완료 · 이제 [통합 자재마스터 등록]을 눌러 반영할 수 있어요.');
+          return loadHistory();
+        });
+      });
+    });
+  };
+  $('fobRegister').onclick = function () {
+    if (!F.savedId) { inform('먼저 [산출 이력 저장]을 해주세요.'); return; }
+    if (!window.confirm('방금 저장한 산출 결과를 통합 자재마스터(국가별 탭)에 등록할까요?\nFOB(USD)가 각 자재의 단가(USD)로 기록됩니다.')) return;
+    run(function () {
+      inform('통합 자재마스터 등록 중…');
+      return rpc('registerFobMaster', F.savedId).then(function (n) {
+        F.registered = true;
+        inform('통합 자재마스터 등록 완료 · ' + n + '건 반영(갱신/추가, 신규는 [품목] 목록에도 자동 추가). 이제 ② 법인 통보 메일을 작성할 수 있어요.');
+        return loadHistory();
+      });
+    });
+  };
+  /* ── SAP 자재마스터 업로드 (탭구분 .XLS, cp949) → 통합 자재마스터 보강 ── */
+  function sapParse(buf) {
+    var text;
+    try { text = new TextDecoder('euc-kr').decode(buf); }
+    catch (e) { text = new TextDecoder('utf-8').decode(buf); }
+    text = text.replace(/^﻿/, '');
+    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
+    if (lines.length < 2) throw new Error('데이터 행이 없어요. SAP 탭구분 다운로드(.XLS)가 맞는지 확인하세요.');
+    var head = lines[0].split('\t').map(function (h) { return String(h).trim(); });
+    var ci = {}; head.forEach(function (h, i) { if (ci[h] == null) ci[h] = i; });
+    if (ci['자재번호'] == null) throw new Error('헤더에 "자재번호" 열이 없어요. SAP 자재마스터 다운로드가 맞는지 확인하세요.');
+    function c(r, name) { var i = ci[name]; return i == null ? '' : String(r[i] == null ? '' : r[i]).trim(); }
+    var rows = [], seen = {};
+    for (var k = 1; k < lines.length; k++) {
+      var r = lines[k].split('\t');
+      var code = c(r, '자재번호').replace(/\s/g, '').replace(/^0+/, '');
+      if (!code || !/^\d+$/.test(code) || seen[code]) continue;
+      seen[code] = 1;
+      var spec = c(r, '상세규격'), unit = c(r, '단위'), plant = c(r, '플랜트'), mtype = c(r, '자재유형'), created = c(r, '생성일');
+      var note = [spec, unit && ('단위:' + unit), plant && ('플랜트:' + plant), mtype && ('유형:' + mtype), created && ('SAP생성:' + created)].filter(Boolean).join(' · ').slice(0, 280);
+      rows.push({
+        code: code, kor: c(r, '자재내역'), eng: c(r, '영문자재내역'),
+        big: c(r, 'SG 대분류 내역'), mid: c(r, 'SG 중분류 내역'), small: c(r, 'SG 소분류 내역'),
+        maker: c(r, '구매처명'), status: c(r, '플랜트간 자재상태'), note: note
+      });
+    }
+    if (!rows.length) throw new Error('유효한 자재코드 행을 찾지 못했어요.');
+    return rows;
+  }
+  $('fobSapRead') && ($('fobSapRead').onclick = function () {
+    var f = $('fobSapFile').files && $('fobSapFile').files[0];
+    if (!f) { $('fobSapMsg').textContent = 'SAP 파일을 먼저 선택하세요.'; return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var rows = sapParse(fr.result);
+        F.sapRows = rows;
+        $('fobSapApply').disabled = false;
+        $('fobSapMsg').textContent = 'SAP ' + rows.length + '개 자재코드 인식 — [자재마스터 반영]을 누르면 선택한 국가 기준으로 보강돼요.';
+        $('fobSapPrev').textContent = rows.slice(0, 5).map(function (x) { return x.code + '  ' + (x.eng || x.kor || ''); }).join('\n') + (rows.length > 5 ? ('\n… 외 ' + (rows.length - 5) + '건') : '');
+      } catch (e) {
+        F.sapRows = null; $('fobSapApply').disabled = true;
+        $('fobSapMsg').textContent = '읽기 실패: ' + (e.message || e); $('fobSapPrev').textContent = '';
+      }
+    };
+    fr.onerror = function () { $('fobSapMsg').textContent = '파일을 읽지 못했어요.'; };
+    fr.readAsArrayBuffer(f);
+  });
+  $('fobSapApply') && ($('fobSapApply').onclick = function () {
+    if (!F.sapRows || !F.sapRows.length) { $('fobSapMsg').textContent = '먼저 [파일 읽기]를 하세요.'; return; }
+    var sel = $('fobSapCountry'), country = sel.value, cnm = (sel.options[sel.selectedIndex] || {}).text || country;
+    if (!window.confirm('SAP ' + F.sapRows.length + '건을 [' + cnm + '] 기준으로 통합 자재마스터에 반영할까요?\n매칭되는 자재코드의 품명(ENG)·분류·생산처·상태·규격이 최신 SAP 값으로 덮어써지고, 없는 코드는 새로 추가돼요.')) return;
+    run(function () {
+      inform('SAP 자재마스터 반영 중…');
+      return rpc('importSapMaster', country, F.sapRows).then(function (res) {
+        var m = 'SAP 반영 완료 · 갱신 ' + res.updated + '건 / 신규추가 ' + res.added + '건 (국가: ' + cnm + ', 총 ' + res.total + '건 중)';
+        inform(m); $('fobSapMsg').textContent = m;
+      });
+    });
+  });
+  function S() { var o = {}; for (var i = 0; i < arguments.length; i++) { var a = arguments[i]; if (a) for (var k in a) o[k] = a[k]; } return o; }
+  $('fobExcel').onclick = function () {
+    run(function () {
+      var b = batch(false);
+      return loadXlsx().then(function () {
+        var FX = b.fx;
+        var ed = { style: 'thin', color: { rgb: '7F7F7F' } };
+        var B = { top: ed, bottom: ed, left: ed, right: ed };
+        var hFill = { patternType: 'solid', fgColor: { rgb: 'DCE6F1' } };   // 하늘색 헤더
+        var yFill = { patternType: 'solid', fgColor: { rgb: 'FFFF00' } };   // FOB 노랑
+        var xFill = { patternType: 'solid', fgColor: { rgb: 'FDE9D9' } };   // 환율 강조
+        var sHead = { font: { bold: true }, fill: hFill, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: B };
+        var sTxtL = { border: B, alignment: { horizontal: 'left', vertical: 'center', wrapText: true } };
+        var sTxtC = { border: B, alignment: { horizontal: 'center', vertical: 'center' } };
+        var sNum = { border: B, alignment: { horizontal: 'right', vertical: 'center' } };
+        var sPct = { border: B, alignment: { horizontal: 'center', vertical: 'center' } };
+        var sFob = { border: B, fill: yFill, font: { bold: true }, alignment: { horizontal: 'right', vertical: 'center' } };
+        var FUSD = '"$"#,##0.00', FKRW = '#,##0', FPCT = '0.00%', FX2 = '#,##0.00';
+
+        // 범례(국가별 요율)는 산출대상 국가만 동적으로 — 말련(12.5%) 등이 그대로 보이게
+        var legend = [], lseen = {};
+        b.items.forEach(function (x) {
+          if (lseen[x.country]) return; lseen[x.country] = 1;
+          var cc = COUNTRIES[x.country] || ['', ''], rt = fobRate(x.country);
+          legend.push([cc[1], cc[0], rt.sga, rt.margin]);
+        });
+        if (!legend.length) legend = [['700002', '태국', 0.157, 0.08]];
+
+        var aoa = [];
+        aoa.push(['법인 FOB Calculator']);                                         // r0
+        aoa.push(['법인코드', '국가', '판관비', '대당영업이익']);                    // r1 범례 헤더
+        legend.forEach(function (L) { aoa.push(L); });                             // r2 ..
+        var legEnd = 1 + legend.length;                                            // 마지막 범례행(0-based)
+        aoa.push([]);
+        var noteRow = aoa.length; aoa.push(['※ AS자재는 태국/인니향 공용']);
+        var fxRow = aoa.length;   aoa.push(['', '', '', '', '', '', '', '', "('27년 사업계획 환율)"]);
+        var h1 = aoa.length;      aoa.push(['법인코드', '법인', '제품코드', '제품명', 'Code', '자재명', '영문 자재명', 'M.C.KRW', FX, '판관비', '', '대당영업이익', '', 'FOB']);
+        var h2 = aoa.length;      aoa.push(['', '', '', '', '', '', '', '', 'M.C USD', 'USD', '%', 'USD', '%', 'USD']);
+        var d0 = aoa.length;                                                       // 데이터 시작(0-based)
+        b.items.forEach(function (x) {
+          var cc = COUNTRIES[x.country] || ['', ''], v = numbers(x.cost, FX, x.country);
+          aoa.push([cc[1], cc[0], x.modelCode, x.model, x.code, x.name, x.english, x.cost, v.usd, v.oh, v.sga, v.margin, v.mrate, v.fob]);
+        });
+
+        var ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [{ wch: 9 }, { wch: 7 }, { wch: 14 }, { wch: 22 }, { wch: 11 }, { wch: 26 }, { wch: 22 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 12 }, { wch: 8 }, { wch: 10 }];
+        ws['!merges'] = [
+          { s: { r: h1, c: 0 }, e: { r: h2, c: 0 } }, { s: { r: h1, c: 1 }, e: { r: h2, c: 1 } },
+          { s: { r: h1, c: 2 }, e: { r: h2, c: 2 } }, { s: { r: h1, c: 3 }, e: { r: h2, c: 3 } },
+          { s: { r: h1, c: 4 }, e: { r: h2, c: 4 } }, { s: { r: h1, c: 5 }, e: { r: h2, c: 5 } },
+          { s: { r: h1, c: 6 }, e: { r: h2, c: 6 } }, { s: { r: h1, c: 7 }, e: { r: h2, c: 7 } },
+          { s: { r: h1, c: 9 }, e: { r: h1, c: 10 } },   // 판관비
+          { s: { r: h1, c: 11 }, e: { r: h1, c: 12 } }   // 대당영업이익
+        ];
+        function cell(r, c) { var ref = XLSX.utils.encode_cell({ r: r, c: c }); if (!ws[ref]) ws[ref] = { t: 's', v: '' }; return ws[ref]; }
+        function put(r, c, s, z) { var cc = cell(r, c); cc.s = z ? S(s, { numFmt: z }) : s; if (z) cc.z = z; }
+
+        // 타이틀·메모
+        put(0, 0, { font: { bold: true, sz: 12 } });
+        put(noteRow, 0, { font: { sz: 9, color: { rgb: '808080' } } });
+        put(fxRow, 8, { font: { sz: 9, color: { rgb: 'C00000' } }, alignment: { horizontal: 'center' } });
+        // 범례 헤더/데이터
+        for (var c = 0; c < 4; c++) put(1, c, sHead);
+        for (var r = 2; r <= legEnd; r++) { put(r, 0, sTxtC); put(r, 1, sTxtC); put(r, 2, sPct, FPCT); put(r, 3, sPct, FPCT); }
+        // 메인 헤더
+        for (var c = 0; c < 14; c++) { put(h1, c, sHead); put(h2, c, sHead); }
+        put(h1, 8, S(sHead, { fill: xFill, font: { bold: true, color: { rgb: 'C00000' } } }), FX2); // 환율 강조
+        // 데이터
+        for (var i = 0; i < b.items.length; i++) {
+          var rr = d0 + i;
+          put(rr, 0, sTxtC); put(rr, 1, sTxtC); put(rr, 2, sTxtC); put(rr, 3, sTxtL);
+          put(rr, 4, sTxtC); put(rr, 5, sTxtL); put(rr, 6, sTxtL);
+          put(rr, 7, sNum, FKRW); put(rr, 8, sNum, FUSD); put(rr, 9, sNum, FUSD);
+          put(rr, 10, sPct, FPCT); put(rr, 11, sNum, FUSD); put(rr, 12, sPct, FPCT);
+          put(rr, 13, sFob, FUSD);
+        }
+
+        // 확정FOB 시트(말련 양식) — 법인·제품·자재·구매단가(KRW)·FOB 요약. 상태/구매처는 입력에 없어 비움.
+        var confHead = ['법인', '제품코드', '제품명', '자재코드', '자재명', '영문명', '상태', '구매처/담당자', '구매단가', 'FOB', '비고'];
+        var confAoa = [['※ 확정FOB'], confHead];
+        b.items.forEach(function (x) {
+          var cc = COUNTRIES[x.country] || ['', ''], v = numbers(x.cost, FX, x.country);
+          confAoa.push([(cc[0] || '') + '법인', x.modelCode, x.model, x.code, x.name, x.english, '', '', x.cost, v.fob, '']);
+        });
+        var cws = XLSX.utils.aoa_to_sheet(confAoa);
+        cws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 11 }, { wch: 30 }, { wch: 24 }, { wch: 7 }, { wch: 14 }, { wch: 11 }, { wch: 9 }, { wch: 12 }];
+        for (var cc2 = 0; cc2 < confHead.length; cc2++) {
+          var cref = XLSX.utils.encode_cell({ r: 1, c: cc2 });
+          if (cws[cref]) cws[cref].s = sHead;
+          for (var ri = 0; ri < b.items.length; ri++) {
+            var dref = XLSX.utils.encode_cell({ r: 2 + ri, c: cc2 });
+            if (!cws[dref]) continue;
+            if (cc2 === 8) { cws[dref].s = sNum; cws[dref].z = FKRW; }
+            else if (cc2 === 9) { cws[dref].s = sFob; cws[dref].z = FUSD; }
+            else cws[dref].s = (cc2 >= 4 && cc2 <= 5) ? sTxtL : sTxtC;
+          }
+        }
+
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, cws, '확정FOB');
+        XLSX.utils.book_append_sheet(wb, ws, 'FOB계산');
+        var b64 = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+        var bin = atob(b64), arr = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+        var blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = 'FOB산출_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        inform('엑셀 다운로드 완료.');
+      });
+    });
+  };
+
+  /* 기안 본문 */
+  $('fobDraft').onclick = function () {
+    try {
+      var b = batch(false), fx = b.fx;
+      var group = uniq(b.items.map(function (x) { return (COUNTRIES[x.country] || [''])[0]; })).join('/');
+      var scope = uniq(b.items.map(function (x) { return x.type; })).join(' 및 ');
+      var models = uniq(b.items.map(function (x) { return x.model; }).filter(Boolean)).join(', ');
+      var reason = ($('fobReason').value || '').trim();
+      var cols = ['국가', '자재코드', '자재명', '영문명', '원가(KRW)', '원가(USD)', '판관비(USD)', '영업이익(USD)', 'FOB(USD)'];
+      var head = '| ' + cols.join(' | ') + ' |';
+      var sep = '|' + cols.map(function () { return ' --- '; }).join('|') + '|';
+      var rows = b.items.map(function (x) {
+        var v = numbers(x.cost, fx, x.country);
+        return '| ' + [(COUNTRIES[x.country] || [''])[0], x.code, x.name, x.english, Number(x.cost).toLocaleString('ko-KR'), money(v.usd), money(v.oh), money(v.margin), money(v.fob)].join(' | ') + ' |';
+      });
+      var lines = [head, sep].concat(rows).join('\n');
+      var sumFob = b.items.reduce(function (a, x) { return a + numbers(x.cost, fx, x.country).fob; }, 0);
+      var body =
+        '1. 제목: ' + group + ' ' + scope + ' FOB 단가 산출의 건\n\n' +
+        '2. 진행 배경\n' + (reason || '- ') + '\n\n' +
+        '3. 산출 기준\n' +
+        '  - 적용 환율: ' + fx.toLocaleString('ko-KR') + ' KRW/USD\n' +
+        '  - FOB(USD) = 원가(USD) ÷ (1 − 판관비 − 대당영업이익) · ' + fobFormulaText(b.items) + '\n' +
+        '  - 대상: ' + group + ' / ' + scope + (models ? ' / 모델 ' + models : '') + ' / 품목 ' + b.items.length + '건\n\n' +
+        '4. 산출 내역\n' +
+        lines + '\n\n' +
+        '5. 합계: FOB(USD) 총합 ' + money(sumFob) + ' (품목 ' + b.items.length + '건)\n\n' +
+        '※ 상세 산출 근거는 첨부 엑셀 참조.';
+      $('fobBody').value = body;
+
+      /* HTML 버전 (기안 편집기에 '진짜 표'로 붙여넣기 위함) */
+      var bd = '1px solid #333';
+      var thHtml = cols.map(function (c) { return '<th style="border:' + bd + ';padding:4px 8px;background:#f0f0f0;text-align:center;white-space:nowrap;">' + esc(c) + '</th>'; }).join('');
+      var trHtml = b.items.map(function (x) {
+        var v = numbers(x.cost, fx, x.country);
+        var cells = [(COUNTRIES[x.country] || [''])[0], x.code, x.name, x.english, Number(x.cost).toLocaleString('ko-KR'), money(v.usd), money(v.oh), money(v.margin), money(v.fob)];
+        return '<tr>' + cells.map(function (c, i) { return '<td style="border:' + bd + ';padding:4px 8px;text-align:' + (i >= 4 ? 'right' : 'left') + ';white-space:nowrap;">' + esc(String(c)) + '</td>'; }).join('') + '</tr>';
+      }).join('');
+      var tableHtml = '<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;border:' + bd + ';font-size:10pt;"><thead><tr>' + thHtml + '</tr></thead><tbody>' + trHtml + '</tbody></table>';
+      function P(s) { return esc(s).replace(/\n/g, '<br>'); }
+      F.draftHtml =
+        '<div style="font-family:\'Malgun Gothic\',\'맑은 고딕\',sans-serif;font-size:10pt;line-height:1.5;">' +
+        P('1. 제목: ' + group + ' ' + scope + ' FOB 단가 산출의 건') + '<br><br>' +
+        P('2. 진행 배경') + '<br>' + P(reason || '-') + '<br><br>' +
+        P('3. 산출 기준') + '<br>' +
+        P('  - 적용 환율: ' + fx.toLocaleString('ko-KR') + ' KRW/USD') + '<br>' +
+        P('  - FOB(USD) = 원가(USD) ÷ (1 − 판관비 − 대당영업이익) · ' + fobFormulaText(b.items)) + '<br>' +
+        P('  - 대상: ' + group + ' / ' + scope + (models ? ' / 모델 ' + models : '') + ' / 품목 ' + b.items.length + '건') + '<br><br>' +
+        P('4. 산출 내역') + '<br>' + tableHtml + '<br>' +
+        P('5. 합계: FOB(USD) 총합 ' + money(sumFob) + ' (품목 ' + b.items.length + '건)') + '<br><br>' +
+        P('※ 상세 산출 근거는 첨부 엑셀 참조.') +
+        '</div>';
+      inform('기안 본문을 생성했어요. [본문 복사] 후 기안 화면에 붙여넣으면 산출내역이 표로 들어가요.');
+    } catch (e) { inform(e.message || String(e)); }
+  };
+  function fobFallbackCopy(ta) {
+    ta.focus(); ta.select();
+    var done = false;
+    try { done = document.execCommand('copy'); } catch (e) {}
+    if (!done && navigator.clipboard) { navigator.clipboard.writeText(ta.value).then(function () { inform('본문을 복사했어요(표 미지원 편집기면 텍스트로 들어가요).'); }).catch(function () { inform('복사 실패 — 본문을 직접 선택해 복사해 주세요.'); }); return; }
+    inform(done ? '본문을 복사했어요.' : '복사 실패 — 본문을 직접 선택해 복사해 주세요.');
+  }
+  $('fobCopy').onclick = function () {
+    var ta = $('fobBody'); if (!ta.value) { inform('먼저 [본문 생성]을 눌러 주세요.'); return; }
+    if (F.draftHtml && navigator.clipboard && window.ClipboardItem) {
+      try {
+        var item = new ClipboardItem({
+          'text/html': new Blob([F.draftHtml], { type: 'text/html' }),
+          'text/plain': new Blob([ta.value], { type: 'text/plain' })
+        });
+        navigator.clipboard.write([item]).then(function () {
+          inform('본문을 복사했어요. 기안 편집기에 붙여넣으면 산출내역이 표로 들어가요.');
+        }).catch(function () { fobFallbackCopy(ta); });
+        return;
+      } catch (e) {}
+    }
+    fobFallbackCopy(ta);
+  };
+  function uniq(a) { var s = {}, o = []; a.forEach(function (x) { if (x && !s[x]) { s[x] = 1; o.push(x); } }); return o; }
+
+  /* ===== 메일 (확정 통보 · 법인 통보) ===== */
+  function mailData() {
+    var b = batch(false), fx = b.fx;
+    return {
+      fx: fx, items: b.items, date: new Date().toISOString().slice(0, 10),
+      group: uniq(b.items.map(function (x) { return (COUNTRIES[x.country] || [''])[0]; })).join('/'),
+      scope: uniq(b.items.map(function (x) { return x.type; })).join(' 및 '),
+      sumFob: b.items.reduce(function (a, x) { return a + numbers(x.cost, fx, x.country).fob; }, 0)
+    };
+  }
+  function itemLineKo(x, fx) { var v = numbers(x.cost, fx, x.country); return ' - ' + x.code + ' ' + x.name + (x.english ? ' (' + x.english + ')' : '') + ' : FOB USD ' + money(v.fob); }
+  function reqBody(m) {
+    return '안녕하세요. 글로벌SCM팀입니다.\n\n' +
+      '요청하신 ' + m.group + '향 ' + m.scope + ' FOB 단가 산출이 완료되어 확정 통보드립니다.\n\n' +
+      '■ 적용 환율 : ' + m.fx.toLocaleString('ko-KR') + ' KRW/USD\n' +
+      '■ 산출 기준 : FOB(USD) = 원가(USD) ÷ (1 − 판관비 − 대당영업이익) · ' + fobFormulaText(m.items) + '\n\n' +
+      '■ 산출 결과\n' +
+      m.items.map(function (x) { var v = numbers(x.cost, m.fx, x.country); return ' - [' + (COUNTRIES[x.country] || [''])[0] + '] ' + x.code + ' ' + x.name + ' : 원가 ' + Number(x.cost).toLocaleString('ko-KR') + '원 → FOB USD ' + money(v.fob); }).join('\n') + '\n\n' +
+      '■ FOB(USD) 총합 : ' + money(m.sumFob) + ' (품목 ' + m.items.length + '건)\n\n' +
+      '해당 FOB는 통합 자재마스터에 반영 완료하였으며, 각 법인 자재마스터에도 순차 업데이트 예정입니다.\n' +
+      '감사합니다.';
+  }
+  function subBodyKo(label, items, fx, count) {
+    return '안녕하세요. 글로벌SCM팀입니다.\n\n' +
+      '신규 서비스 자재의 FOB 단가가 확정되어 ' + label + ' 자재마스터를 업데이트하였습니다.\n' +
+      '기존 자재마스터에 아래 신규 자재를 추가 반영 부탁드립니다.\n\n' +
+      '■ 신규 등록 자재\n' +
+      (items.length ? items.map(function (x) { return itemLineKo(x, fx); }).join('\n') : ' - (이번 산출 내역 없음)') + '\n\n' +
+      '최신 통합 기준으로 재생성한 ' + label + ' 자재마스터 전체를 첨부합니다. (총 ' + count + '건)\n' +
+      '감사합니다.';
+  }
+  function subBodyEn(label, items, fx, count) {
+    return 'Dear Coway Indonesia SCM team,\n\n' +
+      'This is the Global SCM team at Coway HQ.\n' +
+      'The FOB prices for the new service materials have been confirmed, and the ' + label + ' material master has been updated accordingly.\n' +
+      'Please add the following new materials to the existing material master.\n\n' +
+      '- Newly Registered Materials\n' +
+      (items.length ? items.map(function (x) { var v = numbers(x.cost, fx, x.country); return '  - ' + x.code + ' ' + x.name + (x.english ? ' (' + x.english + ')' : '') + ' : FOB USD ' + money(v.fob); }).join('\n') : '  - (no items in this calculation)') + '\n\n' +
+      'Please find attached the full ' + label + ' material master, regenerated based on the latest unified master. (Total ' + count + ' items)\n\n' +
+      'Best regards,\nGlobal SCM Team';
+  }
+  function buildMasterXlsx(label, header, rows) {
+    var aoa = [header].concat(rows);
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    var ed = { style: 'thin', color: { rgb: 'BFBFBF' } }, B = { top: ed, bottom: ed, left: ed, right: ed };
+    for (var c = 0; c < header.length; c++) {
+      var ref = XLSX.utils.encode_cell({ r: 0, c: c });
+      if (ws[ref]) ws[ref].s = { font: { bold: true }, fill: { patternType: 'solid', fgColor: { rgb: 'DCE6F1' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: B };
+    }
+    ws['!cols'] = [{ wch: 7 }, { wch: 10 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 28 }, { wch: 24 }, { wch: 11 }, { wch: 11 }, { wch: 11 }];
+    ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, (label + ' 자재마스터').slice(0, 31));
+    return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+  }
+  function downloadB64(b64, name) {
+    var bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+    var blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  /* ① 요청자 확정 통보 */
+  $('fobReqGen') && ($('fobReqGen').onclick = function () {
+    try {
+      var m = mailData();
+      $('fobReqSubject').value = '[FOB 확정] ' + m.group + ' ' + m.scope + ' FOB 단가 확정 안내';
+      $('fobReqBody').value = reqBody(m);
+      F.reqReady = true;
+      $('fobReqSend').disabled = F.busy || !validEmail($('fobReqEmail').value);
+      inform('확정 통보 메일 초안을 만들었어요. 요청자 이메일·본문을 확인하고 [발송]을 누르세요.');
+    } catch (e) { inform(e.message || String(e)); }
+  });
+  $('fobReqEmail') && ($('fobReqEmail').oninput = function () { if ($('fobReqSend')) $('fobReqSend').disabled = F.busy || !F.reqReady || !validEmail(this.value); });
+  $('fobReqSend') && ($('fobReqSend').onclick = function () {
+    var to = ($('fobReqEmail').value || '').trim();
+    if (!validEmail(to)) { inform('요청자 이메일을 확인해 주세요.'); return; }
+    if (!$('fobReqBody').value.trim()) { inform('먼저 [확정 통보 메일 작성]을 눌러 주세요.'); return; }
+    if (!window.confirm('확정 통보 메일을 발송할까요?\n받는사람: ' + to)) return;
+    run(function () {
+      inform('확정 통보 메일 발송 중…');
+      return rpc('fobSendMail', { to: to, subject: $('fobReqSubject').value, body: $('fobReqBody').value })
+        .then(function (res) { inform('확정 통보 메일을 발송했어요. (' + res.to + ')'); });
+    });
+  });
+
+  /* ② 법인 통보 (자재마스터 첨부) */
+  $('fobSubGen') && ($('fobSubGen').onclick = function () {
+    if (!F.registered) { inform('먼저 [통합 자재마스터 등록]을 해주세요. (첨부가 등록 결과를 반영합니다)'); return; }
+    run(function () {
+      var country = $('fobSubCountry').value, rec = SUBREC[country];
+      inform('통합 자재마스터에서 ' + rec.label + ' 전체를 읽는 중…');
+      return rpc('fobCountryMasterRows', country).then(function (data) {
+        return loadXlsx().then(function () {
+          var b64 = buildMasterXlsx(data.label, data.header, data.rows);
+          var yy = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+          var fname = String(data.label || '').replace(/\s+/g, '') + '자재마스터_' + yy + '.xlsx';
+          F.subAttach = { name: fname, b64: b64, count: data.count, country: country };
+          var m = mailData(), cItems = m.items.filter(function (x) { return x.country === country; });
+          $('fobSubTo').value = rec.to;
+          if (rec.lang === 'en') {
+            $('fobSubSubject').value = '[Material Master Update] New Service Material Registration & FOB (' + m.date + ')';
+            $('fobSubBody').value = subBodyEn(rec.label, cItems, m.fx, data.count);
+          } else {
+            $('fobSubSubject').value = '[자재마스터 업데이트] 신규 서비스 자재 등록 및 FOB 반영 (' + m.date + ')';
+            $('fobSubBody').value = subBodyKo(rec.label, cItems, m.fx, data.count);
+          }
+          F.subReady = true;
+          $('fobSubSend').disabled = F.busy;
+          if ($('fobSubPreview')) $('fobSubPreview').disabled = F.busy;
+          $('fobSubAttach').textContent = '첨부: ' + fname + ' (' + data.count + '행)' + (cItems.length ? '' : ' · 주의: 이번 산출에 ' + rec.label + ' 품목이 없어요') + ' · [첨부 미리보기]로 열어볼 수 있어요';
+          inform(rec.label + ' 통보 메일 초안·첨부를 만들었어요. [첨부 미리보기]로 내용을 확인한 뒤 [발송]을 누르세요.');
+        });
+      });
+    });
+  });
+  $('fobSubPreview') && ($('fobSubPreview').onclick = function () {
+    if (!F.subAttach) { inform('먼저 [법인 통보 메일 작성 + 첨부 생성]을 눌러 주세요.'); return; }
+    downloadB64(F.subAttach.b64, F.subAttach.name);
+    inform('첨부 파일(' + F.subAttach.name + ')을 내려받았어요. 열어서 확인한 뒤 [발송]하세요.');
+  });
+  $('fobSubSend') && ($('fobSubSend').onclick = function () {
+    if (!F.subAttach) { inform('먼저 [법인 통보 메일 작성 + 첨부 생성]을 눌러 주세요.'); return; }
+    var to = ($('fobSubTo').value || '').trim();
+    if (!to) { inform('받는사람을 입력해 주세요.'); return; }
+    if (!window.confirm('법인 통보 메일을 발송할까요?\n받는사람: ' + to + '\n첨부: ' + F.subAttach.name + ' (' + F.subAttach.count + '행)')) return;
+    run(function () {
+      inform('법인 통보 메일 발송 중…');
+      return rpc('fobSendMail', { to: to, subject: $('fobSubSubject').value, body: $('fobSubBody').value, attachName: F.subAttach.name, attachB64: F.subAttach.b64 })
+        .then(function (res) { inform('법인 통보 메일을 발송했어요. (' + res.to + ')'); });
+    });
+  });
+
+  /* 이력 */
+  function loadHistory() {
+    return rpc('getFobHistory').then(function (rows) {
+      rows = rows || [];
+      if (!rows.length) { $('fobRecords').innerHTML = '<tr><td class="l" colspan="7" style="text-align:left;color:var(--mute)">아직 저장된 이력이 없어요.</td></tr>'; return; }
+      $('fobRecords').innerHTML = rows.map(function (r) {
+        // r: 산출ID|일시|국가코드|법인코드|국가|제품코드|제품명|자재코드|자재명|영문명|구분|원가(KRW)|환율|판관비율|마진율|원가(USD)|판관비(USD)|영업이익(USD)|FOB(USD)|등록일
+        var dt = String(r[1] || '').slice(0, 16);
+        return '<tr data-id="' + esc(r[0]) + '" style="cursor:pointer" title="클릭하면 이 산출건을 불러와 등록·기안·메일을 이어서 진행합니다"><td style="text-align:left">' + esc(dt) + '</td><td style="text-align:left">' + esc(r[4]) + '</td><td style="text-align:left">' + esc(r[7]) +
+          '</td><td style="text-align:left">' + esc(r[8]) + '</td><td class="usd">' + esc(r[11]) + '</td><td class="usd">' + esc(r[18]) +
+          '</td><td style="text-align:left">' + esc(r[19] || '—') + '</td></tr>';
+      }).join('');
+    }).catch(function (e) { $('fobRecords').innerHTML = '<tr><td class="l" colspan="7" style="text-align:left;color:var(--over)">이력을 불러오지 못했어요: ' + esc(e.message) + '</td></tr>'; });
+  }
+
+  /* 이력 행 클릭 → 그 산출건을 입력표에 복원해 중간 단계(등록/기안/메일)부터 이어가기 */
+  function fillLastRow(it) {
+    var tr = $('fobItems').lastElementChild; if (!tr) return;
+    var els = tr.querySelectorAll('input,select'); // [국가, 제품코드, 제품명, 자재코드, 자재명, 영문, 구분, 원가]
+    var vals = [it.country, it.modelCode, it.model, it.code, it.name, it.english, it.type, it.cost];
+    for (var i = 0; i < els.length && i < vals.length; i++) els[i].value = (vals[i] == null ? '' : vals[i]);
+  }
+  function resumeBatch(id) {
+    if (!id || F.busy) return;
+    if (!window.confirm('이 산출건을 불러와 입력표에 채울까요?\n현재 입력 중인 내용은 지워집니다.')) return;
+    run(function () {
+      inform('산출건을 불러오는 중…');
+      return rpc('getFobBatch', id).then(function (b) {
+        if (!b || !b.items || !b.items.length) { inform('해당 산출 이력을 찾지 못했어요.'); return; }
+        if (b.fx) $('fobFx').value = b.fx;
+        $('fobItems').innerHTML = '';
+        b.items.forEach(function (it) { addRow(); fillLastRow(it); });
+        if (!$('fobItems').rows.length) addRow();
+        F.savedId = b.id; F.registered = !!b.registered;
+        F.reqReady = false; F.subReady = false; F.subAttach = null;
+        $('fobBody').value = ''; F.draftHtml = '';
+        if ($('fobSubAttach')) $('fobSubAttach').textContent = '첨부: 아직 생성 전';
+        refresh(false);
+        inform('산출건 ' + b.items.length + '건을 불러왔어요 — ' + (b.registered
+          ? '이미 통합 자재마스터에 등록된 건입니다. 기안/메일을 이어서 진행하세요.'
+          : '아직 미등록입니다. [통합 자재마스터 등록]부터 이어서 진행하세요.'));
+      });
+    });
+  }
+})();
+</script>

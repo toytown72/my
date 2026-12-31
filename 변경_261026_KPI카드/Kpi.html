@@ -1,0 +1,387 @@
+<!-- 포워더 KPI 탭 (Index.html 의 .wrap 안에서 include) -->
+<style>
+ #p-kpi .card{margin-bottom:14px} #p-kpi table{margin-left:0}
+ .krow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+ .kchips{display:flex;flex-wrap:wrap;gap:6px}
+ .kchip{font-family:inherit;font-size:12.5px;padding:4px 12px;border-radius:14px;border:1px solid #D3DEEE;background:var(--sub);color:var(--navy);cursor:pointer}
+ .kchip:hover{border-color:var(--blue);background:var(--sub)} .kchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+ .ktake{font-size:14px;color:var(--navy);line-height:1.7} .ktake b{color:var(--blue)}
+ .ksub{font-size:12px;color:var(--gray);margin:-4px 0 10px}
+ .kmeta{font-size:12px;color:var(--gray);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+ /* 카드는 button 이라 Workbench 공통 button(:hover 진한 파랑) 스타일을 덮어씀 */
+ /* 포워더 카드: 선택해도 글자가 보이도록 연한 배경 유지 */
+ .kpi.k-card{cursor:pointer;text-align:left;background:#fff;color:#222;outline:none}
+ .kpi.k-card:hover{border-color:var(--blue);background:#F8FAFD}
+ .kpi.k-card:focus-visible{box-shadow:0 0 0 2px var(--gold)}
+ .kpi.k-card.sel,.kpi.k-card.sel:hover{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue);background:var(--sub)}
+ .kpi .k b{color:var(--navy)} .kpi .v small{font-size:12px;color:var(--gray);font-weight:normal;margin-left:2px}
+ .kpi .s{font-size:12px;color:var(--gray);margin-top:3px} .kpi .s b{color:#333}
+ .kpi .s b.up{color:var(--blue)} .kpi .s b.dn{color:var(--over)}
+ .kpill{display:inline-block;margin-top:6px;font-size:11px;font-weight:bold;padding:1px 8px;border-radius:8px}
+ .kpill.chk{background:var(--gold);color:#222} .kpill.ok{background:var(--sub);color:var(--blue);border:1px solid #D3DEEE}
+ .kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;margin-bottom:14px}
+ .kgrid .card{margin-bottom:0}
+ .kleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--gray);margin:8px 0}
+ .kleg span{display:inline-flex;gap:5px;align-items:center} .kleg i{width:11px;height:11px;border-radius:2px;display:inline-block}
+ .kleg i.dash{height:0;width:16px;border-top:2px dashed var(--gray);border-radius:0}
+ .kb{display:grid;grid-template-columns:110px 1fr 130px;gap:10px;align-items:center;margin:10px 0}
+ .kb .nm{text-align:right;font-weight:bold;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .kb .tr{position:relative;height:26px;background:#F0F3F7;border-radius:3px;display:flex;overflow:visible}
+ .kb .tr i{display:block;height:100%} .kb .tr i:first-child{border-radius:3px 0 0 3px}
+ .kb .tg{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--navy)}
+ .kb .vl{font-size:12.5px;font-weight:bold;color:var(--navy);white-space:nowrap} .kb .vl.bad{color:var(--over)}
+ .kb .vl small{font-weight:normal;color:var(--gray)}
+ .kchart{position:relative;min-height:250px} .kchart svg{display:block;width:100%;overflow:visible}
+ .ktip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(31,58,95,.15);padding:6px 10px;font-size:12px;white-space:nowrap;z-index:5}
+ .ktip .t{color:var(--gray);margin-bottom:2px} .ktip i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px}
+ .ktw{overflow:auto;max-height:560px}
+ #kpiTbl th{cursor:pointer;user-select:none;position:sticky;top:0;z-index:1} #kpiTbl th.ns{cursor:default}
+ #kpiTbl td.memo{white-space:normal;min-width:280px;font-size:12px}
+ #kpiTbl td.gap{color:var(--over);font-weight:bold}
+ #kpiHeat td.n{font-weight:bold;cursor:pointer} #kpiHeat td.cur{background:var(--gold-bg)}
+ .kst{font-size:11px;font-weight:bold;padding:1px 8px;border-radius:8px} .kst.chk{background:var(--gold);color:#222} .kst.ok{background:var(--sub);color:var(--blue)}
+ ol.krules{margin:4px 0 0;padding-left:20px;line-height:1.8;color:#444} ol.krules b{color:var(--navy)} ol.krules li.none{list-style:none;margin-left:-20px;color:var(--gray)}
+ ol.krules .kfw{display:inline-block;font-size:11px;padding:0 7px;border-radius:8px;background:var(--sub);color:var(--blue);margin-left:4px}
+ .kempty{color:var(--gray);text-align:center;padding:24px 0}
+ @media (max-width:640px){.kb{grid-template-columns:80px 1fr 96px}.khide{display:none}}
+</style>
+
+<section class="panel" id="p-kpi">
+  <div class="bar">
+    <b>기준월</b><select id="kpiMon"></select>
+    <div class="kchips" id="kpiFwd"></div>
+    <button onclick="loadKpi()">새로고침</button>
+    <span id="kpiLinks"></span><span id="kpiMsg" style="color:var(--gray);font-size:12px"></span>
+  </div>
+  <div id="kpiApp"><div class="card kempty">포워더 KPI 탭을 열면 점검결과 시트를 불러옵니다.</div></div>
+</section>
+
+<template id="kpiTpl">
+  <div class="card"><h2 id="kpiTitle">해상 포워더 KPI 점검</h2><div class="ktake" id="kpiTake"></div><div class="kmeta" id="kpiMeta"></div></div>
+  <div class="kpis" id="kpiCards"></div>
+  <div class="kgrid">
+    <div class="card">
+      <h2>KPI 구성 (선택월)</h2>
+      <p class="ksub">준수·예외·미준수 비중. 점선은 목표. 오른쪽은 점검 준수율, 괄호는 예외를 빼면 남는 순수 준수율</p>
+      <div class="kchips" id="kpiExcTabs"></div>
+      <div class="kleg" id="kpiExcLeg"></div>
+      <div id="kpiExc"></div>
+    </div>
+    <div class="card">
+      <h2>월별 추이</h2>
+      <p class="ksub">선택한 지표를 포워더별로 비교. 월 이름을 누르면 그 달로 이동합니다.</p>
+      <div class="krow"><b style="color:var(--navy)">지표</b><select id="kpiMetric"></select></div>
+      <div class="kleg" id="kpiTrendLeg"></div>
+      <div class="kchart" id="kpiTrend"></div>
+    </div>
+  </div>
+  <div class="card"><h2>월별 점검 점수표</h2><div class="ktw"><table id="kpiHeat"></table></div>
+    <div class="unit" style="margin-left:0">숫자는 점검 점수 · 확인 필요 건수. 95점 이상 파랑, 90점 미만 빨강. 셀을 누르면 그 달·포워더로 이동합니다.</div></div>
+  <div class="card">
+    <h2>KPI 항목별 점검 결과</h2>
+    <div class="krow">
+      <label style="display:flex;gap:4px;align-items:center;color:var(--navy)"><input type="checkbox" id="kpiOnly" checked>확인 필요만</label>
+      <input type="text" id="kpiQ" placeholder="포워더 / KPI / 내용 검색" style="font-family:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;min-width:210px">
+      <span class="chip" id="kpiCnt"></span>
+    </div>
+    <div class="ktw"><table id="kpiTbl"></table></div>
+  </div>
+  <div class="card">
+    <h2>포워더와 맞춰야 할 기준</h2>
+    <div class="sec" style="margin-top:0">이번 달 데이터에서 찾은 항목 <span class="ksub" style="font-weight:normal">(자동 판정 · 해결되면 사라짐)</span></div>
+    <ol class="krules" id="kpiAuto"></ol>
+    <div class="sec">합의가 필요한 기준 <span class="ksub" style="font-weight:normal" id="kpiRuleSrc"></span></div>
+    <ol class="krules" id="kpiRules"></ol>
+  </div>
+</template>
+
+<script>
+// ================= 포워더 KPI =================
+var KPI = { data: null, month: null, fwd: '전체', exc: 'KPI_1', metric: 'score', sortK: null, dir: 1 };
+var KPI_ORDER = ['한솔로지스틱스', '현대글로비스', 'KCI', 'LX판토스'];
+var KPI_SHORT = { KPI_1: '적시 선복', KPI_2: '해상 L/T', KPI_3: '컨테이너 입차', KPI_4: '정산 정확도', KPI_5: 'Daily Tracking', KPI_6: '월간 보고' };
+var KPI_COL = ['#0B4DA2', '#F2A900', '#2F9E8F', '#7C8A9A'];             // 포워더 계열색 (웹앱 파랑·노랑 기준)
+var KPI_STACK = ['#0B4DA2', '#FFC000', '#D32F2F'];                      // 준수 / 예외 / 미준수
+function kq(id){ return document.getElementById(id); }
+function kpct(v){ return v == null ? '–' : (v * 100).toFixed(1) + '%'; }
+function kf1(v){ return (Math.round(v * 10) / 10).toFixed(1); }
+function ksign(v){ return (v > 0 ? '+' : v < 0 ? '−' : '±') + kf1(Math.abs(v)); }
+function kmL(m){ return (+m.split('-')[1]) + '월'; }
+function kmLong(m){ var p = m.split('-'); return p[0] + '년 ' + (+p[1]) + '월'; }
+
+function loadKpi(){
+  kq('kpiMsg').textContent = '불러오는 중...';
+  google.script.run.withSuccessHandler(function (d) {
+    KPI.data = d; kq('kpiMsg').textContent = ''; initKpi();
+  }).withFailureHandler(function (x) {
+    kq('kpiMsg').textContent = ''; kq('kpiApp').innerHTML = '<div class="card" style="color:var(--over)">불러오기 실패: ' + esc(x.message || x) + '</div>';
+  }).getKpiData();
+}
+function kFwds(){
+  var set = {}; KPI.data.rows.forEach(function (r) { set[r.forwarder] = 1; });
+  return KPI_ORDER.filter(function (f) { return set[f]; }).concat(Object.keys(set).filter(function (f) { return KPI_ORDER.indexOf(f) < 0; }).sort());
+}
+function kColor(f){ return KPI_COL[kFwds().indexOf(f) % KPI_COL.length]; }
+function kSummary(month){
+  return kFwds().map(function (f) {
+    var r = KPI.data.rows.filter(function (x) { return x.month === month && x.forwarder === f; });
+    if (!r.length) return null;
+    var rep = r.filter(function (x) { return x.reported_score !== null; });
+    var coway = Math.round(sum(r, 'coway_score') * 10) / 10, reported = rep.length ? Math.round(sum(rep, 'reported_score') * 10) / 10 : null;
+    return { forwarder: f, group: r[0].group, coway: coway, reported: reported, diff: reported === null ? null : Math.round((coway - reported) * 10) / 10,
+             checks: r.filter(function (x) { return x.status === '확인'; }).length };
+  }).filter(Boolean);
+}
+
+function initKpi(){
+  var d = KPI.data;
+  if (!d.rows.length) { kq('kpiApp').innerHTML = '<div class="card kempty">"YY.MM" 이름의 탭에서 읽은 데이터가 없습니다.</div>'; return; }
+  kq('kpiApp').innerHTML = ''; kq('kpiApp').appendChild(kq('kpiTpl').content.cloneNode(true));
+  if (d.months.indexOf(KPI.month) < 0) KPI.month = d.months[d.months.length - 1];
+  var s = kq('kpiMon');
+  s.innerHTML = d.months.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (m === KPI.month ? ' selected' : '') + '>' + kmLong(m) + '</option>'; }).join('');
+  s.onchange = function () { KPI.month = this.value; renderKpi(); };
+  kq('kpiFwd').innerHTML = ['전체'].concat(kFwds()).map(function (f) { return '<button class="kchip" data-f="' + esc(f) + '">' + esc(f) + '</button>'; }).join('');
+  kq('kpiFwd').querySelectorAll('.kchip').forEach(function (b) { b.onclick = function () { KPI.fwd = this.dataset.f; renderKpi(); }; });
+  kq('kpiExcTabs').innerHTML = ['KPI_1', 'KPI_2', 'KPI_3', 'KPI_4'].map(function (k) { return '<button class="kchip" data-k="' + k + '">' + k + ' ' + KPI_SHORT[k] + '</button>'; }).join('');
+  kq('kpiExcTabs').querySelectorAll('.kchip').forEach(function (b) { b.onclick = function () { KPI.exc = this.dataset.k; renderKpi(); }; });
+  kq('kpiMetric').innerHTML = [['score', '점검 점수'], ['gap', '점검 − 포워더 제출 점수'], ['KPI_1:coway_rate', 'KPI_1 점검 준수율'], ['KPI_1:pure_rate', 'KPI_1 예외 미인정 준수율'],
+    ['KPI_2:coway_rate', 'KPI_2 점검 준수율'], ['KPI_2:pure_rate', 'KPI_2 예외 미인정 준수율'], ['KPI_2:exception_share', 'KPI_2 예외 비중'], ['checks', '확인 필요 건수']]
+    .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === KPI.metric ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+  kq('kpiMetric').onchange = function () { KPI.metric = this.value; kTrend(); };
+  kq('kpiOnly').onchange = kTable; kq('kpiQ').oninput = kTable;
+  kq('kpiLinks').innerHTML = d.sheetUrl ? '<a class="lnk" href="' + esc(d.sheetUrl) + '" target="_blank" rel="noopener">점검결과 시트 ↗</a>' : '';
+  kq('kpiMeta').innerHTML = '<span>조회 ' + esc(d.updated) + '</span><span>점검 준수율 = (실적+예외)÷전체 · 점검 점수 = 준수율×비중</span>';
+  renderKpi();
+}
+function renderKpi(){
+  if (!KPI.data || !kq('kpiCards')) return;
+  kq('kpiFwd').querySelectorAll('.kchip').forEach(function (b) { b.classList.toggle('on', b.dataset.f === KPI.fwd); });
+  kq('kpiExcTabs').querySelectorAll('.kchip').forEach(function (b) { b.classList.toggle('on', b.dataset.k === KPI.exc); });
+  kq('kpiMon').value = KPI.month;
+  kq('kpiTitle').textContent = kmL(KPI.month) + ' 해상 포워더 KPI 점검';
+  kTake(); kCards(); kExc(); kTrend(); kHeat(); kTable(); kRules();
+}
+
+function kTake(){
+  var sm = kSummary(KPI.month), el = kq('kpiTake');
+  if (!sm.length) { el.textContent = '선택한 달의 데이터가 없습니다.'; return; }
+  var srt = sm.slice().sort(function (a, b) { return b.coway - a.coway; }), checks = sum(sm, 'checks');
+  var h = esc(kmLong(KPI.month)) + ' 점검 점수는 ' + srt.map(function (s) { return '<b>' + esc(s.forwarder) + ' ' + kf1(s.coway) + '</b>'; }).join(', ') + '점. 확인 필요 항목은 <b>' + checks + '건</b>';
+  var big = sm.filter(function (s) { return s.diff !== null; }).sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); })[0];
+  h += big && Math.abs(big.diff) >= 1 ? '이고, 포워더 제출 점수와 차이가 가장 큰 곳은 <b>' + esc(big.forwarder) + '(' + ksign(big.diff) + '점)</b>입니다.' : '입니다.';
+  el.innerHTML = h;
+}
+
+function kCards(){
+  var sm = kSummary(KPI.month), mi = KPI.data.months.indexOf(KPI.month), prev = mi > 0 ? kSummary(KPI.data.months[mi - 1]) : [];
+  kq('kpiCards').innerHTML = sm.map(function (s) {
+    var p = prev.filter(function (x) { return x.forwarder === s.forwarder; })[0], cls = function (v) { return v > 0 ? 'up' : v < 0 ? 'dn' : ''; };
+    var l1 = s.reported === null ? '포워더 제출 점수 미기재' : '포워더 제출 <b>' + kf1(s.reported) + '</b> · 차이 <b class="' + cls(s.diff) + '">' + ksign(s.diff) + '</b>';
+    var dd = p ? Math.round((s.coway - p.coway) * 10) / 10 : null;
+    var l2 = p ? '전월 ' + kf1(p.coway) + ' 대비 <b class="' + cls(dd) + '">' + ksign(dd) + '</b>' : '전월 데이터 없음';
+    // 카드는 button 이 아닌 div (Workbench 공통 button 스타일 — 진한 파랑 배경·흰 글자 — 이 적용되지 않도록)
+    return '<div class="kpi k-card' + (KPI.fwd === s.forwarder ? ' sel' : '') + '" role="button" tabindex="0" data-f="' + esc(s.forwarder) + '">' +
+      '<div class="k"><b>' + esc(s.forwarder) + '</b> · ' + (s.group === '삼국발' ? '삼국발 홈케어' : '환경가전') + '</div>' +
+      '<div class="v">' + kf1(s.coway) + '<small>점</small></div><div class="s">' + l1 + '</div><div class="s">' + l2 + '</div>' +
+      '<span class="kpill ' + (s.checks ? 'chk' : 'ok') + '">' + (s.checks ? '확인 필요 ' + s.checks + '건' : '이상 없음') + '</span></div>';
+  }).join('') || '<div class="kpi kempty">선택한 달의 데이터가 없습니다.</div>';
+  kq('kpiCards').querySelectorAll('.k-card').forEach(function (c) {
+    c.onclick = function () { KPI.fwd = KPI.fwd === this.dataset.f ? '전체' : this.dataset.f; renderKpi(); };
+    c.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onclick(); } };
+  });
+}
+
+function kLegend(id, items){
+  kq(id).innerHTML = items.map(function (x) { return '<span><i' + (x[2] ? ' class="dash"' : ' style="background:' + x[0] + '"') + '></i>' + esc(x[1]) + '</span>'; }).join('');
+}
+
+function kExc(){
+  kLegend('kpiExcLeg', [[KPI_STACK[0], '준수'], [KPI_STACK[1], '예외 인정'], [KPI_STACK[2], '미준수'], [null, '목표', true]]);
+  var rows = KPI.data.rows.filter(function (r) { return r.month === KPI.month && r.kpi === KPI.exc && (KPI.fwd === '전체' || r.forwarder === KPI.fwd); });
+  rows.sort(function (a, b) { return KPI_ORDER.indexOf(a.forwarder) - KPI_ORDER.indexOf(b.forwarder); });
+  if (!rows.length) { kq('kpiExc').innerHTML = '<div class="kempty">이 달에 해당 KPI 데이터가 없습니다.</div>'; return; }
+  kq('kpiExc').innerHTML = rows.map(function (r) {
+    var t = r.total || 1, sh = [r.comply / t, r.exception / t, Math.max(0, 1 - (r.comply + r.exception) / t)], lab = ['준수', '예외', '미준수'], cnt = [r.comply, r.exception, r.noncomply];
+    var bars = sh.map(function (v, j) { return v > 0 ? '<i style="width:' + (v * 100) + '%;background:' + KPI_STACK[j] + '" title="' + lab[j] + ' ' + f(cnt[j]) + ' (' + kpct(v) + ')"></i>' : ''; }).join('');
+    return '<div class="kb" title="' + esc(r.forwarder + ' · ' + r.kpi + ' ' + r.kpi_name + ' · 전체 ' + f(r.total) + ' · 목표 ' + Math.round(r.target * 100) + '%') + '">' +
+      '<div class="nm">' + esc(r.forwarder) + '</div><div class="tr">' + bars + '<b class="tg" style="left:' + (r.target * 100) + '%"></b></div>' +
+      '<div class="vl' + (r.coway_rate < r.target ? ' bad' : '') + '">' + kpct(r.coway_rate) + ' <small>(' + kpct(r.pure_rate) + ')</small></div></div>';
+  }).join('');
+}
+
+function kMetric(month, fw){
+  var mt = KPI.metric;
+  if (mt === 'score' || mt === 'gap' || mt === 'checks') {
+    var s = kSummary(month).filter(function (x) { return x.forwarder === fw; })[0]; if (!s) return null;
+    return mt === 'score' ? s.coway : mt === 'checks' ? s.checks : s.diff;
+  }
+  var p = mt.split(':'), r = KPI.data.rows.filter(function (x) { return x.month === month && x.forwarder === fw && x.kpi === p[0]; })[0];
+  return r ? r[p[1]] : null;
+}
+function kNice(lo, hi){ var span = hi - lo || 1, st = Math.pow(10, Math.floor(Math.log10(span / 4))), e = span / 4 / st; st *= e >= 5 ? 10 : e >= 2 ? 5 : e >= 1 ? 2 : 1; return st; }
+function kTrend(){
+  var box = kq('kpiTrend'); if (!box) return;
+  var months = KPI.data.months, isRate = KPI.metric.indexOf(':') >= 0;
+  var fmt = isRate ? kpct : KPI.metric === 'checks' ? function (v) { return String(v); } : KPI.metric === 'gap' ? ksign : kf1;
+  var series = kFwds().filter(function (fw) { return KPI.fwd === '전체' || fw === KPI.fwd; }).map(function (fw) {
+    return { f: fw, pts: months.map(function (m, i) { return { m: m, i: i, v: kMetric(m, fw) }; }).filter(function (p) { return p.v !== null && p.v !== undefined; }) };
+  }).filter(function (s) { return s.pts.length; });
+  kLegend('kpiTrendLeg', series.map(function (s) { return [kColor(s.f), s.f]; }));
+  if (!series.length) { box.innerHTML = '<div class="kempty">이 지표에 해당하는 데이터가 없습니다.</div>'; return; }
+  var vals = []; series.forEach(function (s) { s.pts.forEach(function (p) { vals.push(p.v); }); });
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  if (isRate) { lo = Math.min(lo, 0.8); hi = 1; } else if (KPI.metric === 'score') { lo = Math.min(lo, 80); hi = 100; }
+  else if (KPI.metric === 'gap') { var a = Math.max(Math.abs(lo), Math.abs(hi), 1); lo = -a; hi = a; } else { lo = 0; hi = Math.max(hi, 1); }
+  var st = kNice(lo, hi); lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  var W = box.clientWidth || 460, H = 250, ml = 46, mr = 62, mt = 14, mb = 28, n = months.length;
+  var x = function (i) { return ml + (i + 0.5) * (W - ml - mr) / n; }, y = function (v) { return mt + (hi - v) / (hi - lo) * (H - mt - mb); };
+  var g = '', tf = function (v) { return isRate ? Math.round(v * 100) + '%' : String(Math.round(v * 100) / 100); };
+  var ci = months.indexOf(KPI.month), step = (W - ml - mr) / n;
+  if (ci >= 0) g += '<rect x="' + (x(ci) - step / 2) + '" y="' + mt + '" width="' + step + '" height="' + (H - mt - mb) + '" fill="#FFF4CC"/>';
+  for (var v = lo; v <= hi + st / 2; v += st) g += '<line x1="' + ml + '" x2="' + (W - mr + 10) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E6EBF2"/><text x="' + (ml - 6) + '" y="' + y(v) + '" dy=".35em" text-anchor="end" font-size="11" fill="#7C8A9A">' + tf(v) + '</text>';
+  if (isRate && !/exception_share$/.test(KPI.metric)) g += '<line x1="' + ml + '" x2="' + (W - mr + 10) + '" y1="' + y(0.9) + '" y2="' + y(0.9) + '" stroke="#1F3A5F" stroke-width="1.5" stroke-dasharray="4 3"/>';
+  if (KPI.metric === 'gap') g += '<line x1="' + ml + '" x2="' + (W - mr + 10) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#1F3A5F"/>';
+  months.forEach(function (m, i) { g += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + (i === ci ? '#0B4DA2' : '#7C8A9A') + '" font-weight="' + (i === ci ? 'bold' : 'normal') + '">' + kmL(m) + '</text>'; });
+  var ends = [];
+  series.forEach(function (s) {
+    var col = kColor(s.f);
+    g += '<path fill="none" stroke="' + col + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="' + s.pts.map(function (p, k) { return (k ? 'L' : 'M') + x(p.i) + ',' + y(p.v); }).join('') + '"/>';
+    s.pts.forEach(function (p) { g += '<circle cx="' + x(p.i) + '" cy="' + y(p.v) + '" r="3.5" fill="' + col + '"/>'; });
+    var last = s.pts[s.pts.length - 1]; ends.push({ x: x(last.i), y: y(last.v), t: fmt(last.v), col: col });
+  });
+  ends.sort(function (a, b) { return a.y - b.y; });
+  for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13;
+  ends.forEach(function (e) { g += '<text x="' + (e.x + 8) + '" y="' + e.y + '" dy=".35em" font-size="11" font-weight="bold" fill="' + e.col + '">' + esc(e.t) + '</text>'; });
+  months.forEach(function (m, i) { g += '<rect class="hit" data-i="' + i + '" x="' + (x(i) - step / 2) + '" y="' + mt + '" width="' + step + '" height="' + (H - mt) + '" fill="transparent" style="cursor:pointer"/>'; });
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '">' + g + '</svg><div class="ktip" hidden></div>';
+  var tip = box.querySelector('.ktip'), mname = kq('kpiMetric').selectedOptions[0].textContent;
+  box.querySelectorAll('rect.hit').forEach(function (r) {
+    var mo = months[+r.dataset.i];
+    r.onmousemove = function (ev) {
+      var lines = series.map(function (s) { var p = s.pts.filter(function (q) { return q.m === mo; })[0]; return p ? '<div><i style="background:' + kColor(s.f) + '"></i>' + esc(s.f) + ' ' + esc(fmt(p.v)) + '</div>' : ''; }).join('');
+      tip.innerHTML = '<div class="t">' + kmLong(mo) + ' · ' + esc(mname) + '</div>' + (lines || '<div>데이터 없음</div>'); tip.hidden = false;
+      var b = box.getBoundingClientRect(), tx = ev.clientX - b.left + 12;
+      if (tx + tip.offsetWidth > b.width) tx = Math.max(0, ev.clientX - b.left - tip.offsetWidth - 12);
+      tip.style.left = tx + 'px'; tip.style.top = (ev.clientY - b.top + 12) + 'px';
+    };
+    r.onmouseleave = function () { tip.hidden = true; };
+    r.onclick = function () { KPI.month = mo; renderKpi(); };
+  });
+}
+
+function kHeat(){
+  var months = KPI.data.months, cache = {};
+  months.forEach(function (m) { cache[m] = kSummary(m); });
+  var h = '<tr><th>포워더</th>' + months.map(function (m) { return '<th>' + kmL(m) + '</th>'; }).join('') + '</tr>';
+  kFwds().filter(function (fw) { return KPI.fwd === '전체' || fw === KPI.fwd; }).forEach(function (fw) {
+    h += '<tr><td class="c"><b>' + esc(fw) + '</b></td>' + months.map(function (m) {
+      var s = cache[m].filter(function (x) { return x.forwarder === fw; })[0];
+      if (!s) return '<td class="c" style="color:var(--gray)">–</td>';
+      var col = s.coway >= 95 ? 'var(--blue)' : s.coway < 90 ? 'var(--over)' : '#333';
+      return '<td class="n' + (m === KPI.month ? ' cur' : '') + '" data-m="' + m + '" data-f="' + esc(fw) + '" style="color:' + col + '" title="' + (s.checks ? '확인 필요 ' + s.checks + '건' : '이상 없음') + '">' + kf1(s.coway) + (s.checks ? ' · ' + s.checks : '') + '</td>';
+    }).join('') + '</tr>';
+  });
+  kq('kpiHeat').innerHTML = h;
+  kq('kpiHeat').querySelectorAll('td[data-m]').forEach(function (c) { c.onclick = function () { KPI.month = this.dataset.m; KPI.fwd = this.dataset.f; renderKpi(); }; });
+}
+
+var KPI_COLS = [['forwarder', '포워더'], ['kpi', 'KPI'], ['reported_rate', '포워더 제출 준수율'], ['coway_rate', '점검 준수율'], ['pure_rate', '예외 미인정', 'khide'],
+                ['exception_share', '예외 비중', 'khide'], ['coway_score', '점검 점수'], ['status', '상태'], [null, '확인 내용']];
+function kTable(){
+  var t = kq('kpiTbl'); if (!t) return;
+  var rows = KPI.data.rows.filter(function (r) { return r.month === KPI.month && (KPI.fwd === '전체' || r.forwarder === KPI.fwd); });
+  if (kq('kpiOnly').checked) rows = rows.filter(function (r) { return r.status === '확인'; });
+  var q = kq('kpiQ').value.trim().toLowerCase();
+  if (q) rows = rows.filter(function (r) { return [r.forwarder, r.kpi, r.kpi_name, r.note, r.status].join(' ').toLowerCase().indexOf(q) >= 0; });
+  rows.sort(function (a, b) { return KPI_ORDER.indexOf(a.forwarder) - KPI_ORDER.indexOf(b.forwarder) || a.kpi.localeCompare(b.kpi); });
+  if (KPI.sortK) {
+    var k = KPI.sortK;
+    rows.sort(function (a, b) { var va = a[k], vb = b[k]; if (va === null) return 1; if (vb === null) return -1; return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))) * KPI.dir; });
+  }
+  kq('kpiCnt').textContent = rows.length + '개 항목';
+  var h = '<tr>' + KPI_COLS.map(function (c) {
+    return '<th' + (c[0] ? ' data-k="' + c[0] + '"' : ' class="ns"') + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[1] + (c[0] && KPI.sortK === c[0] ? (KPI.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
+  }).join('') + '</tr>';
+  if (!rows.length) h += '<tr><td class="c" colspan="9" style="color:var(--gray)">조건에 맞는 항목이 없습니다.</td></tr>';
+  rows.forEach(function (r) {
+    var gap = r.reported_rate !== null && Math.abs(r.coway_rate - r.reported_rate) >= 0.005;
+    h += '<tr><td class="c">' + esc(r.forwarder) + '</td><td class="l">' + esc(r.kpi + ' ' + r.kpi_name) + '</td><td class="n">' + kpct(r.reported_rate) + '</td>' +
+      '<td class="n' + (gap ? ' gap' : '') + '">' + kpct(r.coway_rate) + '</td><td class="n khide">' + kpct(r.pure_rate) + '</td><td class="n khide">' + kpct(r.exception_share) + '</td>' +
+      '<td class="n">' + kf1(r.coway_score) + ' / ' + r.weight + '</td><td class="c"><span class="kst ' + (r.status === '확인' ? 'chk' : 'ok') + '">' + r.status + '</span></td>' +
+      '<td class="memo">' + esc(r.note) + '</td></tr>';
+  });
+  t.innerHTML = h;
+  t.querySelectorAll('th[data-k]').forEach(function (th) { th.onclick = function () { var k = this.dataset.k; KPI.dir = KPI.sortK === k ? -KPI.dir : 1; KPI.sortK = k; kTable(); }; });
+}
+
+/* 포워더와 맞춰야 할 기준
+ *  자동: 선택월 데이터로 판정 (준수율 공식 차이 / 점수 공식 차이 / 점수 미기재 / 비중 합계·그룹 내 불일치)
+ *  수동: 점검결과 시트 '기준' 탭 (없으면 아래 기본 문구) */
+var KPI_RULES_DEFAULT = [
+  { title: '준수율 공식 통일', text: '코웨이 점검 양식은 (실적+예외)÷전체. 현대글로비스는 실적÷(전체−예외), KCI의 L/T는 1−미준수÷실적으로 계산해 같은 실적이 다르게 나옵니다.' },
+  { title: '점수 공식 통일', text: '한솔·글로비스 양식은 준수율×목표×비중이라 100% 준수해도 만점이 안 됩니다. KCI는 점수 칸이 비어 있고, 삼국발인데 비중을 환경가전(20%)으로 적었습니다.' },
+  { title: '예외 인정 기준 문서화', text: '합짐(한솔), 태풍(전사), 공급사 EIR 미제출(LX), T/S 포트 Roll-over(LX), 청구 지연(LX)을 예외로 볼지 코웨이가 정하고 증빙 양식을 지정해야 합니다.' },
+  { title: 'KPI_1 기준일', text: '가이드는 최초 CRD + 9일. 한솔은 10일 초과로 판정, 글로비스는 출하일 기준이라 최초 CRD 컬럼 확인이 필요합니다.' },
+  { title: 'KPI_2 실제 T/T', text: 'ATA−ATD로 계산해야 합니다. 한솔 RAW는 Revised ETA−Revised ETD를 쓰고 있습니다.' }
+];
+function kAutoChecks(){
+  var rows = KPI.data.rows.filter(function (r) { return r.month === KPI.month && (KPI.fwd === '전체' || r.forwarder === KPI.fwd); });
+  var out = [], by = {};
+  rows.forEach(function (r) { (by[r.forwarder] = by[r.forwarder] || []).push(r); });
+  function list(a, fn){ return a.map(fn).join(', '); }
+  // 1) 포워더 제출 준수율 ≠ 점검 준수율 → 계산 공식이 다름
+  kFwds().forEach(function (fw) {
+    var a = (by[fw] || []).filter(function (r) { return r.reported_rate !== null && Math.abs(r.coway_rate - r.reported_rate) >= 0.005; });
+    if (a.length) out.push({ t: '준수율 공식 차이', fw: fw, x: list(a, function (r) { return r.kpi + ' 포워더 제출 ' + kpct(r.reported_rate) + ' / 점검 ' + kpct(r.coway_rate); }) + ' — (실적+예외)÷전체 기준으로 맞춰야 합니다.' });
+  });
+  // 2) 포워더 제출 점수 ≠ 포워더 제출 준수율 × 비중 → 점수 공식이 다름 (예: 준수율×목표×비중)
+  kFwds().forEach(function (fw) {
+    var a = (by[fw] || []).filter(function (r) { return r.reported_score !== null && r.reported_rate !== null && Math.abs(r.reported_score - r.reported_rate * r.weight) > 0.1; });
+    if (a.length) out.push({ t: '점수 공식 차이', fw: fw, x: list(a, function (r) { return r.kpi + ' 포워더 제출 ' + kf1(r.reported_score) + ' / 제출 준수율×비중 ' + kf1(r.reported_rate * r.weight); }) + ' — 점수 = 준수율×비중으로 맞춰야 합니다.' });
+  });
+  // 3) 포워더 제출 점수 미기재
+  kFwds().forEach(function (fw) {
+    var a = (by[fw] || []).filter(function (r) { return r.reported_score === null; });
+    if (a.length) out.push({ t: '포워더 제출 점수 미기재', fw: fw, x: a.length === (by[fw] || []).length ? '모든 KPI의 포워더 제출 점수가 비어 있습니다.' : list(a, function (r) { return r.kpi; }) + ' 포워더 제출 점수가 비어 있습니다.' });
+  });
+  // 4) 비중 합계 100% 아님 / 같은 그룹 안에서 KPI 비중이 다름
+  kFwds().forEach(function (fw) {
+    var a = by[fw] || []; if (!a.length) return;
+    var tot = sum(a, 'weight'); if (tot !== 100) out.push({ t: '비중 합계 오류', fw: fw, x: '비중 합계가 ' + tot + '%입니다 (100% 기준).' });
+  });
+  var grp = {};
+  KPI.data.rows.filter(function (r) { return r.month === KPI.month; }).forEach(function (r) { var k = r.group + '|' + r.kpi; (grp[k] = grp[k] || {})[r.forwarder] = r.weight; });
+  Object.keys(grp).forEach(function (k) {
+    var w = grp[k], vals = Object.keys(w).map(function (fw) { return w[fw]; });
+    if (vals.some(function (v) { return v !== vals[0]; })) {
+      var p = k.split('|'), fws = Object.keys(w).filter(function (fw) { return KPI.fwd === '전체' || fw === KPI.fwd; });
+      if (fws.length) out.push({ t: '비중 불일치', fw: '', x: (p[0] === '삼국발' ? '삼국발 홈케어' : '환경가전') + ' ' + p[1] + ' 비중이 포워더마다 다릅니다: ' + list(Object.keys(w), function (fw) { return fw + ' ' + w[fw] + '%'; }) });
+    }
+  });
+  return out;
+}
+function kRules(){
+  var auto = kAutoChecks();
+  kq('kpiAuto').innerHTML = auto.length ? auto.map(function (c) {
+    return '<li><b>' + esc(c.t) + '</b>' + (c.fw ? '<span class="kfw">' + esc(c.fw) + '</span>' : '') + ' ' + esc(c.x) + '</li>';
+  }).join('') : '<li class="none">선택한 달 데이터에서 공식·점수·비중 차이가 발견되지 않았습니다.</li>';
+  var rules = KPI.data.rules, src = kq('kpiRuleSrc');
+  if (!rules) { rules = KPI_RULES_DEFAULT; src.textContent = "(기본 문구 · 점검결과 시트에 '기준' 탭을 만들면 직접 관리할 수 있습니다)"; }
+  else {
+    rules = rules.filter(function (r) {
+      if (/완료|해결|종료/.test(r.status)) return false;
+      if (r.from && r.from > KPI.month) return false;
+      return KPI.fwd === '전체' || !r.fwd || r.fwd.indexOf(KPI.fwd) >= 0 || /전체|공통/.test(r.fwd);
+    });
+    src.textContent = "(점검결과 시트 '기준' 탭 · 상태가 완료인 항목은 숨김)";
+  }
+  kq('kpiRules').innerHTML = rules.length ? rules.map(function (r) {
+    return '<li><b>' + esc(r.title) + '.</b>' + (r.fwd ? '<span class="kfw">' + esc(r.fwd) + '</span>' : '') + (r.status ? '<span class="kfw" style="background:var(--gold-bg);color:#8A6500">' + esc(r.status) + '</span>' : '') + ' ' + esc(r.text) + '</li>';
+  }).join('') : '<li class="none">진행 중인 기준 항목이 없습니다.</li>';
+}
+
+// 탭을 처음 열 때 불러오기, 창 크기가 바뀌면 추이 차트 다시 그리기
+document.querySelector('.tab[data-panel="p-kpi"]').addEventListener('click', function () { setTimeout(function () { if (!KPI.data) loadKpi(); else kTrend(); }, 0); });
+var kRz; window.addEventListener('resize', function () { clearTimeout(kRz); kRz = setTimeout(function () { if (KPI.data && kq('p-kpi').classList.contains('on')) kTrend(); }, 150); });
+</script>

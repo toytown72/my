@@ -1,0 +1,220 @@
+<title>SCM Workbench 인수인계</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 웹앱과 같은 톤(연회색 바탕 + 흰 카드), 왼쪽 정렬 문서 한 단 · 표는 카드 안에서 가로 스크롤 */
+:root{
+  --bg:#F2F4F6; --card:#FFFFFF; --fg:#191F28; --fg2:#4E5968; --fg3:#6B7684; --line:#E5E8EB;
+  --accent:#3182F6; --accent-dk:#1B64DA; --soft:#E8F3FF; --warn-bg:#FFF8EC; --warn:#A85F00; --ok:#0B6E3F; --ok-bg:#E9F7EF; --code-bg:#F2F4F6;
+  --font:'Noto Sans KR','Malgun Gothic',system-ui,sans-serif; --mono:'JetBrains Mono',Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101319; --card:#191D25; --fg:#E9ECEF; --fg2:#B0B8C1; --fg3:#8B95A1; --line:#2C323C;
+  --accent:#5B9BFF; --accent-dk:#8AB8FF; --soft:#1C2A40; --warn-bg:#2E2414; --warn:#F2B661; --ok:#6FD39A; --ok-bg:#16291F; --code-bg:#232832; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101319; --card:#191D25; --fg:#E9ECEF; --fg2:#B0B8C1; --fg3:#8B95A1; --line:#2C323C;
+  --accent:#5B9BFF; --accent-dk:#8AB8FF; --soft:#1C2A40; --warn-bg:#2E2414; --warn:#F2B661; --ok:#6FD39A; --ok-bg:#16291F; --code-bg:#232832; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.page{max-width:920px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header.top{display:flex;flex-direction:column;gap:6px;padding:0 4px 8px}
+.eyebrow{font-size:14px;color:var(--fg2);font-weight:500}
+h1{margin:0;font-size:32px;line-height:1.3;font-weight:800;letter-spacing:-.8px;text-wrap:balance}
+.lead{margin:0;color:var(--fg2);font-size:16px;max-width:65ch}
+.card{background:var(--card);border-radius:20px;padding:24px;min-width:0}
+h2{margin:0 0 12px;font-size:20px;font-weight:800;letter-spacing:-.4px;text-wrap:balance}
+h3{margin:18px 0 6px;font-size:16px;font-weight:700}
+p{margin:0 0 10px;max-width:68ch}
+.muted{color:var(--fg3);font-size:13.5px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:14px}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start}
+ol.steps>li::before{content:counter(s);width:32px;height:32px;border-radius:10px;background:var(--soft);color:var(--accent-dk);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+ol.steps>li>div{min-width:0}
+ol.steps b{font-weight:700}
+ul{margin:4px 0 0;padding-left:20px} ul li{margin:2px 0}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);padding:1px 6px;border-radius:6px;word-break:break-all}
+.tbl{overflow-x:auto;margin-top:6px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--fg3);font-weight:700;white-space:nowrap}
+td.k{font-weight:700;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.p-week{background:var(--soft);color:var(--accent-dk)} .p-month{background:var(--ok-bg);color:var(--ok)} .p-auto{background:var(--code-bg);color:var(--fg2)}
+.note{background:var(--warn-bg);border-radius:14px;padding:14px 16px;color:var(--fg)}
+.note b{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{background:var(--bg);border-radius:14px;padding:14px 16px;min-width:0}
+.mini b{display:block;margin-bottom:2px}
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{font-size:13.5px;font-weight:600;color:var(--fg2);text-decoration:none;background:var(--card);padding:6px 12px;border-radius:10px}
+.toc a:hover,.toc a:focus-visible{color:var(--accent-dk);outline:2px solid var(--soft)}
+footer{color:var(--fg3);font-size:13px;padding:8px 4px}
+</style>
+
+<div class="page">
+  <header class="top">
+    <span class="eyebrow">글로벌SCM팀 · 2026년 11월</span>
+    <h1>SCM Workbench 인수인계</h1>
+    <p class="lead">이한상님이 쓰던 업무 자동화 웹앱을 후임자가 자기 계정으로 복사해 그대로 쓰기 위한 안내입니다. 넘기기 전 준비, 첫 설정, 매주 할 일, 자주 나는 오류 순서로 정리했습니다.</p>
+  </header>
+
+  <nav class="toc" aria-label="목차">
+    <a href="#before">넘기기 전 준비</a><a href="#setup">후임자 첫 설정</a><a href="#names">이름 바꿀 곳</a>
+    <a href="#weekly">탭별 할 일</a><a href="#first-mail">첫 주 목요일 메일</a><a href="#errors">자주 나는 오류</a><a href="#files">코드 파일</a>
+  </nav>
+
+  <section class="card">
+    <h2>이 웹앱이 하는 일</h2>
+    <p>구글 시트 데이터를 읽어 보고서·주차 비교·배포 파일·안내 메일을 만드는 Google Apps Script 웹앱입니다. 상단 탭은 8개입니다.</p>
+    <div class="grid2">
+      <div class="mini"><b>물류비보고</b><span class="muted">월별 해외법인 수출 물류비 보고서, 엑셀·PDF</span></div>
+      <div class="mini"><b>공급계획</b><span class="muted">2003 플랜트(해외공장) 금주 vs 전주, 생산처별 표·증감 사유</span></div>
+      <div class="mini"><b>포워더 KPI</b><span class="muted">월별 포워더 KPI 점검결과와 합의 기준</span></div>
+      <div class="mini"><b>포워더 이슈사항</b><span class="muted">포워더 메일을 매일 07시 자동 정리</span></div>
+      <div class="mini"><b>RTP 작성</b><span class="muted">목요일 RTP Production &amp; Shipping schedule 엑셀</span></div>
+      <div class="mini"><b>FCST 요약</b><span class="muted">목요일 Confirmed &amp; FCST update 엑셀 + 배포 메일</span></div>
+      <div class="mini"><b>FedEx 미납</b><span class="muted">FedEx 청구 업로드, 미납 관리, 담당자 안내 메일</span></div>
+      <div class="mini"><b>원본</b><span class="muted">데이터 시트 바로가기 메뉴</span></div>
+    </div>
+  </section>
+
+  <section class="card" id="before">
+    <h2>넘기기 전 준비 (이한상님)</h2>
+    <ol class="steps">
+      <li><div><b>데이터 시트 7개를 후임자에게 편집 권한으로 공유</b>
+        <ul>
+          <li>물류비 (누적·팀예산) — 코드 <code>SS_ID</code></li>
+          <li>공급계획 (2003 플랜트 주차 시트·정리·품목마스터) — <code>SUP_ID</code></li>
+          <li>포워더 KPI 점검결과 (YY.MM 탭·기준·이슈사항) — <code>KPI_ID</code></li>
+          <li>@RAW_ZMMR2110 (RTP용 SAP 데이터) — <code>RAW_ID</code></li>
+          <li>W주차 월별판매계획 (FCST용) — <code>FC_ID</code></li>
+          <li>FedEx관련 (미납장부·월별내역·담당자마스터·설정 등) — <code>FX_ID</code></li>
+          <li>업무일정표 — <code>SCH_ID</code> (화면에서는 지웠고 원본 메뉴 바로가기만 남음)</li>
+        </ul>
+        <p class="muted">웹앱 상단 <b>원본</b> 메뉴에 각 시트 링크가 있습니다. 공유하면 후임자 사본에서도 같은 시트를 그대로 읽습니다.</p></div></li>
+      <li><div><b>Apps Script 프로젝트를 후임자에게 공유</b> (보기 권한 이상). 후임자가 이 프로젝트를 열어 사본을 만듭니다.</div></li>
+      <li><div><b>최근 메일 전달</b>
+        <ul>
+          <li>지난주 목요일 배포 메일 <code>26년 W.. Confirmed W.. Update FCST_EMS</code> (받는 사람·참조 확인용)</li>
+          <li>중국공장 RTP <code>…_GPT.xlsx</code> 메일 수신자에 후임자 추가 요청</li>
+          <li>포워더사(한솔·글로비스·KCI·LX판토스) 업무 메일 수신자 변경 요청</li>
+        </ul></div></li>
+      <li><div><b>후임자 설정이 끝나면 내 계정 트리거 삭제.</b> Apps Script 편집기 왼쪽 <b>트리거(⏰)</b>에서 <code>updateForwarderIssues</code>, <code>fcRollWeek</code> 2개를 지웁니다. 그대로 두면 이한상님 계정으로 계속 돌아갑니다.</div></li>
+    </ol>
+  </section>
+
+  <section class="card" id="setup">
+    <h2>후임자 첫 설정</h2>
+    <ol class="steps">
+      <li><div><b>사본 만들기</b> — 공유받은 프로젝트를 열고 왼쪽 <b>개요(ⓘ)</b> → 오른쪽 위 <b>사본 만들기</b>. 이름을 예: <code>SCM Workbench_홍길동</code> 으로 바꿉니다. 이후 작업은 모두 이 사본에서 합니다.</div></li>
+      <li><div><b>이름 바꾸기</b> — 아래 <a href="#names">이름 바꿀 곳</a> 표의 5곳을 고칩니다.</div></li>
+      <li><div><b>권한 승인</b> — 편집기 위쪽 함수 목록에서 하나씩 골라 <b>실행</b>합니다. 처음 실행할 때 구글 권한 창이 뜨면 승인합니다.
+        <ul>
+          <li><code>checkRaw</code> → RAW 시트 읽기</li>
+          <li><code>checkFcst</code> → FCST 시트 주차 목록·고정 양식</li>
+          <li><code>checkRtpMail</code> → 메일 첨부 검색 (Gmail 권한)</li>
+          <li><code>installIssueTrigger</code> → 포워더 이슈 매일 07시 자동 정리 (한 번만)</li>
+          <li><code>installFcstTrigger</code> → FCST 구글 시트를 열면 탭·제목 주차를 이번 주로 자동 변경 (한 번만)</li>
+        </ul>
+        <p class="muted"><code>checkFcstMail</code> 은 첫 주에는 "찾지 못했습니다"가 정상입니다. <a href="#first-mail">첫 주 목요일 메일</a>을 참고하세요.</p></div></li>
+      <li><div><b>배포</b> — 오른쪽 위 <b>배포 → 새 배포</b> → 유형 <b>웹 앱</b>.
+        <ul>
+          <li>다음 사용자 인증정보로 실행: <b>나</b> (후임자 본인)</li>
+          <li>액세스 권한: <b>나만</b></li>
+        </ul>
+        나온 웹앱 주소를 즐겨찾기에 넣습니다. 이한상님 웹앱 주소와는 다릅니다.</div></li>
+      <li><div><b>코드를 고친 뒤에는 꼭 새 버전으로 다시 배포</b> — <b>배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포</b>. 저장만 하면 웹앱에는 반영되지 않습니다.</div></li>
+    </ol>
+  </section>
+
+  <section class="card" id="names">
+    <h2>이름 바꿀 곳</h2>
+    <p>지금은 이한상님 이름이 코드와 시트에 직접 들어 있습니다. 사본에서 아래만 바꾸면 됩니다.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>파일 · 위치</th><th>지금 값</th><th>바꿀 내용</th></tr></thead>
+      <tbody>
+        <tr><td class="k">FcstData.gs<br><code>FC_SENDER</code></td><td><code>이한상[글로벌SCM팀/han sang lee]</code></td><td>목요일 메일 보낸 사람 이름. 후임자 이름 표기로 변경</td></tr>
+        <tr><td class="k">Code.gs<br><code>setTitle(…)</code></td><td><code>이한상 업무 자동화</code></td><td>브라우저 탭 제목. 예: <code>SCM Workbench</code></td></tr>
+        <tr><td class="k">Index.html<br><code>class="foot"</code></td><td><code>글로벌SCM팀 이한상 · 업무 자동화</code></td><td>화면 맨 아래 문구</td></tr>
+        <tr><td class="k">FedEx관련 시트<br><b>설정</b> 탭</td><td>발신자명 비어 있으면 <code>이한상</code></td><td>발신자명·부서·전화·휴대폰·서명 이메일을 후임자 정보로 입력 (코드 수정 없음)</td></tr>
+        <tr><td class="k">KpiData.gs<br><code>ISSUE_CFG.since</code></td><td><code>2026-08-15</code></td><td>포워더 이슈 메일 검색 시작일. 후임자가 담당을 맡은 날짜로 변경</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="weekly">
+    <h2>탭별 할 일</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>탭</th><th>주기</th><th>준비 (시트에 붙여넣기)</th><th>웹앱에서</th></tr></thead>
+      <tbody>
+        <tr><td class="k">RTP 작성</td><td><span class="pill p-week">매주 목</span></td>
+          <td>SAP ZMMR2110 결과를 @RAW 시트에 날짜 이름 시트로 (예: <code>Sheet1_20261112_확정</code>)</td>
+          <td>기준 파일은 메일 첨부에서 자동 선택 → [신규 행 미리보기] → 생산처 확인 → [엑셀 만들기]</td></tr>
+        <tr><td class="k">FCST 요약</td><td><span class="pill p-week">매주 목</span></td>
+          <td>FCST 시트를 열면 탭이 이번 주(<code>W46_월별판매계획</code>, <code>W46_세부시트</code>)로 자동으로 바뀜 → SAP ZEXR1205 결과를 붙여넣기</td>
+          <td>[불러오기 · 검증] → ✔ 확인 → [엑셀 만들기] → [메일 쓰기] → [나에게 테스트] → [보내기]</td></tr>
+        <tr><td class="k">공급계획</td><td><span class="pill p-week">매주</span></td>
+          <td>SAP 주차 데이터를 공급계획 시트에 주차 이름 시트로 (예: <code>w46</code>). 신규 품목이 생기면 <b>품목마스터</b> 탭에 취합용 파일 '전사제품공급계획상세' A~I열을 다시 붙여넣기</td>
+          <td>주차 선택 → 증감·사유 확인 → [사유 복사] / [정리 시트 업데이트] / [엑셀 다운로드]</td></tr>
+        <tr><td class="k">물류비보고</td><td><span class="pill p-month">매월</span></td>
+          <td>물류비 시트 <b>누적</b>에 당월 실적 추가. <b>팀예산</b>의 <code>* 전체 예산</code> 표는 SAP 예산을 <b>1월~보고 월</b>로 조회해 원본 그대로 붙여넣기(4분기만 뽑으면 예산 比가 수백 %로 부풀려짐), <code>* 당월 예산</code> 표는 보고 월</td>
+          <td>보고 월 선택 → [엑셀 다운로드] / [PDF 다운로드]</td></tr>
+        <tr><td class="k">FedEx 미납</td><td><span class="pill p-month">매월</span></td>
+          <td>FedEx에서 받은 청구 파일(.xlsx/.csv)</td>
+          <td>[월별 업로드]에 파일 → 저장 → [담당자]에서 이메일 없는 사람 입력 → [메일 발송]에서 나에게 확인 후 발송 → 결제되면 [미납 관리]에서 결제완료</td></tr>
+        <tr><td class="k">포워더 KPI</td><td><span class="pill p-month">매월</span></td>
+          <td>점검결과 시트에 <code>YY.MM</code> 탭 추가, 합의 기준은 <b>기준</b> 탭</td>
+          <td>조회만. 비고에 '완료'가 있으면 정상 처리로 봄</td></tr>
+        <tr><td class="k">포워더 이슈사항</td><td><span class="pill p-auto">자동</span></td>
+          <td>없음 (매일 07시 메일함 검색 → 점검결과 시트 <b>이슈사항</b> 탭)</td>
+          <td>상태·비고는 시트에서 직접 수정. 바로 반영하려면 [메일 다시 검색]</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="first-mail">
+    <h2>첫 주 목요일 메일</h2>
+    <p>FCST 요약 탭의 [메일 쓰기]는 <b>실행하는 사람의 보낸편지함</b>에서 지난번 <code>… Confirmed W.. Update FCST…</code> 메일을 찾아 받는 사람·참조·본문을 가져옵니다. 후임자 보낸편지함에는 아직 이 메일이 없어서 첫 주에는 찾지 못합니다.</p>
+    <ol class="steps">
+      <li><div>웹앱에서 RTP·FCST 엑셀을 평소처럼 만듭니다.</div></li>
+      <li><div>Gmail에서 직접 새 메일을 씁니다. 이한상님이 전달해 준 지난 메일의 받는 사람·참조와 본문을 그대로 옮기고, 엑셀 2개를 첨부합니다.</div></li>
+      <li><div>제목은 같은 형식으로 맞춥니다. 예: <code>26년 W46 Confirmed W49 Update FCST_EMS</code> (주차 + 3)</div></li>
+      <li><div>다음 주부터는 웹앱 [메일 쓰기]가 이 메일을 찾아 주차만 바꿔 줍니다. 요약 표도 자동으로 들어갑니다.</div></li>
+    </ol>
+  </section>
+
+  <section class="card" id="errors">
+    <h2>자주 나는 오류</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>화면 메시지</th><th>원인</th><th>해결</th></tr></thead>
+      <tbody>
+        <tr><td class="k">합계 검증에 불일치가 있습니다</td><td>월별판매계획 탭에 지난주 값이 남아 있거나, 세부시트와 다른 주차 데이터</td><td>탭을 새로 만들어 이번 주 데이터만 붙여넣기. A열에 SAP 화면 글자(| 구분)로 붙어도 자동 인식</td></tr>
+        <tr><td class="k">… 메일을 찾지 못했습니다</td><td>내 보낸편지함에 지난 목요일 메일이 없음 (첫 주)</td><td><a href="#first-mail">첫 주 목요일 메일</a> 참고</td></tr>
+        <tr><td class="k">… 라는 이름의 HTML 파일을 찾을 수 없습니다</td><td>편집기의 HTML 파일 이름이 다름</td><td>파일 이름을 <code>Kpi</code>, <code>Issues</code>, <code>Rtp</code>, <code>RtpCore</code>, <code>Fcst</code>, <code>Fedex</code> 로 정확히 (확장자 없이)</td></tr>
+        <tr><td class="k">고쳤는데 화면이 그대로</td><td>새 버전 배포를 안 함</td><td>배포 관리 → 새 버전 → 배포 후 웹앱 새로고침</td></tr>
+        <tr><td class="k">권한 / 열 수 없습니다</td><td>데이터 시트 공유 누락 또는 권한 승인 전</td><td>시트 편집 권한 확인, 편집기에서 해당 check 함수 한 번 실행</td></tr>
+        <tr><td class="k">RTP 기준 파일 없음</td><td>최근 5주 메일에 RTP 첨부가 없음</td><td>[엑셀 파일 첨부]로 지난주 _SCM 또는 중국공장 _GPT 파일 직접 첨부</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note" style="margin-top:14px"><b>메일 발송 전 확인.</b> [보내기]는 확인 창 뒤에 바로 실제 수신자에게 나갑니다. 매주 [나에게 테스트]로 제목·표·첨부 2개를 먼저 확인하세요.</div>
+  </section>
+
+  <section class="card" id="files">
+    <h2>코드 파일</h2>
+    <p class="muted">편집기에서 .gs는 '스크립트', 나머지는 'HTML' 파일입니다. 같은 이름의 .gs와 .html은 둘 수 없어서 서버 파일 이름에 Data가 붙어 있습니다.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>파일</th><th>역할</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Code.gs</td><td>웹앱 시작, 물류비보고, 공급계획(증감 사유 포함), 원본 메뉴</td></tr>
+        <tr><td class="k">Index.html</td><td>화면 틀·디자인·탭·로고, 물류비보고·공급계획 화면</td></tr>
+        <tr><td class="k">KpiData.gs · Kpi.html · Issues.html</td><td>포워더 KPI, 포워더 이슈 메일 정리(트리거)</td></tr>
+        <tr><td class="k">RtpData.gs · Rtp.html · RtpCore.html</td><td>RTP 작성 (RAW 시트 읽기, 기준 파일 메일 첨부, 엑셀 생성)</td></tr>
+        <tr><td class="k">FcstData.gs · Fcst.html</td><td>FCST 요약, 고정 양식, 목요일 메일 발송</td></tr>
+        <tr><td class="k">FedexData.gs · Fedex.html</td><td>FedEx 미납 업로드·관리·안내 메일</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <footer>문의: 이한상 (글로벌SCM팀) · 이 문서는 2026년 11월 기준 웹앱 코드로 작성했습니다.</footer>
+</div>

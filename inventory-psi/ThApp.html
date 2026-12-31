@@ -1,0 +1,134 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var T = { chart: null, loaded: false, sec: 'all', data: null };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '—' : Number(Math.round(n)).toLocaleString('ko-KR'); }
+
+  /* 상단 탭 전환 — 이 핸들러는 태국 패널만 담당(다른 패널은 VnApp 핸들러가 처리) */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var tab = b.dataset.tab;
+    $('panel-th').hidden = tab !== 'th';
+    $('thCtl').hidden = tab !== 'th';
+    if (tab === 'th' && !T.loaded) { T.loaded = true; first(); }
+  });
+
+  $('thReload').onclick = function () { sync(true); };
+  $('thDate').onchange = function () { load($('thDate').value); };
+  $('thQ').addEventListener('input', function () { renderSkus(); });
+  $('thSec').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    T.sec = b.dataset.v;
+    [].forEach.call($('thSec').children, function (x) { x.classList.toggle('on', x === b); });
+    renderSkus();
+  });
+
+  function first() {
+    if ($('thSender')) $('thSender').textContent = '[태국법인] 일일 재고 현황';
+    sync(false);
+  }
+
+  /* Gmail 스캔(처음·새로고침) → 날짜 채우고 최신일 로드 */
+  function sync(fromBtn) {
+    $('thStatusText').textContent = fromBtn ? 'Gmail에서 새 메일을 확인하는 중…' : '처음이라 Gmail에서 태국 일일재고 메일을 읽는 중… (조금 걸려요)';
+    $('thStatus').classList.remove('err');
+    rpc('thSync').then(function (r) {
+      if ($('thSheetLink') && r.sheetUrl) $('thSheetLink').href = r.sheetUrl;
+      fillDates(r.dates || [], r.latest);
+      if (!r.dates || !r.dates.length) {
+        $('thStatusText').textContent = '최근 메일에서 태국 일일재고를 찾지 못했어요. 보낸사람·제목을 확인하거나 편집기에서 checkTh 를 실행해 주세요.';
+        render({ empty: true });
+        return;
+      }
+      if (fromBtn && r.added != null) $('thStatusText').textContent = '새로고침: ' + r.added + '행 반영 · 최신 ' + r.latest;
+      load(r.latest);
+    }).catch(function (e) { $('thStatus').classList.add('err'); $('thStatusText').textContent = '불러오기 실패: ' + e.message + ' — Gmail 권한 승인이 필요할 수 있어요(편집기에서 checkTh 실행).'; });
+  }
+
+  function fillDates(dates, latest) {
+    var sel = $('thDate');
+    sel.innerHTML = dates.slice().reverse().map(function (d) { return '<option value="' + d + '">' + d + '</option>'; }).join('');
+    if (latest) sel.value = latest;
+  }
+
+  function load(day) {
+    $('thStatusText').textContent = (day || '') + ' 집계 중…';
+    rpc('getThAgg', day || '').then(render).catch(function (e) { $('thStatus').classList.add('err'); $('thStatusText').textContent = '집계 실패: ' + e.message; });
+  }
+
+  function render(d) {
+    T.data = d;
+    if (!d || d.empty) {
+      $('thStatusText').textContent = (d && d.empty) ? '아직 누적된 데이터가 없어요.' : '데이터 없음';
+      $('thK1').textContent = $('thK2').textContent = $('thK3').textContent = $('thK4').textContent = $('thK5').textContent = '—';
+      drawChart([]); $('thRows').innerHTML = '<tr><td class="empty" colspan="9">자료 없음</td></tr>'; $('thHead').innerHTML = '';
+      return;
+    }
+    var k = d.kpi || {};
+    $('thStatusText').textContent = d.date + ' 기준 · SKU ' + fmt(k.skuN) + '개 · 누적 ' + (d.dates ? d.dates.length : 0) + '일';
+    $('thTitle').textContent = d.date + ' 재고 지속성 · 에이징';
+    $('thK1').textContent = fmt(k.avail); $('thK1s').textContent = '현재고 ' + fmt(k.current) + ' − 예약 ' + fmt(k.reserved);
+    $('thK2').textContent = fmt(k.aged);
+    $('thK3').textContent = (k.agedShare != null ? k.agedShare : 0) + '%';
+    $('thK4').textContent = fmt(k.skusAged); $('thK4s').textContent = '전체 ' + fmt(k.skuN) + ' SKU 중';
+    $('thK5').textContent = fmt(k.slow);
+    drawChart(d.trend || []);
+    renderSkus();
+  }
+
+  function renderSkus() {
+    var d = T.data; if (!d || !d.skus) return;
+    var q = ($('thQ').value || '').trim().toLowerCase();
+    var rows = d.skus.filter(function (r) {
+      if (T.sec !== 'all' && r.section !== T.sec) return false;
+      if (q && String(r.model).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    $('thHead').innerHTML = '<tr>' +
+      '<th>#</th><th class="l">모델</th><th>M/Share</th><th>현재고</th><th>예약</th><th>가용</th>' +
+      '<th>일평균<br>주문</th><th>DOH<br>(일)</th><th>장기재고<br>&gt;12M</th></tr>';
+    var html = rows.map(function (r) {
+      var slow = r.doh >= 90 && r.available > 0 && r.aged12 / r.available >= 0.3;
+      var agedCls = r.aged12 > 0 ? ' class="c-over"' : ' class="zero"';
+      return '<tr>' +
+        '<td>' + fmt(r.rank) + '</td>' +
+        '<td class="l"><b>' + esc(r.model) + '</b>' + (r.section === 'core' ? '' : ' <span class="note" style="margin:0">·롱테일</span>') + '</td>' +
+        '<td>' + (r.mshare != null ? r.mshare + '%' : '—') + '</td>' +
+        '<td class="num">' + fmt(r.current) + '</td>' +
+        '<td class="num">' + fmt(r.reserved) + '</td>' +
+        '<td class="num">' + fmt(r.available) + '</td>' +
+        '<td class="num">' + (r.ado != null ? Number(r.ado).toFixed(1) : '—') + '</td>' +
+        '<td class="num"' + (slow ? ' style="color:var(--under);font-weight:700"' : '') + '>' + (r.doh != null ? Number(r.doh).toFixed(0) : '—') + '</td>' +
+        '<td class="num"' + agedCls + '>' + fmt(r.aged12) + '</td></tr>';
+    }).join('');
+    $('thRows').innerHTML = html || '<tr><td class="empty" colspan="9">검색 결과 없음</td></tr>';
+    $('thCount').textContent = rows.length + ' SKU';
+  }
+
+  function drawChart(trend) {
+    var labels = trend.map(function (t) { return t.date.slice(5); });   // MM-DD
+    var avail = trend.map(function (t) { return t.avail; }), aged = trend.map(function (t) { return t.aged; });
+    if (T.chart) T.chart.destroy();
+    if (!labels.length || !window.Chart) { var cv = $('thChart'); if (cv && cv.getContext) cv.getContext('2d').clearRect(0, 0, 3000, 600); return; }
+    T.chart = new Chart($('thChart'), {
+      type: 'line',
+      data: { labels: labels, datasets: [
+        { label: '총 가용재고', data: avail, borderColor: '#185FA5', backgroundColor: 'rgba(24,95,165,.08)', borderWidth: 2, pointRadius: 2, tension: .25, fill: true, yAxisID: 'y' },
+        { label: '장기재고>12M', data: aged, borderColor: '#D70015', backgroundColor: 'rgba(215,0,21,.06)', borderWidth: 2, pointRadius: 2, tension: .25, fill: true, yAxisID: 'y1' }
+      ] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.raw); } } } },
+        scales: {
+          x: { ticks: { autoSkip: true, maxRotation: 0, color: '#86868B' }, grid: { display: false } },
+          y: { position: 'left', beginAtZero: true, ticks: { color: '#185FA5', precision: 0, callback: function (v) { return fmt(v); } }, grid: { color: '#EFEFF2' } },
+          y1: { position: 'right', beginAtZero: true, ticks: { color: '#D70015', precision: 0, callback: function (v) { return fmt(v); } }, grid: { display: false } }
+        }
+      }
+    });
+  }
+})();
+</script>

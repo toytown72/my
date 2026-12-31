@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>태국법인 물류 진단</title>
+<style>
+:root{
+  --bg:#f5f7fa; --card:#ffffff; --ink:#1d2433; --sub:#5b6577; --line:#e3e8ef;
+  --brand:#0075c2; --brand-soft:#e6f2fb; --warn:#c2410c; --warn-soft:#fff1e8;
+  --ok:#15803d; --ok-soft:#e9f7ee; --mid:#7c5e00; --mid-soft:#fdf6dc;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#11151c; --card:#1a2029; --ink:#e6eaf0; --sub:#9aa4b4; --line:#2c3440;
+    --brand:#4fa8e8; --brand-soft:#16293a; --warn:#fb923c; --warn-soft:#3a2216;
+    --ok:#4ade80; --ok-soft:#14301f; --mid:#facc15; --mid-soft:#332b0f;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:15px;line-height:1.65}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:18px 0 10px;flex-wrap:wrap}
+h1{font-size:21px;margin:0}
+.meta{color:var(--sub);font-size:13px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--sub);
+  border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--brand);border-bottom-color:var(--brand)}
+main{padding:24px 0 60px}
+section.tab{display:none}
+section.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 14px;color:var(--brand)}
+h3{font-size:15px;margin:18px 0 8px}
+p{margin:6px 0}
+ul,ol{margin:6px 0;padding-left:22px}
+li{margin:3px 0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--brand-soft);font-weight:600;white-space:nowrap}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.b-pri{background:var(--warn-soft);color:var(--warn)}
+.b-mid{background:var(--mid-soft);color:var(--mid)}
+.b-long{background:var(--line);color:var(--sub)}
+.b-ok{background:var(--ok-soft);color:var(--ok)}
+.alert{background:var(--warn-soft);border-left:4px solid var(--warn);padding:12px 16px;border-radius:8px;margin:10px 0}
+.alert b{color:var(--warn)}
+.note{background:var(--brand-soft);border-left:4px solid var(--brand);padding:12px 16px;border-radius:8px;margin:10px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .v{font-size:24px;font-weight:800;color:var(--brand)}
+.kpi .l{font-size:13px;color:var(--sub)}
+.kpi.w .v{color:var(--warn)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0 4px}
+.step{border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:10px;padding:12px 14px;background:var(--card)}
+.step .n{font-size:12px;color:var(--sub);font-weight:700}
+.step .t{font-weight:700;margin:2px 0 4px}
+.step .d{font-size:13px;color:var(--sub)}
+.formula{font-family:Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;font-size:14px}
+.mail{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px;font-size:14px}
+.mailhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.mailhead .h{font-size:13px;color:var(--sub)}
+.copy{border:1px solid var(--brand);background:var(--card);color:var(--brand);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.copy:hover{background:var(--brand-soft)}
+.check li{list-style:none;margin-left:-22px}
+.check li::before{content:"☐ ";color:var(--brand)}
+@media print{
+  header{position:static} nav,.copy{display:none}
+  section.tab{display:block!important;page-break-before:always}
+  section.tab:first-of-type{page-break-before:auto}
+  body{background:#fff}
+}
+@media (max-width:600px){ .card{padding:16px} h1{font-size:18px} }
+</style>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>태국법인 물류팀 운영 진단 · 컨설팅</h1>
+        <div class="meta">SCM실 · 이한상 · 최준혁 · 2026-11-24 · 근거: 문성민님 요청 메일(11/19), 첨부 「태국법인 LC팀 본사지원 요청사항.pptx」 · 발표 자료: 태국법인_물류컨설팅_진단계획_v2.pptx</div>
+      </div>
+      <div class="meta">Coway Confidential</div>
+    </div>
+    <nav>
+      <button class="on" data-t="t0">⓪ 내 할 일 가이드</button>
+      <button data-t="t1">① 실장님 보고</button>
+      <button data-t="t2">② 진단 프레임</button>
+      <button data-t="t3">③ 회신 메일 (v3)</button>
+      <button data-t="t4">④ 현장 일정 (2인)</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ========== ⓪ 내 할 일 ========== -->
+<section class="tab on" id="t0">
+  <div class="note">
+    <b>방식:</b> 요청 과제 5개를 그대로 "수행"하지 않고, <b>세 가지 판단</b>에 숫자로 답하는 <b>가설 기반 진단</b>으로 진행해요.
+    ① 인원이 부족한가, 배분이 문제인가 ② 결품은 어디서 생기는가 ③ 무엇을 먼저 할 것인가.<br>
+    <b>팀:</b> 이한상(Inbound·조직 트랙) + 최준혁(창고·운송 트랙)이 5일 동안 두 트랙을 병행해요.<br>
+    <b>일정:</b> 12/7(월) ~ 12/11(금) 기준. 1월로 정해지면 같은 간격으로 뒤로 밀면 돼요.
+  </div>
+
+  <div class="card">
+    <h2>한눈에 보기</h2>
+    <div class="flow">
+      <div class="step"><div class="n">이번 주 · 11/24~27</div><div class="t">승인 · 회신</div><div class="d">실장님 승인 → 법인 회신, 사전 데이터 6종 요청 → 후임 JD 사전 논의</div></div>
+      <div class="step"><div class="n">다음 주 · 11/30~12/4</div><div class="t">가설 덱 완성</div><div class="d">데이터로 대략 계산 검증, 결품 원인 1차 분류, 트랙별 현장 질문 준비</div></div>
+      <div class="step"><div class="n">태국 · 12/7~11</div><div class="t">2인 병행 진단</div><div class="d">가설 확인 → 실측 → 대안 2개 → 법인장 결정 3건</div></div>
+      <div class="step"><div class="n">복귀 후 · ~3개월</div><div class="t">보고서 · 베이스라인</div><div class="d">결과 보고서 → KPI 7종 월간 측정 → 중장기 과제 착수 판단</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1. 이번 주 (11/24 ~ 11/27) — 승인 받고 회신하기</h2>
+    <div class="tbl"><table>
+      <tr><th>할 일</th><th>누가</th><th>어떻게</th></tr>
+      <tr><td><b>정훈식님께 1차 회신</b></td><td>이한상</td><td>③ 탭 메일 1을 본문 복사해서 회신.</td></tr>
+      <tr><td><b>최준혁님과 역할 맞추기</b></td><td>2인</td><td>v2 덱 4장(역할 분담)과 ④ 탭 트랙별 일정을 같이 보고 담당 범위 확정. 최준혁님께 창고·운송 쪽 사전 질문과 데이터 요청 항목 보완 부탁.</td></tr>
+      <tr><td><b>실장님 보고</b></td><td>이한상</td><td>v2 덱(2·3·10·14장 중심) 또는 ① 탭 PDF로 보고. 핵심 세 가지:<br>
+        ① 요청 과제를 그대로 하지 않고 "인원 부족 vs 배분 문제", "결품 원인", "우선순위"에 답하는 진단으로 간다<br>
+        ② 가장 급한 건 퇴사자 후임 직무(JD)와 직소싱 지연 감지 체계다<br>
+        ③ 결정받을 것: 출장 확정(이한상·최준혁), 시기, 비용 부담</td></tr>
+      <tr><td><b>문성민님께 공식 회신</b></td><td>이한상</td><td>③ 탭 메일 2에서 [ ]만 채워 발송. 사전 데이터 6종 요청 + 업무량 조사표 엑셀 첨부.</td></tr>
+      <tr><td><b>후임 JD 사전 논의</b></td><td>이한상</td><td>후임 채용이 출장 전에 진행되면 R&R 재설계 전에 구조가 굳어져요. 문성민·김태현 팀장과 30분 화상으로 채용 일정부터 확인.</td></tr>
+      <tr><td><b>출장 행정</b></td><td>2인 각자</td><td>출장 품의 → 항공(12/6 일 출국 권장) → 호텔(법인 근처) → 여권 유효기간 6개월 이상 → 태국 입국 디지털 카드(TDAC) 등 입국 요건은 출국 전 최신 기준 확인.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>2. 다음 주 (11/30 ~ 12/4) — 가설 덱 완성</h2>
+    <p>데이터를 받으면 <b>가설이 맞는지 미리 1차 판정</b>해 두고, 현장에서는 그 이유를 확인해요.</p>
+    <div class="tbl"><table>
+      <tr><th>데이터</th><th>트랙</th><th>분석</th><th>확인할 가설</th></tr>
+      <tr><td>① 결품·지연 이력 12개월</td><td>이한상</td><td>결품 건을 4가지 원인(공급 지연 / 감지 지연 / 대응 실패 / 수요 예측 오차)으로 분류</td><td>결품 주원인은 "늦게 알아채는 것"이다</td></tr>
+      <tr><td>② 직소싱 PO 단계별 실적 6개월</td><td>이한상</td><td>구간별 리드타임 평균·편차, 공급사별 납기준수율(OTD)</td><td>지연이 특정 구간·공급사에 몰려 있다</td></tr>
+      <tr><td>③ 업무 현황 + 1주 시간 기록</td><td>2인</td><td>업무 영역별 공수, 비공식 업무 비중, 1인 의존 업무</td><td>필요 인원 4.7~6.5명 → 인원보다 배분 문제다</td></tr>
+      <tr><td>④ 내륙배송·운임 실적 6개월</td><td>최준혁</td><td>권역·요일별 건수, 수시 배차 비중, 건당 운임, 차량 구성</td><td>수시 배차 때문에 적재율이 낮고 운임이 높다</td></tr>
+      <tr><td>⑤ 본사·타팀 요청 보고 목록</td><td>이한상</td><td>보고 종류·주기·소요시간, 중복 여부</td><td>운영 외 업무(Natta 85%)의 상당 부분이 본사 대응이다</td></tr>
+      <tr><td>⑥ 창고 현황</td><td>최준혁</td><td>가용률, 로케이션 운영, 일별 입출고 처리량</td><td>창고 운영 방식이 내륙운송 효율을 떨어뜨린다</td></tr>
+    </table></div>
+    <h3>12/4 (금)까지 손에 있어야 할 것</h3>
+    <ul class="check">
+      <li><b>가설 덱</b> — v2 덱의 6·7·8장 숫자를 법인 데이터로 갱신 (가정치 → 실제값)</li>
+      <li><b>트랙별 현장 질문지</b> — 가설별 "맞는지 확인할 질문" (④ 탭, 엑셀 인터뷰 시트)</li>
+      <li><b>KPI 7종 측정 방법</b> — 정의·데이터 출처·측정 주기 (② 탭)</li>
+      <li><b>본사 도구 시연 준비</b> — 출하 추적, PO 검증, 재고·PSI/판매현황 화면</li>
+      <li><b>법인에 상세 일정표 송부</b></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. 태국 현지 (12/7 ~ 12/11)</h2>
+    <p>트랙별 상세 일정은 ④ 탭에 있어요. 원칙은 세 가지예요.</p>
+    <ul>
+      <li><b>가설부터 보여 주기</b> — 질문만 하지 말고, 숫자와 가설을 보여 주고 "맞나요?"를 확인해요.</li>
+      <li><b>매일 저녁 30분 동기화</b> — 두 트랙의 발견 사항을 합쳐 다음 날 가설을 고쳐요.</li>
+      <li><b>D5에 결정 3건</b> — ① 후임 직무(JD)와 채용 시점 ② R&R 방향(재배치안 vs 증원안) ③ KPI 7종 측정과 주간 운영 회의 시작.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>4. 복귀 후</h2>
+    <div class="tbl"><table>
+      <tr><th>시점</th><th>할 일</th></tr>
+      <tr><td>복귀 후 3일 이내</td><td><b>실장님께 결과 보고</b> — 세 가지 판단의 답, 법인 결정 사항, 본사 후속 과제(보고 통합, 도구 지원, 구매 연계)</td></tr>
+      <tr><td>복귀 후 2주 이내</td><td><b>결과 보고서 송부</b> — 결론 → 근거 → 실행 → 지표. 후임 JD, R&R, 직소싱 지연 감지 체계, 창고·운송 개선안</td></tr>
+      <tr><td>1~3월</td><td><b>KPI 베이스라인 월간 측정 + 이행 점검</b>(월 1회 화상 30분) → 3개월 후 자동화·허브 착수 여부 판단</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- ========== ① 실장님 보고 ========== -->
+<section class="tab" id="t1">
+  <div class="kpis">
+    <div class="kpi"><div class="v">65 FEU+</div><div class="l">월 수입 물동량</div></div>
+    <div class="kpi"><div class="v">890건</div><div class="l">월 내륙배송</div></div>
+    <div class="kpi"><div class="v">6명</div><div class="l">물류팀 (팀장 포함)</div></div>
+    <div class="kpi w"><div class="v">11/30</div><div class="l">관세·대관 담당 퇴사 예정</div></div>
+  </div>
+
+  <div class="card">
+    <h2>1. 요청 요약</h2>
+    <div class="tbl"><table>
+      <tr><th>요청자</th><td>태국법인 상품/품질/물류 문성민 (참조: 안우진, 이용준, 김태현 / 본사 김기배, 육창현)</td></tr>
+      <tr><th>요청 내용</th><td>본사 글로벌 SCM실 전문 인력의 현장 진단·컨설팅</td></tr>
+      <tr><th>요청 과제</th><td>① 인력 배치·R&R 재설계(최우선) ② 직소싱 발주-선적 관리 고도화 ③ 중장기 효율화(자동화·정기 배송·권역 허브)</td></tr>
+      <tr><th>회신 요청</th><td>지원 가능 여부, 출장 가능 일정</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>2. 검토 의견 — <span class="badge b-ok">지원 권고 (진단 방식 조정)</span></h2>
+    <h3>핵심 질문</h3>
+    <div class="note">태국 물류팀은 2027년 물동량을 <b>결품 없이, 적정 인력과 비용으로</b> 처리하려면 어떤 조직과 운영 체계를 갖춰야 하는가?</div>
+    <h3>핵심 메시지</h3>
+    <ol>
+      <li><b>요청 과제는 법인의 "가설"</b> — 먼저 인원 부족인지 배분·가시성 문제인지를 숫자로 판정해요. 대략 계산상 필요 인원은 약 4.7~6.5명이라 현 6명이 크게 부족하지 않을 수 있어요.</li>
+      <li><b>가장 급한 건 12월 결정 2건</b> — 퇴사자 후임 직무(JD)와 직소싱 지연 감지 체계예요. 되돌릴 수 없는 리스크라서요.</li>
+      <li><b>결품은 원인을 쪼개야 처방이 나와요</b> — 공급 지연 / 감지 지연 / 대응 실패 / 수요 예측 오차. 수요 예측 오차가 주원인이면 물류팀만 고쳐서는 안 줄어요.</li>
+      <li><b>창고·운송은 현장 실측으로 바로 진단</b>(최준혁 동행)하고, AI 자동화·권역 허브는 KPI 베이스라인 3개월 확보 후 판단해요.</li>
+    </ol>
+    <h3>요청서 행간 — 본사 내부 공유용</h3>
+    <ul>
+      <li><b>증원 근거를 기대하는 요청일 가능성</b> — 결론을 미리 정하지 않고 독립적으로 판단해야 보고서가 법인장에게도 신뢰를 얻어요.</li>
+      <li><b>본사도 부하의 원인일 수 있음</b> — Natta는 업무의 85%가 분석·프로젝트예요. 본사 보고 대응이라면, 중복 보고 통합은 본사 과제예요.</li>
+    </ul>
+    <div class="alert"><b>긴급:</b> 관세·대관·HS코드 담당 Kornkanok님이 11/30 퇴사 예정이에요. 인수인계 확인과 후임 직무 논의를 출장 전에 시작해야 해요.</div>
+  </div>
+
+  <div class="card">
+    <h2>3. 출장 안</h2>
+    <div class="tbl"><table>
+      <tr><th>인원</th><td><b>이한상</b> — Inbound·조직 트랙 (직소싱, 결품 원인, R&R·JD, KPI, 본사 보고 연계)<br><b>최준혁</b> — 창고·운송 트랙 (메인창고, 내륙운송·배차, 적재율, 정기 배송, 권역 허브)</td></tr>
+      <tr><th>기간</th><td>4박 5일 (월~금)</td></tr>
+      <tr><th>시기</th><td>1안: 12월 2주차 (12/7~12/11) — 퇴사 직후 공백 점검 가능<br>2안: 1월 2주차 (1/11~1/15) — 연말 마감 후, 데이터 분석 기간 충분</td></tr>
+      <tr><th>범위</th><td>진단 + 즉시 과제 2건(후임 JD, 직소싱 지연 감지). 개인 평가·AI 모델 개발·허브 정밀 타당성은 범위 밖</td></tr>
+      <tr><th>비용</th><td>항공·숙박·일비 — 부서 예산 / 법인 부담 여부 협의 필요</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>4. 결정 필요 사항</h2>
+    <ol>
+      <li>출장 확정 (이한상·최준혁)과 진단 범위</li>
+      <li>시기 (12월 2주차 vs 1월 2주차)</li>
+      <li>비용 부담 주체</li>
+      <li>본사 측 후속 과제 착수 여부 — 법인 보고 요청 통합, 본사 구매와 공급사 OTD 공유</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ========== ② 진단 프레임 ========== -->
+<section class="tab" id="t2">
+  <div class="note">처방을 미리 정하지 않고, <b>가설 → 데이터 → 판정</b> 순서로 진단해요. 아래 숫자 중 가정치는 법인 데이터로 바꿔야 해요.</div>
+
+  <div class="card">
+    <h2>1. 필요 인원 대략 계산 (가설)</h2>
+    <div class="tbl"><table>
+      <tr><th>업무</th><th>월 처리량</th><th>건당 공수 (가정)</th><th>월 공수</th><th>필요 인원</th></tr>
+      <tr><td>수입 컨테이너 처리 (부킹·서류·통관·입고)</td><td>65 FEU</td><td>2~4시간</td><td>130~260h</td><td>0.8~1.6명</td></tr>
+      <tr><td>내륙배송 (배차·추적·정산, 실행은 운송사)</td><td>890건</td><td>10~15분</td><td>150~220h</td><td>0.9~1.4명</td></tr>
+      <tr><td>직소싱 PO 관리</td><td>확인 필요</td><td>—</td><td>—</td><td>0.5~1.0명</td></tr>
+      <tr><td>통관·대관·HS코드</td><td>—</td><td>—</td><td>—</td><td>0.5명</td></tr>
+      <tr><td>팀장(Control Tower), 분석·시스템</td><td>—</td><td>—</td><td>—</td><td>2.0명</td></tr>
+      <tr><td><b>합계</b></td><td></td><td></td><td></td><td><b>약 4.7~6.5명</b></td></tr>
+    </table></div>
+    <p class="meta">1인 월 160시간 기준. 판정: 실측 필요 인원 − 현원 ≥ 0.5명이면 증원 검토, 아니면 R&R·프로세스부터 정비.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. 이슈 트리 — 5갈래</h2>
+    <div class="tbl"><table>
+      <tr><th>갈래</th><th>검증할 가설</th><th>검증 데이터</th><th>트랙</th></tr>
+      <tr><td><b>A. 용량</b></td><td>본사·타팀 요청 등 비부가가치 업무가 30% 이상이다</td><td>업무 현황 + 1주 시간 기록, 본사 보고 목록</td><td>이한상</td></tr>
+      <tr><td><b>B. 조직</b></td><td>리스크와 숙련도가 어긋나 있고(직소싱=Jr.), 1인 의존 업무가 다수다</td><td>업무-담당 매트릭스, 인터뷰</td><td>이한상 + 최준혁(Outbound)</td></tr>
+      <tr><td><b>C. 프로세스</b></td><td>결품의 주원인은 지연 자체보다 늦게 알아채는 것이다</td><td>결품 이력, 직소싱 PO 단계별 실적</td><td>이한상</td></tr>
+      <tr><td><b>D. 시스템·데이터</b></td><td>같은 데이터를 여러 번 손으로 옮겨 적는다</td><td>업무 흐름 관찰, 파일·시스템 목록</td><td>이한상</td></tr>
+      <tr><td><b>E. 비용·네트워크</b></td><td>수시 배차 때문에 적재율이 낮고 건당 운임이 높다</td><td>배송·운임 실적, 창고 현황, 현장 실측</td><td>최준혁</td></tr>
+    </table></div>
+    <p class="meta">30% 등 수치는 판정 기준으로 쓰기 위한 잠정값</p>
+  </div>
+
+  <div class="card">
+    <h2>3. 결품 원인 분해</h2>
+    <div class="tbl"><table>
+      <tr><th>원인</th><th>확인 지표</th><th>처방</th></tr>
+      <tr><td>① 공급 지연 자체</td><td>공급사 OTD, 공급사·품목별 지연일수</td><td>공급사 성과 관리, 본사 구매와 공동 대응</td></tr>
+      <tr><td>② 지연 감지 늦음</td><td>지연 발생일 vs 인지일 차이</td><td>발주-선적 마일스톤 체크포인트, 포워더 주간 리포트</td></tr>
+      <tr><td>③ 감지 후 대응 실패</td><td>인지 후 조치까지 시간, 당시 재고일수(DOC)</td><td>DOC 기반 대응 단계·권한, 안전재고 재설정</td></tr>
+      <tr><td>④ 수요 예측 오차</td><td>FCST 대비 실판매 오차율</td><td>S&OP·FCST 정합성 개선 (물류 밖 — 본사 PO·FCST 과제와 연계)</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>4. 우선순위 — 영향도 × 시급성</h2>
+    <div class="tbl"><table>
+      <tr><th>구분</th><th>과제</th><th>시점</th><th>이유</th></tr>
+      <tr><td><span class="badge b-pri">즉시 실행</span></td><td>① 후임 직무·인수인계 ② 직소싱 지연 감지</td><td>12월</td><td>되돌릴 수 없는 리스크</td></tr>
+      <tr><td><span class="badge b-ok">Quick win</span></td><td>④ 본사 보고 통합</td><td>1월</td><td>본사 내부 조치로 바로 효과</td></tr>
+      <tr><td><span class="badge b-mid">본 과제</span></td><td>③ R&R 재설계·KPI 베이스라인 ⑥ 정기 배송·적재율 진단</td><td>1~3월</td><td>출장의 본 과제 (⑥은 현장 실측으로 착수)</td></tr>
+      <tr><td><span class="badge b-long">베이스라인 후</span></td><td>⑤ 선적서류 자동검증 ⑦ 권역 허브</td><td>3개월 후 판단</td><td>현재 데이터로 설계 불가, 허브는 판단 기준만 합의</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>5. KPI 7종 — 베이스라인부터</h2>
+    <div class="tbl"><table>
+      <tr><th>영역</th><th>KPI</th><th>정의</th><th>데이터 출처</th><th>현재</th></tr>
+      <tr><td>서비스</td><td>결품 SKU-일수</td><td>결품 품목 수 × 결품 일수 (월)</td><td>재고·판매 일별</td><td>미측정</td></tr>
+      <tr><td>서비스</td><td>공급사 납기준수율(OTD)</td><td>확정 납기 내 EXF 비율</td><td>직소싱 PO 실적</td><td>미측정</td></tr>
+      <tr><td>서비스</td><td>입고 리드타임 편차</td><td>PO~입고 리드타임 표준편차</td><td>직소싱 PO 실적</td><td>미측정</td></tr>
+      <tr><td>효율</td><td>10 FEU당 인원</td><td>FTE ÷ (월 FEU ÷ 10)</td><td>업무 현황, 물동량</td><td>약 0.9 (추정)</td></tr>
+      <tr><td>효율</td><td>수작업 비중</td><td>손으로 옮겨 적는 업무 시간 비율</td><td>1주 시간 기록</td><td>미측정</td></tr>
+      <tr><td>비용</td><td>FEU당 물류비 / 배송 건당 운임</td><td>월 물류비 ÷ FEU, 월 운임 ÷ 배송 건</td><td>운임 정산 내역</td><td>미측정</td></tr>
+      <tr><td>비용</td><td>차량 적재율</td><td>실적재 CBM ÷ 차량 용량</td><td>배송 실적, 현장 실측</td><td>미측정</td></tr>
+    </table></div>
+    <p class="meta">목표치는 베이스라인 측정 후 법인과 합의 (임의 목표 설정 지양)</p>
+  </div>
+
+  <div class="card">
+    <h2>6. 본사만 줄 수 있는 해법</h2>
+    <div class="tbl"><table>
+      <tr><th>지원</th><th>내용</th><th>준비 상태</th></tr>
+      <tr><td>본사 보고 요청 통합</td><td>PO·FCST·재고·RTP 등 중복 보고 정리, 양식 단일화</td><td>본사 내부 협의 필요</td></tr>
+      <tr><td>출하 추적 (수출현황·Open PO)</td><td>출하 건별 ETD·ETA 최신값 추적 → 직소싱 마일스톤 가시성</td><td>본사 운영 중 — 직소싱 확장 검토</td></tr>
+      <tr><td>PO 검증</td><td>PO 수량을 예상 회전월·S&OP 목표와 비교해 과다·과소 판정</td><td>태국 PO 적용 중</td></tr>
+      <tr><td>재고·PSI / 판매현황</td><td>재고일수(DOC)·일별 판매</td><td>운영 중</td></tr>
+      <tr><td>본사 구매 연계</td><td>중국 공급사 OTD 공유, 지연 공급사 공동 관리</td><td>협의 필요</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- ========== ③ 회신 메일 ========== -->
+<section class="tab" id="t3">
+  <div class="note">
+    법인 공식 아젠다(PDF) 기준으로 고친 버전이에요. 실장님 검토 후 발송하고, [ ] 부분만 확정해서 채우면 돼요.<br>
+    메일 2 첨부: <b>태국법인_LC팀_컨설팅계획_v3.pptx</b>(진행 방안), <b>태국법인_업무량조사표_KR_TH.xlsx</b>. 메일에는 본사 내부용 표현을 넣지 않았어요.
+  </div>
+
+  <div class="card">
+    <h2>메일 1. 정훈식님께 — 내부 공유 · 협조 요청</h2>
+    <div class="mailhead">
+      <div class="h"><b>받는 사람</b> 정훈식 · <b>참조</b> 최준혁 · <b>제목</b> 태국법인 LC팀 업무 컨설팅 아젠다 검토 및 진행 방안 공유</div>
+      <button class="copy" data-c="m1">본문 복사</button>
+    </div>
+<div class="mail" id="m1">정훈식님, 안녕하세요. 이한상입니다.
+
+태국법인 LC팀에서 보내온 업무 컨설팅 지원 요청 아젠다 검토하고, 진행 방안을 정리했습니다. (첨부: 진행 방안 v3)
+
+1. 아젠다 요약
+ - 배경: 6명 체제는 월 5천 대 판매 시점 기준인데, 현재 월 1.5만 대 이상, 2027년 월 2만 대 목표입니다.
+ - 요청 산출물 3가지: ① LC팀 인력 운영·조직 구성 방향 ② 물류 네트워크 중장기 로드맵 ③ 직소싱 수입관리 개선 프로세스
+ - 공통적으로 "언제(Trigger), 무엇을(옵션), 어떻게(프로세스)" 전환할지를 요청했습니다.
+
+2. 진행 방안
+ - 역할: 아젠다 1(조직)·3(직소싱)은 제가, 아젠다 2(물류 네트워크)는 최준혁님이 맡습니다.
+ - 출장 전 법인 자료로 가설을 준비하고, 현장에서 확인·설계한 뒤 마지막 날 법인장님께 보고하는 방식입니다.
+ - 일정(안): [12월 3주차, 12/14(월) ~ 12/18(금)] — 자료 준비 기간을 고려했습니다.
+
+3. 협조 요청
+ - 아젠다 1-3에서 법인이 "본사의 해외법인 조직 운영 및 기능별 팀 분리 경험"을 참고하고 싶다고 했습니다.
+   말레이시아 등 다른 해외법인 물류조직의 인원, 판매 규모, 기능 분리 시점 자료가 있으면 공유 부탁드립니다.
+
+4. 긴급 사항
+ - 퇴사 예정인 Asst.Mgr가 12/1 퇴사이고 후임 채용이 이미 진행 중이라, 후임 직무 범위는 이번 주에 법인과 화상으로 먼저 협의하려고 합니다.
+
+실장님 보고 후 법인에 회신드리겠습니다.
+
+감사합니다.
+이한상 드림</div>
+  </div>
+
+  <div class="card">
+    <h2>메일 2. 태국법인 LC팀께 — 아젠다 회신 · 사전 자료 요청 (실장님 승인 후)</h2>
+    <div class="mailhead">
+      <div class="h"><b>받는 사람</b> 문성민, 김태현 · <b>참조</b> 정훈식, 육창현, 김기배, 안우진, 이용준, 최준혁<br><b>제목</b> [회신] 본사 SCM팀 업무 컨설팅 지원 요청 아젠다 검토 결과 및 사전 자료 요청</div>
+      <button class="copy" data-c="m2">본문 복사</button>
+    </div>
+<div class="mail" id="m2">문성민님, 김태현 팀장님, 안녕하세요. 본사 SCM실 이한상입니다.
+
+보내 주신 업무 컨설팅 지원 요청 아젠다 잘 검토했습니다. 지원 방안과 사전 요청 사항을 회신드립니다.
+
+1. 지원 인원 및 역할
+ - 이한상: 아젠다 1(LC팀 조직·인력 운영), 아젠다 3(직소싱 수입관리)
+ - 최준혁: 아젠다 2(물류 네트워크 중장기 로드맵), 아젠다 1 중 창고·배송 업무 부분
+ 두 사람이 현장에서 나눠 진행하고, 조직안은 함께 정리하겠습니다.
+
+2. 진행 방식
+요청하신 대로 아젠다 3개 각각에 대해 "언제(전환 기준) · 무엇을(대안) · 어떻게(프로세스)"로 답을 드리겠습니다.
+ - 출장 전: 보내 주시는 자료로 1차 분석과 가설을 준비하겠습니다.
+ - 현장: 담당자분들과 함께 확인하고 대안을 설계한 뒤, 마지막 날 법인장님께 보고드리겠습니다.
+ - 복귀 후: 2주 내 산출물 3종(조직 구성 방향, 물류 네트워크 로드맵, 직소싱 개선 프로세스)을 드리고, 이후 3개월간 핵심 지표를 함께 점검하겠습니다.
+자세한 진행 방안은 첨부 자료를 참고 부탁드립니다.
+
+3. 출장 일정(안)
+ - [2026년 12월 14일(월) ~ 12월 18일(금)] 4박 5일
+ - 법인 일정과 맞지 않으면 가능한 주를 알려 주시면 조율하겠습니다.
+
+4. 사전 자료 요청 ([12월 7일(월)]까지)
+양식은 상관없으며, 이미 정리해 두신 자료는 그대로 보내 주시면 됩니다.
+ [공통]
+  - 아젠다에 언급하신 첨부 1~4 원본 (업무영역 15개, 직무 구조·인원별 R&R, 업무 조직도, 2027 LC 사업계획 리포트)
+ [아젠다 1 — 조직·인력]
+  - 업무별 월 처리 건수와 소요시간 (첨부 업무량 조사표를 활용하셔도 됩니다)
+  - 판매대수, SKU 수, 직소싱 벤더 수 추이
+ [아젠다 2 — 물류 네트워크]
+  - CJ 물류 계약 조건 (서비스 범위, 요율, 계약 시작일·갱신 일정)
+  - 거점별(DSC 16곳, CLB 31곳) 월별 배송 실적 (건수, CBM)
+  - 월별 내륙운송비 (2024년 ~ 2026년), 창고 로케이션 월별 사용 현황
+  - 2027년 신제품(매트리스·마사지 소파 등) 예상 물량과 제품 규격
+ [아젠다 3 — 직소싱 수입관리]
+  - 말씀하신 지연·C/O 오류·HS코드 관련 사례 목록 (발생일, 품목, 지연 일수, 비용 영향)
+  - 벤더별 최근 6개월 PO·선적 실적 (PO일, 벤더 확인일, EXF, ETD, ETA, 통관일, 입고일)
+  - 현재 신제품 출시 준비 절차 (HS코드 확정 시점 포함)
+
+5. 이번 주 사전 협의 요청 — 결원 대체 인력 직무
+Asst.Mgr 퇴사(12/1)에 따른 대체 인력 채용이 진행 중인 것으로 알고 있습니다.
+직소싱 확대로 통관·HS코드 사전심사·원산지 서류 등 규제 업무 비중이 커지고 있어, 채용 직무 범위를 아젠다 1·3과 연결해 함께 검토하면 좋겠습니다.
+이번 주 중 30분 정도 화상으로 협의 가능하신 시간을 알려 주시고, 현재 채용 중인 직무기술서(JD)를 미리 공유해 주시면 감사하겠습니다.
+
+6. 현장 협조 요청
+ - 팀원 면담 (1인 30~40분)
+ - 방나 CDC 실사, CJ 물류 미팅, DSC·CLB 배송 현장 동행
+ - 직소싱 사례 워크숍 (직소싱·통관 담당자 참석)
+ - 마지막 날 법인장님 보고 (약 1시간): 대체 인력 직무와 재배치 방향, 조직 분리 단계·전환 기준, 물류 네트워크 로드맵 방향, 직소싱 보고 기준·Gate 시행 시점을 논의·결정해 주시면 좋겠습니다.
+
+상세 일정표는 일정 확정 후 별도로 보내드리겠습니다.
+
+감사합니다.
+이한상 드림</div>
+  </div>
+</section>
+
+<!-- ========== ④ 현장 일정 ========== -->
+<section class="tab" id="t4">
+  <div class="note">원칙: <b>가설을 보여 주고 확인 → 실측 → 대안 설계 → 결정</b>. 매일 저녁 30분 2인 동기화.</div>
+
+  <div class="card">
+    <h2>D1~D5 트랙별 일정</h2>
+    <div class="tbl"><table>
+      <tr><th>일자</th><th>공동</th><th>이한상 — Inbound · 조직</th><th>최준혁 — 창고 · 운송</th><th>산출물</th></tr>
+      <tr><td><b>D1 월</b></td><td>착수 회의 (범위·결정 3건 약속), 가설 덱 리뷰</td><td>팀장·직소싱 담당 인터뷰, 결품 원인 1차 결과 공유</td><td>메인창고 실사 — 입출고 흐름, 로케이션, 가용률</td><td>검증할 가설 확정</td></tr>
+      <tr><td><b>D2 화</b></td><td>—</td><td>업무 흐름 관찰(인보이스·직소싱), 팀원 인터뷰, 퇴사자 인수인계 점검</td><td>배차·상차 현장 동행, 운송사 미팅, 적재율 실측</td><td>업무-담당 매트릭스, 실측 공수</td></tr>
+      <tr><td><b>D3 수</b></td><td>결품 원인 분해 워크숍</td><td>직소싱 지연 감지 체계(최소 버전) 설계, 포워더 미팅</td><td>권역·요일 배송 패턴 분석, 정기 배송 파일럿 후보</td><td>결품 원인 비중, 감지 체계안, 파일럿 후보</td></tr>
+      <tr><td><b>D4 목</b></td><td>R&R 대안 2개 통합 설계 (재배치 / 증원)</td><td>후임 JD, Inbound·Control Tower 역할</td><td>Outbound·창고 역할, 창고 운영 개선안</td><td>R&R 2안, JD, KPI 정의서</td></tr>
+      <tr><td><b>D5 금</b></td><td>법인장 보고 — 결정 3건, 이행 담당·기한 합의, 회의록 즉시 발송</td><td colspan="2">공동</td><td>결정 사항, 실행 계획</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>트랙별 현장 확인 질문</h2>
+    <h3>이한상 — Inbound · 조직</h3>
+    <ol>
+      <li>(결품 사례를 보여 주며) 이 지연은 언제 처음 알았나요? 공급사·포워더 중 누가 알려 줬나요?</li>
+      <li>알고 나서 무엇을 했고, 누구의 결정을 기다렸나요?</li>
+      <li>업무 현황에 없는 일 중 시간이 많이 드는 것은? 본사 요청 보고는 주에 몇 시간인가요?</li>
+      <li>내가 없으면 멈추는 일은? 손으로 옮겨 적는 데이터는?</li>
+      <li>물동량이 1.5배가 되면 가장 먼저 문제가 생길 일은?</li>
+    </ol>
+    <h3>최준혁 — 창고 · 운송</h3>
+    <ol>
+      <li>하루 배차 건수와 차량 구성(6W/4W), 배차는 언제 누가 확정하나요?</li>
+      <li>계획에 없던 긴급 배차는 얼마나 되고, 왜 생기나요?</li>
+      <li>적재율은 어떻게 판단하나요? 품목별 CBM·중량 정보가 있나요?</li>
+      <li>창고 로케이션은 어떻게 관리하고, 입고 대기·출고 대기 공간은 충분한가요?</li>
+      <li>운송사 계약은 건당·차량당·월정액 중 무엇이고, 운임 정산은 누가 확인하나요?</li>
+    </ol>
+    <p class="meta">역할별 상세 질문과 태국어 번역은 엑셀 「인터뷰_สัมภาษณ์」 시트에 있어요.</p>
+  </div>
+</section>
+
+</main>
+
+<script>
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+    window.scrollTo({top:0});
+  });
+});
+document.querySelectorAll('.copy').forEach(b=>{
+  b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.c);
+    try{await navigator.clipboard.writeText(el.innerText);}catch(e){
+      const r=document.createRange();r.selectNodeContents(el);
+      const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();
+    }
+    const o=b.textContent;b.textContent='복사됨 ✓';setTimeout(()=>b.textContent=o,1500);
+  });
+});
+</script>
+</body>
+</html>

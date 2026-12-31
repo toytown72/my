@@ -1,0 +1,89 @@
+<script>
+/* [S&OP] 탭 — 드라이브 폴더 파일을 주간 시황처럼 카드로 고르고 뷰어로 보여줘요. */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var P = { loaded: false, files: [], sel: null, folder: '' };
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function status(t, err) { $('sopStatus').classList.toggle('err', !!err); $('sopStatusText').textContent = t; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var KIND = { sheet: '구글시트', excel: '엑셀', html: 'HTML', pdf: 'PDF' };
+
+  /* 상단 탭 전환 — S&OP 패널만 담당 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var on = b.dataset.tab === 'sop';
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    $('panel-sop').hidden = !on; $('sopCtl').hidden = !on;
+    if (on && !P.loaded) { P.loaded = true; load(); }
+  });
+
+  function load() {
+    status('S&OP 자료를 불러오는 중…');
+    return rpc('getSopList').then(function (s) {
+      var d = JSON.parse(s);
+      P.folder = d.folder || '';
+      $('sopFolder').href = P.folder; $('sopFolder2').href = P.folder;
+      if (d.error) { status('폴더를 읽지 못했어요: ' + d.error, true); P.files = []; render(); return; }
+      P.files = d.files || [];
+      status(P.files.length ? P.files.length + '개 파일 · 최신순' : '폴더가 비어 있어요.');
+      // 이전 선택 유지, 없으면 최신
+      if (!P.files.some(function (f) { return f.id === P.sel; })) P.sel = P.files.length ? P.files[0].id : null;
+      render();
+    }).catch(function (e) { status('불러오기 실패: ' + (e.message || e), true); });
+  }
+
+  function render() {
+    var fs = P.files;
+    $('sopSub').textContent = fs.length ? (fs.length + '개 파일 · 최근 수정 ' + fs[0].updated) : '폴더에 올린 S&OP 파일이 여기에 카드로 나와요.';
+    $('sopEmpty').hidden = fs.length > 0;
+    $('sopViewer').hidden = fs.length === 0;
+    $('sopCards').innerHTML = fs.map(function (f, i) {
+      return '<button class="sop-card' + (f.id === P.sel ? ' on' : '') + '" data-id="' + esc(f.id) + '">' +
+        '<div class="big">' + esc(f.label) + '</div>' +
+        '<div class="nm" title="' + esc(f.name) + '">' + esc(f.name) + '</div>' +
+        '<span class="badge' + (i === 0 ? ' latest' : '') + '">' + (i === 0 ? '최신 · ' : '') + esc(f.updatedShort) + '</span>' +
+        '</button>';
+    }).join('');
+    renderViewer();
+  }
+
+  function renderViewer() {
+    var fr = $('sopFrame'), f = P.files.filter(function (x) { return x.id === P.sel; })[0];
+    if (!f) { fr.removeAttribute('srcdoc'); fr.src = 'about:blank'; return; }
+    $('sopVTitle').textContent = f.label + (/^\d/.test(f.label) || /^W/.test(f.label) ? ' S&OP' : '');
+    $('sopVMeta').textContent = (KIND[f.kind] || f.kind) + ' · 수정 ' + f.updated;
+    $('sopOpen').href = f.url;
+    if (f.kind === 'html') {
+      // HTML은 내용을 직접 읽어 srcdoc으로 렌더(Drive 미리보기는 HTML을 빈 화면으로 보여줘요).
+      fr.removeAttribute('src');
+      fr.srcdoc = '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#888;padding:20px">불러오는 중…</body>';
+      rpc('getSopHtml', f.id).then(function (s) {
+        var d = JSON.parse(s);
+        if (P.sel !== f.id) return; // 그새 다른 카드로 바뀌었으면 무시
+        fr.srcdoc = d.ok ? d.html : '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#c00;padding:20px">미리보기를 불러오지 못했어요: ' + esc(d.error) + '</body>';
+      }).catch(function (e) { fr.srcdoc = '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#c00;padding:20px">오류: ' + esc(e.message || e) + '</body>'; });
+    } else {
+      // 구글시트·엑셀·PDF는 Drive 미리보기로 바로 렌더돼요.
+      fr.removeAttribute('srcdoc');
+      if (fr.getAttribute('src') !== f.embed) fr.src = f.embed;
+    }
+  }
+
+  $('sopCards').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-id]'); if (!b) return;
+    P.sel = b.dataset.id;
+    [].forEach.call($('sopCards').children, function (x) { x.classList.toggle('on', x.dataset.id === P.sel); });
+    renderViewer();
+    $('sopViewer').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
+  function setFull(on) {
+    $('sopFrameWrap').classList.toggle('full', on);
+    $('sopFull').textContent = on ? '✕ 닫기' : '전체 화면';
+    document.body.style.overflow = on ? 'hidden' : '';
+  }
+  $('sopFull').addEventListener('click', function () { setFull(!$('sopFrameWrap').classList.contains('full')); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('sopFrameWrap').classList.contains('full')) setFull(false); });
+  $('sopReload').addEventListener('click', function () { load(); });
+})();
+</script>

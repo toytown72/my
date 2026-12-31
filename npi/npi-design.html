@@ -1,0 +1,476 @@
+<title>법인 신제품 관제판</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 상단 요약 → 단계 보드(나라 탭) → 프로젝트 상세 → 설계 설명. 게이트 레일(9단계 막대)이 화면의 기준 요소 */
+:root{
+  --bg:#F3F5F4; --surface:#FFFFFF; --ink:#16231F; --muted:#5E6B66; --line:#DCE2DF;
+  --accent:#0F6B5C; --accent-soft:#DDEFEA;
+  --done:#0F6B5C; --now:#E08A1E; --todo:#C9D1CD;
+  --red:#C8372D; --red-soft:#FBE4E1; --amber:#B96A00; --amber-soft:#FCEFD9; --blue:#2F62C7; --blue-soft:#E3EBFB;
+  --f-body:"IBM Plex Sans KR","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1513; --surface:#18201D; --ink:#E6ECE9; --muted:#97A49F; --line:#2B3532;
+  --accent:#4CC2A9; --accent-soft:#16332D; --done:#4CC2A9; --now:#F2A54A; --todo:#3A4642;
+  --red:#F2796E; --red-soft:#3A1E1B; --amber:#F2B15A; --amber-soft:#3A2C16; --blue:#7FA4F0; --blue-soft:#1B2640; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1513; --surface:#18201D; --ink:#E6ECE9; --muted:#97A49F; --line:#2B3532;
+  --accent:#4CC2A9; --accent-soft:#16332D; --done:#4CC2A9; --now:#F2A54A; --todo:#3A4642;
+  --red:#F2796E; --red-soft:#3A1E1B; --amber:#F2B15A; --amber-soft:#3A2C16; --blue:#7FA4F0; --blue-soft:#1B2640; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 60px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:19px;font-weight:700}
+h3{font-size:15px;font-weight:600}
+p{margin:0}
+.mono{font-family:var(--f-mono);font-size:12.5px}
+.muted{color:var(--muted)}
+.eyebrow{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.note{font-size:12.5px;color:var(--muted)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.prow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 머리 */
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.head .meta{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--accent-soft);color:var(--accent)}
+.pill.red{background:var(--red-soft);color:var(--red)} .pill.amber{background:var(--amber-soft);color:var(--amber)} .pill.blue{background:var(--blue-soft);color:var(--blue)}
+.pill.gray{background:transparent;border:1px solid var(--line);color:var(--muted)}
+
+/* 요약 */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{padding:14px 16px;display:grid;gap:2px}
+.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.alert .v{color:var(--red)}
+
+/* 탭 */
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);padding:6px 14px;border-radius:999px;font-size:13px}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab .n{font-variant-numeric:tabular-nums;opacity:.65;margin-left:4px}
+
+/* 보드 */
+.board{overflow-x:auto}
+.btable{width:100%;min-width:900px;border-collapse:collapse}
+.btable th{font-size:11.5px;font-weight:600;color:var(--muted);text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.btable th.st{text-align:center;width:58px}
+.btable td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.prow{cursor:pointer}
+.prow:hover td{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.prow[aria-selected="true"] td{background:var(--accent-soft)}
+.pname{font-weight:600}
+.pcode{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.cty{display:inline-block;min-width:34px;font-size:11px;font-weight:600;color:var(--muted)}
+.dot{display:block;margin:0 auto;width:14px;height:14px;border-radius:50%;background:var(--todo)}
+.dot.done{background:var(--done)}
+.dot.now{background:var(--now);box-shadow:0 0 0 4px color-mix(in srgb,var(--now) 25%,transparent)}
+.rail-line{position:relative}
+.launch{white-space:nowrap;font-variant-numeric:tabular-nums}
+.flag{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.flag.red{background:var(--red-soft);color:var(--red)} .flag.amber{background:var(--amber-soft);color:var(--amber)} .flag.ok{background:var(--accent-soft);color:var(--accent)} .flag.blue{background:var(--blue-soft);color:var(--blue)}
+.fresh{font-size:11.5px;color:var(--muted);white-space:nowrap}
+
+/* 상세 */
+.detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.dbox{padding:18px;display:grid;gap:16px;align-content:start}
+.gate{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.gate div{display:grid;gap:6px}
+.gate .bar{height:8px;border-radius:4px;background:var(--todo)}
+.gate .bar.done{background:var(--done)} .gate .bar.now{background:var(--now)}
+.gate .lb{font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
+.gate .lb.now{color:var(--now);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px}
+.facts dt{font-size:11.5px;color:var(--muted)}
+.facts dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums}
+.checks{display:grid;gap:6px}
+.chk{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;border:1px solid var(--line)}
+.chk .ic{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--surface);background:var(--todo)}
+.chk.o .ic{background:var(--done)} .chk.x .ic{background:var(--red)} .chk.w .ic{background:var(--now)}
+.chk .due{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chk.x .due{color:var(--red)}
+.events{display:grid;gap:0;border-left:2px solid var(--line);margin-left:6px}
+.ev{position:relative;padding:0 0 14px 16px;display:grid;gap:2px}
+.ev::before{content:"";position:absolute;left:-6px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.ev .when{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev .src{font-size:11px;font-weight:600;color:var(--accent)}
+.ev .src.sys{color:var(--blue)} .ev .src.sheet{color:var(--amber)}
+.ev .t{font-size:13px}
+.ev .chg{font-size:12px;font-weight:500}
+.next{padding:12px 14px;border-radius:10px;background:var(--amber-soft);color:var(--ink);font-size:13px}
+.next b{color:var(--amber)}
+
+/* 설계 설명 */
+.sec{display:grid;gap:14px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:stretch}
+.fbox{padding:14px;display:grid;gap:6px;align-content:start;position:relative}
+.fbox .k{font-size:11.5px;font-weight:600;color:var(--accent)}
+.fbox ul{margin:0;padding-left:18px;font-size:13px;display:grid;gap:3px}
+.stbl-wrap{overflow-x:auto}
+.stbl{width:100%;min-width:760px;border-collapse:collapse;font-size:13px}
+.stbl th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+.stbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.stbl td:first-child{white-space:nowrap;font-weight:600}
+.stbl .kw{font-family:var(--f-mono);font-size:12px;background:var(--bg);border:1px solid var(--line);padding:0 5px;border-radius:4px;white-space:nowrap;display:inline-block;margin:1px 0}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.col{padding:16px;display:grid;gap:8px;align-content:start}
+.col ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px}
+.phase{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:14px 16px}
+.phase .no{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.ask{display:grid;gap:8px;padding:16px;border-left:3px solid var(--now)}
+.ask ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13.5px}
+
+@media (max-width:860px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .detail,.flow,.cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.prow td{transition:background .15s}}
+</style>
+
+<div class="wrap">
+
+  <header class="head">
+    <div style="display:grid;gap:6px">
+      <span class="eyebrow">Global SCM · NPI</span>
+      <h1>법인 신제품 관제판</h1>
+      <p class="muted">태국 · 인니 · 베트남 · 몽골 · 대만 신제품을 메일 기준으로 한 화면에서 봅니다. <b>설계 시안</b>이며, 아래 값은 11/26 메일함과 팀 점검 시트에서 직접 읽어 넣은 것입니다.</p>
+    </div>
+    <div class="meta">
+      <span class="pill gray">기준 2026-11-26</span>
+      <span class="pill gray">출처: 2.6 신제품 라벨 669통 · 수출향 신제품 출시 점검 시트</span>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="요약"></section>
+
+  <section class="sec">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+      <h2>단계 보드</h2>
+      <div class="tabs" id="tabs" role="group" aria-label="법인 선택"></div>
+    </div>
+    <div class="card board">
+      <table class="btable" id="board"></table>
+    </div>
+    <p class="note">● 끝난 단계 &nbsp; ● 지금 단계(주황) &nbsp; ○ 남은 단계. 줄을 누르면 아래에 상세가 열립니다. "마지막 소식"이 30일을 넘으면 회색 → 담당자에게 물어볼 대상입니다.</p>
+  </section>
+
+  <section class="detail" id="detail" aria-live="polite"></section>
+
+  <section class="sec">
+    <span class="eyebrow">설계 1</span>
+    <h2>개발 단계는 9개로 나눕니다</h2>
+    <p class="muted" style="max-width:820px">메일에서 쓰는 말(발의 → 킥오프 → 착수서·파생개발의뢰서 → DR·인증 → LPP·사전점검 → 양산점검/양산인정회의 → 초도생산 → 선적 → 출시)을 그대로 단계로 썼습니다. 오른쪽 열이 "이 메일이 오면 그 단계로 올린다"는 규칙입니다.</p>
+    <div class="card stbl-wrap"><table class="stbl" id="stages"></table></div>
+  </section>
+
+  <section class="sec">
+    <span class="eyebrow">설계 2</span>
+    <h2>SCM 체크리스트는 단계와 따로 봅니다</h2>
+    <p class="muted" style="max-width:820px">개발 단계가 잘 가도 FOB나 장납기 발주가 늦으면 출시를 못 맞춥니다. 팀 점검 시트의 O/X 열과 10/27 구매팀 협의(초도 판매계획 7영업일 → 초도 공급계획 2영업일 → 장납기 발주)를 합쳐, 출시월 기준 마감을 자동으로 계산합니다.</p>
+    <div class="card stbl-wrap"><table class="stbl" id="gates"></table></div>
+  </section>
+
+  <section class="sec">
+    <span class="eyebrow">설계 3</span>
+    <h2>메일이 오면 이렇게 갱신됩니다</h2>
+    <div class="flow">
+      <div class="card fbox"><span class="k">① 모으기 · 매일 07·13·18시</span><h3>Gmail 검색</h3><ul>
+        <li><span class="mono">label:2.6-신제품</span> 새 메일</li>
+        <li>보낸사람 <b>제품개발시스템</b> (상태 변경 자동 메일)</li>
+        <li>킥오프 초대장 · Gemini 회의록</li>
+        <li>팀 시트 "수출향 신제품 출시 점검"</li></ul></div>
+      <div class="card fbox"><span class="k">② 프로젝트 찾기</span><h3>어느 제품인지</h3><ul>
+        <li>제목의 향지: <span class="mono">[베트남향]</span> <span class="mono">몽골향</span></li>
+        <li>모델코드: <span class="mono">AP-3525I</span> <span class="mono">CHPI-7430N</span></li>
+        <li>과제번호: <span class="mono">P26091</span></li>
+        <li>CFT 그룹 주소: <span class="mono">id-winner2-g@</span></li></ul></div>
+      <div class="card fbox"><span class="k">③ 내용 읽기</span><h3>무엇이 바뀌었나</h3><ul>
+        <li>단계 낱말 → 단계 올림</li>
+        <li>날짜 문장 → 출시·양산·초도생산일</li>
+        <li>"FOB", "단가등록" → 체크리스트</li>
+        <li>바뀐 값은 이력으로 남김 (6월→8월→11월)</li></ul></div>
+      <div class="card fbox"><span class="k">④ 확인 · 화면</span><h3>내가 승인</h3><ul>
+        <li>확실한 것(시스템 메일)은 바로 반영</li>
+        <li>애매한 것은 <b>확인 대기함</b>에 쌓임 → 한 번 클릭으로 반영/무시</li>
+        <li>못 찾은 메일은 프로젝트 지정</li>
+        <li>손으로 고친 값은 메일이 덮어쓰지 않음</li></ul></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <span class="eyebrow">설계 4</span>
+    <h2>시트 구조와 화면</h2>
+    <div class="cols">
+      <div class="card col"><h3>[프로젝트] 탭 · 1줄 = 1과제</h3><ul>
+        <li>법인 · 제품군 · 프로젝트명 · 모델코드 · 자재코드 · 과제번호 · 등급(A/C/D)</li>
+        <li>현재 단계 · 단계 날짜 9칸</li>
+        <li>출시목표(현재/최초) · 양산인정일 · 초도생산일·수량</li>
+        <li>FOB(USD) · 스펙 요약 · 생산처 · 상품기획 담당</li>
+        <li>CFT 그룹 메일 · 마지막 소식일 · 수기 고정 칸</li></ul></div>
+      <div class="card col"><h3>[이벤트] 탭 · 1줄 = 메일 1건의 변화</h3><ul>
+        <li>날짜 · 스레드 ID(메일 링크) · 보낸 사람</li>
+        <li>프로젝트 · 항목(단계/출시일/FOB…) · 이전값 → 새값</li>
+        <li>근거 문장 · 상태(반영/대기/무시)</li>
+        <li>같은 스레드는 다시 읽지 않음</li></ul></div>
+      <div class="card col"><h3>웹앱 화면 4개</h3><ul>
+        <li><b>보드</b>: 위 단계 보드 + 경고</li>
+        <li><b>타임라인</b>: 출시월 순서, 출시 지연 이력</li>
+        <li><b>상세</b>: 스펙·FOB·체크리스트·메일 이력</li>
+        <li><b>확인 대기함</b>: 메일이 제안한 변경 승인</li></ul></div>
+    </div>
+    <p class="note">초도생산·선적은 이미 있는 수출현황 웹앱(생산현황·부킹·트래킹, NpiCheck.gs)에서 모델코드로 끌어옵니다. 새로 메일을 파싱할 필요가 없습니다.</p>
+  </section>
+
+  <section class="sec">
+    <span class="eyebrow">만드는 순서</span>
+    <div class="card phase"><span class="no">1</span><div><b>시트 + 첫 적재</b> — 팀 점검 시트와 라인업 메일로 [프로젝트] 탭을 채우고, 2.6 신제품 라벨 전체(669통)를 한 번 읽어 [이벤트]를 만듭니다. 이때 규칙이 맞는지 같이 봅니다.</div></div>
+    <div class="card phase"><span class="no">2</span><div><b>보드·상세 화면</b> — 이 시안 그대로 Apps Script 웹앱(po-check처럼 단독 앱)으로 옮깁니다.</div></div>
+    <div class="card phase"><span class="no">3</span><div><b>자동 갱신 + 확인 대기함</b> — 하루 3번 새 메일만 읽고, 애매한 변경은 대기함으로 보냅니다.</div></div>
+    <div class="card phase"><span class="no">4</span><div><b>연결·알림</b> — 수출현황 생산·선적 연결, M-2/M-1 마감 임박이면 아침 메일 알림, S&OP 16페이지용 표 내보내기.</div></div>
+  </section>
+
+  <section class="card ask">
+    <h3>정해 주셔야 할 것</h3>
+    <ol>
+      <li>FOB는 메일 본문에 거의 없고 의뢰서·손익검토 첨부(엑셀/PPT)에 있습니다. 첨부까지 읽을지, FOB는 손으로 넣을지.</li>
+      <li>팀 점검 시트(이지은님 관리)를 원본으로 계속 쓸지, 이 앱을 원본으로 하고 시트는 참고만 할지.</li>
+      <li>대상: 5개 법인만, 아니면 말련·미국·인도도 같이 보이게 둘지 (메일에는 다 섞여 옵니다).</li>
+    </ol>
+  </section>
+
+</div>
+
+<script>
+const STAGES = ['발의','킥오프','착수','개발·인증','LPP·사전점검','양산인정','초도생산','선적','출시'];
+const STAGE_RULES = [
+  ['발의','상품발의, 연간 라인업 등록','라인업 회신 메일(상품기획팀) · 제품개발시스템 "발의 완료"',['발의','라인업']],
+  ['킥오프','CFT 구성, 스펙·인쇄물·인증, 개발 등급·출시목표 점검','"Kick-off 공지" · 킥오프 초대장 · Gemini 회의록(결정·미결·Action Item)',['킥오프','Kick-off']],
+  ['착수','상품화 착수서, D등급 파생개발의뢰서 상신·결재, 착수가격 손익 검토','"착수서" · "파생개발의뢰서" · 제품개발시스템 "착수 진행"',['착수서','파생개발의뢰서','착수 진행']],
+  ['개발·인증','설계·DR, 현지 인증(CR·BIS·전자파), AS 파트리스트·단가등록','제품개발시스템 "개발 진행" · "DR2 회의" · "인증" · "파트리스트"',['개발 진행','DR1','DR2','인증','파트리스트']],
+  ['LPP·사전점검','LPP 시료 생산·배포, 양산 사전점검 체크리스트','"LPP 시료 수량" · "양산사전점검" · "도입 사전점검"',['LPP','사전점검']],
+  ['양산인정','양산점검(인정)회의, 회의록 전자결재 — 출시 M-1','"양산점검회의 공지" · "양산인정회의 Check Sheet" · 회의록',['양산점검회의','양산인정']],
+  ['초도생산','초도 PO·SO, 생산 주차','수출현황 앱 생산현황·RTP·공장 출하계획 (모델코드로 연결)',['생산현황','RTP']],
+  ['선적','부킹, ETD·ETA','수출현황 앱 부킹·트래킹',['부킹','ETD']],
+  ['출시','현지 출시','점검 시트 "출시 완료" · 법인 출시 안내',['출시 완료']]
+];
+const GATES = [
+  ['초도 판매계획(3개월)','DPP~DR2 사이, 법인 오더·초도 발주 수량 취합 (FOB 확정 전 공유)','상품 설명회 후 7영업일','10/27 구매팀 협의'],
+  ['초도 공급계획(3개월)','초도 판매계획 기반, 자재·생산·영업·상품·구매 배포','판매계획 후 2영업일','10/27 구매팀 협의'],
+  ['FOB 확정','제품 FOB + 서비스자재·필터 FOB 산정','손익 검토 시점','점검 시트 열'],
+  ['SYS 판매계획 입력','판매계획 시스템 입력','초도 공급계획 직후','점검 시트 열'],
+  ['장납기 자재 발주','구매실 장납자재 발주','출시 M-2','점검 시트 열'],
+  ['양산인정회의','양산점검(인정)회의 완료','출시 M-1','점검 시트 열'],
+  ['초도생산 · 선적','생산 일정·수량, ETD/ETA','출시 전 해상운송 기간 역산','수출현황 앱']
+];
+// 11/26 메일·점검시트에서 읽은 값 (설계 시안용 스냅샷)
+const P = [
+ {c:'TH',name:'위너2 태국향',code:'AP-3525I_WT',mat:'114413',grade:'D',st:6,launch:'2027-01-05',launchTxt:'27.1.5',pm:'하연실 (Air상품기획)',last:'11-24',
+  flag:['ok','초도생산 11/27·30'],qty:'제품 304 + 더미 102',fob:'확정',spec:'35평 1등급 청정기, 자이언트 대체',factory:'유구',
+  checks:{plan:'o',supply:'o',fob:'o',sys:'o',ltm:'o',mpa:'o',first:'w'},
+  events:[['11-24','sheet','점검 시트','초도생산 11/27·30, 출하 12/2 · ETD 12/4 · ETA 12/13','출시 2027-01-05'],
+          ['11-16','sheet','S&OP 16p 취합','생산 48W로 지연 (계획 11월 2~3주)','생산 11월2W → 48W'],
+          ['07-21','mail','파생개발의뢰서','파생개발의뢰서 완료','착수 완료']],
+  next:'12/2 출하 후 ETD 12/4 확인 → 출시 1/5까지 여유 약 3주'},
+ {c:'TH',name:'얼음 스탠다드 1.1kg 태국향',code:'CHPI-7410N',mat:'',grade:'D',st:1,launch:'2027-05-01',launchTxt:'27.5',pm:'김선인 (Water상품기획)',last:'11-06',
+  flag:['amber','FOB·M-2 미정'],qty:'TBD',fob:'미정',spec:'기존 AIS 0.75kg + 1.1kg 추가, 얼음 다사용 가구',factory:'유구',
+  checks:{plan:'x',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-06','mail','킥오프 안내','태국향 얼음 스탠다드 상품화 프로젝트 Kick-off, 출시 목표 27년 5월','단계 → 킥오프']],
+  next:'출시 27.5 기준 장납기 발주 M-2 = 27.3 → 초도 판매계획을 12월 안에 법인에서 받아야 함'},
+ {c:'TH',name:'인버터 제습기 23L 태국향',code:'AD-2325C',mat:'4101465',grade:'D',st:8,launch:'2026-09-01',launchTxt:'26.9',pm:'박상윤',last:'09-21',
+  flag:['ok','선적 완료'],qty:'-',fob:'확정',spec:'23L 제습량, 베이지',factory:'-',
+  checks:{plan:'o',supply:'o',fob:'o',sys:'o',ltm:'o',mpa:'o',first:'o'},
+  events:[['09-21','mail','라인업 회신','상태 "선적완료"','단계 → 출시']],next:'완료 — 판매 추이만 확인'},
+ {c:'TH',name:'네오4 태국향 (비렉스 이원화)',code:'CHP-264L',mat:'',grade:'-',st:3,launch:'2027-09-01',launchTxt:'27.9 양산',pm:'김상인 (환경가전구매)',last:'11-25',
+  flag:['blue','생산처 변경'],qty:'27년 계획 수량 요청 중',fob:'비렉스 단가 미정',spec:'말련 비렉스 생산 이원화',factory:'Berex MY',
+  checks:{plan:'w',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-25','mail','구매팀 회신','인증 시료(PP) 27.2 · 인증 완료 27.8 · 양산 개시 27.9','양산 27.9'],
+          ['11-25','mail','글로벌구매팀','Berex MY 네오플러스 태국향 27년 계획 수량 확인 요청','확인 요청']],
+  next:'글로벌구매팀(홍영훈님)에 27년 태국향 계획 수량 회신'},
+ {c:'ID',name:'위너2 인니향',code:'AP-3525I',mat:'',grade:'?',st:1,launch:'2027-07-01',launchTxt:'27 3Q',pm:'하연실 (Air상품기획)',last:'11-24',
+  flag:['blue','오늘 15:30 킥오프'],qty:'TBD',fob:'미정',spec:'스펙 변경·인쇄물·인증 점검 예정',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-24','mail','킥오프 공지','인니향/몽골향 파생 PJT Kick-off 11/26, 개발 등급 확정 예정','단계 → 킥오프']],
+  next:'킥오프에서 개발 등급·목표 출시월 확정값 받기'},
+ {c:'ID',name:'챔프 · 매그넘 인니향',code:'AP-1924A / AP-2524B',mat:'',grade:'?',st:1,launch:'2027-07-01',launchTxt:'27 3Q',pm:'하연실 (Air상품기획)',last:'11-24',
+  flag:['blue','오늘 10:00 킥오프'],qty:'TBD',fob:'미정',spec:'미주향 챔프/매그넘 파생',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-19','mail','킥오프 공지','챔프/매그넘 말련향·인니향 파생 PJT Kick-off','단계 → 킥오프']],next:'킥오프 결과 회의록 수신 확인'},
+ {c:'VN',name:'넥스트 스톰 베트남향',code:'AP-2025A',mat:'',grade:'D',st:2,launch:'',launchTxt:'협의 중',pm:'박주현 (Air상품기획)',last:'11-23',
+  flag:['amber','의뢰서 회신 11/25'],qty:'TBD',fob:'손익 검토 PPT 첨부',spec:'D등급 파생, 스톰 대체',factory:'유구',
+  checks:{plan:'',supply:'',fob:'w',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-23','mail','파생개발의뢰서','D등급 파생 개발 의뢰서 + 착수가격 손익 검토 회람, 금주 상신','단계 → 착수'],
+          ['11-18','mail','조현주님','12월부터 베트남 담당 이한상으로 변경','담당 변경']],
+  next:'의뢰서 엑셀에서 출시월·FOB 확인 후 시트에 반영'},
+ {c:'VN',name:'스퀘어핏 11·24평 베트남향',code:'AP-1125G / AP-2425H',mat:'4102399~4102403',grade:'D',st:3,launch:'2027-05-01',launchTxt:'27.5',pm:'이경미 (Air상품기획)',last:'11-24',
+  flag:['amber','M-2 = 27.3'],qty:'TBD',fob:'미정',spec:'11평·24평 2종',factory:'유구',
+  checks:{plan:'x',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-24','mail','파트리스트','스퀘어핏 베트남向 파트리스트 공유','개발 진행'],
+          ['10-20','sheet','점검 시트','착수 기안 상신','단계 → 착수']],
+  next:'초도 판매계획(3개월) 법인 요청 — 출시 27.5 역산'},
+ {c:'VN',name:'워터스탠드 플러스 베트남향',code:'CHP-5730R 계열',mat:'',grade:'?',st:1,launch:'',launchTxt:'미정',pm:'유정희 (Water상품기획2)',last:'11-23',
+  flag:['blue','오늘 10:00 킥오프'],qty:'TBD',fob:'미정',spec:'-',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-23','mail','초대장','베트남향 워터스탠드 플러스 킥오프 11/26 10:00','단계 → 킥오프']],next:'킥오프에서 출시 목표월 확인'},
+ {c:'MN',name:'몽골향 비데 2종',code:'BAS45 / BAS46 파생',mat:'',grade:'?',st:1,launch:'2027-06-01',launchTxt:'27.6',pm:'안정수 (Living상품기획)',last:'11-25',
+  flag:['red','초도양산 27.3말 미확정'],qty:'TBD',fob:'가격정책팀 2주 검토',spec:'말련 사양 워터펌프 유지 + 국내 유량, 워터쉴드 적용(필드테스트 후 판단), 말련향 MF필터',factory:'인천',
+  checks:{plan:'',supply:'',fob:'w',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-25','mail','안정수님 회신','워터펌프 유지, 유량만 국내 수준, 워터실드 적용','스펙 변경'],
+          ['11-25','mail','킥오프 회의록','12월 착수, 27.3월 말 초도양산 가능 여부 개발팀 확인 필요','초도양산 27.3말(미확정)'],
+          ['11-25','mail','개발품질보증1팀','고탁도 지역(17.5 이상) 서비스 주기 대응 필요','이슈'],
+          ['11-19','mail','킥오프 공지','27년 6월 출시 목표','출시 27.6']],
+  next:'Living개발1팀 초도양산 일정 회신 대기 — 해상/철송 기간 넣으면 3월말 생산도 빠듯함'},
+ {c:'MN',name:'위너2 몽골향',code:'AP-3525I',mat:'',grade:'?',st:1,launch:'',launchTxt:'미정',pm:'하연실 (Air상품기획)',last:'11-24',
+  flag:['blue','오늘 15:00 킥오프'],qty:'TBD',fob:'미정',spec:'운송: 해상/철송 점검 안건',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-24','mail','킥오프 공지','몽골향 킥오프 11/26 15:00, 운송 일정(해상/철송) 점검','단계 → 킥오프']],next:'운송 리드타임(철송) 기준값 준비'},
+ {c:'TW',name:'얼음 미니 대만향',code:'CHPI-7430N',mat:'',grade:'?',st:3,launch:'2027-05-01',launchTxt:'27.5',pm:'김선인 (Water상품기획)',last:'11-24',
+  flag:['ok','개발 진행'],qty:'TBD',fob:'미정',spec:'일본향 동시 개발',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-24','sys','제품개발시스템','[P26091] 개발 승인중 → 개발 진행','단계 → 개발'],
+          ['11-24','sys','제품개발시스템','착수 대기 → 착수 진행','단계 → 착수'],
+          ['11-24','sys','제품개발시스템','발의 승인중 → 발의 완료','단계 → 발의']],
+  next:'출시 27.5 → M-2 장납기 발주 27.3, 초도 판매계획 요청'},
+ {c:'TW',name:'아이콘3 대만향',code:'CHP-7220N',mat:'',grade:'?',st:3,launch:'2027-05-01',launchTxt:'27.5',pm:'김선인',last:'10-20',
+  flag:['amber','LPP 일정 확인'],qty:'TBD',fob:'미정',spec:'일본향 동시 개발',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['10-20','sheet','점검 시트','LPP 진행 예정','단계 → 개발']],next:'대만향 공통 정기회의(8차)에서 LPP 일정 확인'},
+ {c:'TW',name:'스위치 대만향',code:'P-2200N',mat:'',grade:'?',st:3,launch:'2027-05-01',launchTxt:'27.5',pm:'김동규',last:'11-19',
+  flag:['amber','LPP 일정 확인'],qty:'TBD',fob:'미정',spec:'대만/말련향 스위치 협업 문서',factory:'파워넷VT',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['11-19','mail','공유 시트','대만/말련향 스위치 협업 문서 공유됨','자료']],next:'협업 문서에서 일정 읽기'},
+ {c:'TW',name:'스퀘어핏 11·24평 대만향',code:'AP-1125G / AP-2425H',mat:'',grade:'D',st:0,launch:'2027-04-01',launchTxt:'27.4',pm:'이경미',last:'09-21',
+  flag:['red','출시 4개월 전 · 소식 없음'],qty:'TBD',fob:'미정',spec:'에너지 1등급',factory:'유구',
+  checks:{plan:'x',supply:'x',fob:'',sys:'',ltm:'x',mpa:'',first:''},
+  events:[['09-21','mail','라인업 회신','상품발의 준비중, 27년 4월','단계 → 발의']],next:'출시월 그대로인지 상품기획팀 확인 — 장납기 M-2(27.2) 임박'},
+ {c:'TW',name:'매스제습청정기 대만향',code:'미정',mat:'',grade:'C',st:0,launch:'2027-07-01',launchTxt:'27.7',pm:'Air상품기획',last:'09-21',
+  flag:['gray','소식 없음 66일'],qty:'TBD',fob:'미정',spec:'친환경냉매, 에너지 1등급',factory:'-',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['09-21','mail','라인업 회신','27.4 → 27.7 변경, 상품발의 준비중','출시 27.4 → 27.7']],next:'정기회의 때 진행 확인'},
+ {c:'TW',name:'노블2 청정기 대만향',code:'AP-2023K',mat:'',grade:'D',st:0,launch:'2027-09-01',launchTxt:'27.9',pm:'Air상품기획',last:'09-21',
+  flag:['gray','소식 없음 66일'],qty:'TBD',fob:'미정',spec:'에너지 1등급',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['09-21','mail','라인업 회신','상품발의 준비중, 27년 9월','단계 → 발의']],next:'-'},
+ {c:'TW',name:'대용량 제습기 23L 대만향',code:'AD-2325C',mat:'',grade:'C',st:0,launch:'2027-09-01',launchTxt:'27.9',pm:'Air상품기획',last:'09-21',
+  flag:['gray','소식 없음 66일'],qty:'TBD',fob:'미정',spec:'친환경 냉매',factory:'-',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['09-21','mail','라인업 회신','27.4 → 27.9 변경','출시 27.4 → 27.9']],next:'-'},
+ {c:'TW',name:'대만향 비데 3종',code:'BAS51-A · 37-D · 40-B 파생',mat:'',grade:'?',st:0,launch:'2027-11-01',launchTxt:'27.11',pm:'한임경 · 강수진',last:'10-20',
+  flag:['gray','킥오프 준비'],qty:'TBD',fob:'미정',spec:'-',factory:'인천',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['10-20','sheet','점검 시트','킥오프 준비','단계 → 발의']],next:'-'},
+ {c:'TW',name:'아이콘 프로 대만향',code:'CHP-7212N',mat:'',grade:'?',st:0,launch:'2027-11-01',launchTxt:'27.11',pm:'김선인',last:'10-20',
+  flag:['gray','LPP 예정(시트)'],qty:'TBD',fob:'미정',spec:'-',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['10-20','sheet','점검 시트','LPP 진행 예정','-']],next:'-'},
+ {c:'TW',name:'노블 제습청정기 대만향',code:'APD-1025E',mat:'',grade:'C',st:0,launch:'2027-11-01',launchTxt:'27.11',pm:'Air상품기획',last:'09-21',
+  flag:['gray','소식 없음 66일'],qty:'TBD',fob:'미정',spec:'친환경 냉매, 에너지 1등급',factory:'-',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['09-21','mail','라인업 회신','상품발의 준비중','단계 → 발의']],next:'-'},
+ {c:'TW',name:'인스톨프리 냉온정 대만향',code:'CHP-4400N',mat:'',grade:'?',st:0,launch:'2027-12-01',launchTxt:'27.12',pm:'최혜수',last:'10-20',
+  flag:['gray','착수 예정'],qty:'TBD',fob:'미정',spec:'-',factory:'유구',
+  checks:{plan:'',supply:'',fob:'',sys:'',ltm:'',mpa:'',first:''},
+  events:[['10-20','sheet','점검 시트','착수 예정','-']],next:'-'}
+];
+const CTY = {ALL:'전체',TH:'태국',ID:'인니',VN:'베트남',MN:'몽골',TW:'대만'};
+const CHECK_NAMES = [['plan','초도 판매계획'],['supply','초도 공급계획'],['fob','FOB 확정'],['sys','SYS 판매계획 입력'],['ltm','장납기 발주 (M-2)'],['mpa','양산인정회의 (M-1)'],['first','초도생산']];
+const TODAY = new Date('2026-11-26T00:00:00');
+let cur = 'ALL', sel = 0;
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const daysSince = md => Math.round((TODAY - new Date('2026-' + md + 'T00:00:00')) / 864e5);
+function mMinus(ymd, n){ if(!ymd) return ''; const d = new Date(ymd + 'T00:00:00'); d.setMonth(d.getMonth() - n); return (d.getFullYear() % 100) + '.' + (d.getMonth() + 1); }
+
+function renderKpis(){
+  const kick = P.filter(p => /킥오프/.test(p.flag[1]) && /오늘/.test(p.flag[1])).length;
+  const red = P.filter(p => p.flag[0] === 'red').length;
+  const stale = P.filter(p => daysSince(p.last) > 30).length;
+  const soon = P.filter(p => p.launch && p.launch <= '2027-05-31' && p.st < 8).length;
+  document.getElementById('kpis').innerHTML = [
+    ['card kpi', P.length, '관리 중인 신제품', '5개 법인'],
+    ['card kpi', kick, '오늘 킥오프', '위너2 몽골·인니, 챔프/매그넘, 워터스탠드+'],
+    ['card kpi', soon, '27년 5월까지 출시', '장납기 M-2 마감이 다가오는 과제'],
+    ['card kpi alert', red, '바로 확인 필요', stale + '건은 30일 넘게 소식 없음']
+  ].map(([c,v,l,s]) => `<div class="${c}"><span class="l">${l}</span><span class="v">${v}</span><span class="s">${s}</span></div>`).join('');
+}
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = Object.entries(CTY).map(([k,v]) =>
+    `<button class="tab" aria-pressed="${k===cur}" data-c="${k}">${v}<span class="n">${k==='ALL'?P.length:P.filter(p=>p.c===k).length}</span></button>`).join('');
+}
+function list(){ return P.map((p,i)=>({...p,i})).filter(p => cur==='ALL' || p.c===cur); }
+function renderBoard(){
+  const rows = list();
+  const head = `<thead><tr><th>법인</th><th>프로젝트 · 모델</th>${STAGES.map(s=>`<th class="st">${s}</th>`).join('')}<th>출시</th><th>상태</th><th>마지막 소식</th></tr></thead>`;
+  const body = rows.map(p => {
+    const d = daysSince(p.last);
+    return `<tr class="prow" tabindex="0" data-i="${p.i}" aria-selected="${p.i===sel}">
+      <td><span class="cty">${CTY[p.c]}</span></td>
+      <td><div class="pname">${esc(p.name)}</div><div class="pcode">${esc(p.code)}${p.grade && p.grade!=='?' && p.grade!=='-' ? ' · '+p.grade+'등급':''}</div></td>
+      ${STAGES.map((s,j)=>`<td><span class="dot ${j<p.st?'done':j===p.st?'now':''}" title="${s}"></span></td>`).join('')}
+      <td class="launch">${esc(p.launchTxt)}</td>
+      <td><span class="flag ${p.flag[0]==='gray'?'':p.flag[0]}">${esc(p.flag[1])}</span></td>
+      <td class="fresh" style="${d>30?'opacity:.6':''}">${p.last.replace('-','/')} · ${d}일 전</td></tr>`;
+  }).join('');
+  document.getElementById('board').innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+function renderDetail(){
+  const p = P[sel];
+  const m2 = mMinus(p.launch, 2), m1 = mMinus(p.launch, 1);
+  const due = {plan:'상품 설명회 +7영업일', supply:'판매계획 +2영업일', fob:'손익 검토', sys:'공급계획 직후', ltm: m2 ? m2+' 까지' : '출시월 필요', mpa: m1 ? m1+' 까지' : '출시월 필요', first: p.qty};
+  const ckTxt = {o:'✓', x:'!', w:'…', '':''};
+  document.getElementById('detail').innerHTML = `
+  <div class="card dbox">
+    <div style="display:grid;gap:4px">
+      <span class="eyebrow">${CTY[p.c]} · 프로젝트 상세</span>
+      <h2>${esc(p.name)}</h2>
+      <span class="pcode">${esc(p.code)}${p.mat?' · 자재 '+esc(p.mat):''}</span>
+    </div>
+    <div class="gate" aria-label="개발 단계">${STAGES.map((s,j)=>`<div><span class="bar ${j<p.st?'done':j===p.st?'now':''}"></span><span class="lb ${j===p.st?'now':''}">${s}</span></div>`).join('')}</div>
+    <dl class="facts">
+      <div><dt>현지 출시목표</dt><dd>${esc(p.launchTxt)}</dd></div>
+      <div><dt>양산인정 마감 (M-1)</dt><dd>${m1||'-'}</dd></div>
+      <div><dt>장납기 발주 마감 (M-2)</dt><dd>${m2||'-'}</dd></div>
+      <div><dt>개발 등급</dt><dd>${esc(p.grade==='?'?'킥오프에서 확정':p.grade)}</dd></div>
+      <div><dt>FOB</dt><dd>${esc(p.fob)}</dd></div>
+      <div><dt>생산처</dt><dd>${esc(p.factory)}</dd></div>
+      <div><dt>초도 수량</dt><dd>${esc(p.qty)}</dd></div>
+      <div><dt>상품기획 담당</dt><dd>${esc(p.pm)}</dd></div>
+    </dl>
+    <div style="display:grid;gap:6px"><h3>스펙 요약</h3><p class="muted">${esc(p.spec)}</p></div>
+    <div class="next"><b>다음 할 일</b> · ${esc(p.next)}</div>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start">
+    <div class="card dbox">
+      <h3>SCM 체크리스트</h3>
+      <div class="checks">${CHECK_NAMES.map(([k,n]) => { const v = p.checks[k]||''; return `<div class="chk ${v}"><span class="ic">${ckTxt[v]}</span><span>${n}</span><span class="due">${esc(due[k])}</span></div>`; }).join('')}</div>
+    </div>
+    <div class="card dbox">
+      <h3>메일 이력</h3>
+      <div class="events">${p.events.map(e=>`<div class="ev"><span class="when">${e[0].replace('-','/')} · <span class="src ${e[1]}">${e[1]==='sys'?'시스템':e[1]==='sheet'?'시트':'메일'} · ${esc(e[2])}</span></span><span class="t">${esc(e[3])}</span><span class="chg">→ ${esc(e[4])}</span></div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+function renderStatic(){
+  document.getElementById('stages').innerHTML = `<thead><tr><th>단계</th><th>뜻</th><th>이 메일이 오면 올린다</th><th>찾는 낱말</th></tr></thead><tbody>` +
+    STAGE_RULES.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3].map(k=>`<span class="kw">${esc(k)}</span>`).join(' ')}</td></tr>`).join('') + '</tbody>';
+  document.getElementById('gates').innerHTML = `<thead><tr><th>체크 항목</th><th>내용</th><th>마감 기준</th><th>근거</th></tr></thead><tbody>` +
+    GATES.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="muted">${r[3]}</td></tr>`).join('') + '</tbody>';
+}
+function all(){ renderTabs(); renderBoard(); renderDetail(); }
+document.getElementById('tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if(!b) return; cur = b.dataset.c;
+  const l = list(); if(!l.some(p=>p.i===sel) && l.length) sel = l[0].i; all();
+});
+const pick = e => { const r = e.target.closest('.prow'); if(!r) return; sel = +r.dataset.i; renderBoard(); renderDetail();
+  document.getElementById('detail').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto':'smooth', block:'nearest'}); };
+document.getElementById('board').addEventListener('click', pick);
+document.getElementById('board').addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(e); } });
+renderKpis(); renderStatic(); all();
+</script>

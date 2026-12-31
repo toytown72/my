@@ -1,0 +1,22 @@
+글로벌SCM 수출현황 웹앱에 [자재마스터] 탭 넣기
+==============================================
+
+바뀐 파일 2개 (나머지 Code.gs · Logistics.gs 는 그대로)
+  Index.html     기존 Index 내용을 전부 이 파일로 바꿔 붙여넣기
+                 (기준: Downloads\해상물류_배포\Index.html 2026-11-09 13:40 본 — 그 뒤에 수정한 게 있으면 말씀해 주세요)
+  MasterData.gs  새 파일: + → 스크립트 → 이름: MasterData
+
+Index.html 에서 바뀐 곳
+  1. 상단 탭 '물류비·물동량' 옆에 '자재마스터' 버튼
+  2. setView() 에 'ms' 화면 추가 (탭 열 때 처음 한 번만 마스터 파일을 읽음 → 첫 화면 속도 영향 없음)
+  3. lgContent 아래에 msContent (자재마스터 화면 · 스타일은 #p-ms 안에서만 적용)
+  4. 영어 모드 탭 이름 'Material Master'
+
+[순서]
+  1. Apps Script 편집기에서 Index 교체, MasterData 추가 → 저장
+  2. 함수 목록에서 checkMaster 실행 → 권한 승인 → 로그에서 국가별 "읽기 OK" 확인
+  3. 배포 > 배포 관리 > 연필 > 버전: 새 버전 > 배포
+
+[참고]
+  - 자재마스터 폴더 ID 는 MasterData.gs 맨 위 MS_CFG.root (새 달 폴더로 바뀌면 이것만 교체)
+  - 원본 마스터 파일은 읽기만 하고 수정하지 않습니다.

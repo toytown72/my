@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logistics Cost Check</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+/* Design: same Apple-style theme as the STO · Dispatch web app */
+:root{
+  --blue:#0071E3; --ink:#1D1D1F; --sub:#6E6E73; --gray:#D2D2D7; --bg:#F5F5F7; --line:#E8E8ED; --card:#fff;
+  --red:#E5484D; --red-bg:#FDECEC; --amber:#D97706; --amber-bg:#FFF4E0; --green:#15803D; --green-bg:#E7F6EC;
+  --violet:#7C3AED; --violet-bg:#F1EAFE;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:13.5px;-webkit-font-smoothing:antialiased;letter-spacing:-0.01em;
+  font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Leelawadee UI','Noto Sans Thai',sans-serif}
+html[lang="th"] body{font-family:'Leelawadee UI','Noto Sans Thai','Pretendard','Malgun Gothic',sans-serif;letter-spacing:0}
+button,select,input,textarea{font:inherit}
+.top-bar{position:sticky;top:0;z-index:60;background:rgba(251,251,253,.85);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
+.app-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 32px 6px}
+.header-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.scm-logo{height:40px}
+.page-title{white-space:nowrap;font-size:21px;font-weight:700;letter-spacing:-.02em;padding-left:14px;border-left:1px solid var(--gray);line-height:30px}
+.lang-seg{display:inline-flex;background:#E8E8ED;border-radius:8px;padding:2px;gap:2px}
+.lang-seg button{white-space:nowrap;border:0;background:transparent;font-size:12px;font-weight:600;color:var(--sub);padding:4px 10px;border-radius:6px;cursor:pointer}
+.lang-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.header-meta{font-size:12px;color:var(--sub)}
+.btn{border:0;background:var(--blue);color:#fff;border-radius:980px;padding:8px 18px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#0077ED}.btn:disabled{background:#B9C9DB;cursor:not-allowed}
+.btn-soft{border:0;background:rgba(0,113,227,.10);color:#0066CC;border-radius:980px;padding:8px 16px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn-soft:hover{background:rgba(0,113,227,.16)}.btn-soft:disabled{opacity:.45;cursor:not-allowed}
+.btn-gray{border:0;background:#E8E8ED;color:var(--ink);border-radius:980px;padding:6px 13px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn-gray:hover{background:#DCDCE1}.btn-gray:disabled{opacity:.45;cursor:not-allowed}
+.btn-red{border:0;background:var(--red-bg);color:var(--red);border-radius:980px;padding:6px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+.menu-row{padding:6px 32px 12px}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(118,118,128,.12);padding:3px;border-radius:10px}
+.tabs button{border:0;background:none;border-radius:8px;padding:7px 16px;font-size:13.5px;font-weight:500;color:var(--ink);cursor:pointer}
+.tabs button:hover{background:rgba(255,255,255,.55)}
+.tabs button.on{background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs .cnt{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.content{padding:24px 32px 64px;max-width:1600px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.stat-card{flex:1;min-width:170px;background:var(--card);border-radius:18px;padding:18px 22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+.stat-card .lbl{font-size:13px;font-weight:500;color:var(--sub);margin-bottom:8px}
+.stat-card .lbl::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent,var(--blue));margin-right:7px;vertical-align:1px}
+.stat-card .num{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat-card .num .unit{font-size:13px;font-weight:500;color:var(--sub);margin-left:3px}
+.stat-card .foot{font-size:12px;color:var(--sub);margin-top:4px}
+.section-card{background:var(--card);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);overflow:hidden}
+.section-card+.section-card{margin-top:20px}
+.section-head{padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line)}
+.section-title{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.section-sub{font-size:12.5px;color:var(--sub);margin-left:10px;font-weight:400}
+.section-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.body-pad{padding:18px 24px 22px}
+select,input[type=month],input[type=text],input[type=search]{border:1px solid var(--gray);border-radius:980px;padding:6px 12px;background:#fff;font-size:12.5px}
+textarea{width:100%;border:1px solid var(--gray);border-radius:12px;padding:8px 12px;font-size:13px}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+.wrap{overflow:auto;max-height:64vh}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}
+th{background:#F5F5F7;font-size:12px;font-weight:600;color:var(--sub);position:sticky;top:0;z-index:2}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.basis{white-space:normal;min-width:260px;max-width:420px;color:var(--sub);font-size:12px}
+tr.total td{font-weight:700;border-top:2px solid var(--ink);background:#FAFAFC}
+tr.sel td{background:#F0F7FF}
+.muted{color:var(--sub);font-size:12px}
+.pill{display:inline-block;border-radius:980px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.v-OK{background:var(--green-bg);color:var(--green)}.v-OVER{background:var(--red-bg);color:var(--red)}
+.v-UNDER{background:var(--amber-bg);color:var(--amber)}.v-UNMATCHED{background:#EDEDF0;color:var(--sub)}
+.v-DUPLICATE{background:var(--violet-bg);color:var(--violet)}.v-EXCEPT{background:#E6F0FF;color:#0058B9}
+.d-pos{color:var(--red);font-weight:600}.d-neg{color:var(--amber);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;background:#F0F0F3;border-radius:980px;padding:6px 12px;font-size:12.5px;font-weight:500;cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--ink);color:#fff}
+.chip b{margin-left:4px;font-variant-numeric:tabular-nums}
+.note{background:#FFF8E1;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#7A5B00;margin-bottom:18px;line-height:1.6}
+.note.blue{background:#EEF5FF;color:#0B4A8B}
+.note.red{background:var(--red-bg);color:#9B1C1F}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:4px 0}
+.flow .st{flex:1;min-width:130px;padding:12px 14px;background:#FAFAFC;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}
+.flow .st .k{font-size:12px;color:var(--sub)}.flow .st .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.flow .ar{display:flex;align-items:center;padding:0 8px;color:var(--gray);font-size:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.drop{border:2px dashed var(--gray);border-radius:16px;padding:26px;text-align:center;background:#FAFAFC;cursor:pointer}
+.drop.hover{border-color:var(--blue);background:#F0F7FF}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:12px 0}
+.map-grid div{font-size:12px;padding:6px 10px;border-radius:10px;background:#F5F5F7}
+.map-grid div.ok{background:var(--green-bg);color:var(--green)}.map-grid div.miss{background:var(--red-bg);color:var(--red)}
+.map-grid div.opt{background:#F5F5F7;color:var(--sub)}
+.form-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.form-row label{font-size:12.5px;color:var(--sub)}
+.mail-box{white-space:pre-wrap;background:#FAFAFC;border-radius:12px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);font-family:'Leelawadee UI','Noto Sans Thai','Pretendard',sans-serif;font-size:13px;line-height:1.7;max-height:380px;overflow:auto}
+.reason-list{display:flex;flex-direction:column;gap:8px}
+.reason-item{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:#FAFAFC;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.reason-item:hover{background:#F0F0F3}
+.reason-item .how{font-size:12px;color:var(--sub)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;z-index:90}
+.modal-bg.on{display:flex}
+.modal{background:#fff;border-radius:18px;padding:22px 24px;width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 10px;font-size:17px}
+.seg{display:inline-flex;background:#E8E8ED;border-radius:8px;padding:2px;gap:2px;margin-bottom:10px}
+.seg button{border:0;background:transparent;font-size:12.5px;font-weight:600;color:var(--sub);padding:5px 12px;border-radius:6px;cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lock{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:980px;padding:4px 12px;font-size:12px;font-weight:600}
+.busy{position:fixed;inset:0;background:rgba(255,255,255,.55);display:none;align-items:center;justify-content:center;z-index:95;font-weight:600}
+.busy.on{display:flex}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="app-header">
+    <div class="header-left">
+      <svg class="scm-logo" viewBox="0 0 236 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="COWAY THAILAND · LC TEAM">
+        <rect x="1" y="1" width="42" height="42" rx="10" fill="#E8EBF2" stroke="#BAC2CF" stroke-width="2"></rect>
+        <g fill="none" stroke="#1E3350" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 9h16l6 6v20H11z"></path><path d="M27 9v6h6"></path>
+          <path d="M15 21h12M15 26h8"></path><path d="M24 31l3 3 6-7"></path>
+        </g>
+        <text x="54" y="19" font-family="Pretendard, Arial, sans-serif" font-size="18" fill="#1E3350" textLength="174" lengthAdjust="spacing">THAILAND <tspan font-weight="800">LC</tspan></text>
+        <line x1="54" y1="25.5" x2="228" y2="25.5" stroke="#1E3350" stroke-width="2" stroke-linecap="round"></line>
+        <text x="54" y="38" font-family="Pretendard, Arial, sans-serif" font-size="8.8" fill="#1E3350" textLength="174" lengthAdjust="spacing">COWAY THAILAND · LOGISTICS CONTROL</text>
+      </svg>
+      <span class="page-title" data-i="title"></span>
+      <span class="lang-seg" role="group" aria-label="Language">
+        <button type="button" data-l="th" onclick="setLang('th')">ภาษาไทย</button>
+        <button type="button" data-l="ko" onclick="setLang('ko')">한국어</button>
+      </span>
+    </div>
+    <div class="header-right">
+      <span id="lockBadge"></span>
+      <label class="header-meta" data-i="month"></label>
+      <select id="ymSel" onchange="loadData(this.value)"></select>
+      <button class="btn" id="btnVerify" onclick="runVerify()" data-i="btnVerify"></button>
+    </div>
+  </div>
+  <div class="menu-row">
+    <span class="tabs">
+      <button class="on" data-v="dash" onclick="setView('dash')" data-i="tabDash"></button>
+      <button data-v="upload" onclick="setView('upload')" data-i="tabUpload"></button>
+      <button data-v="result" onclick="setView('result')"><span data-i="tabResult"></span><span class="cnt" id="issueCnt" style="display:none"></span></button>
+      <button data-v="rates" onclick="setView('rates')" data-i="tabRates"></button>
+      <button data-v="close" onclick="setView('close')" data-i="tabClose"></button>
+    </span>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- ① Dashboard -->
+  <div class="view on" id="v-dash">
+    <div id="dashNote"></div>
+    <div class="stat-row" id="stats"></div>
+    <div class="section-card">
+      <div class="section-head"><div class="section-title" data-i="flowTitle"></div></div>
+      <div class="body-pad"><div class="flow" id="flow"></div></div>
+    </div>
+    <div class="section-card">
+      <div class="section-head"><div class="section-title"><span data-i="catTitle"></span><span class="section-sub" data-i="unitThb"></span></div></div>
+      <div class="wrap"><table id="catTbl"></table></div>
+    </div>
+  </div>
+
+  <!-- ② Upload -->
+  <div class="view" id="v-upload">
+    <div class="note blue" data-i="upNote"></div>
+    <div class="section-card">
+      <div class="section-head">
+        <div class="section-title" data-i="upTitle"></div>
+        <div class="section-actions">
+          <span class="seg" id="kindSeg">
+            <button class="on" data-k="charges" onclick="setKind('charges')" data-i="kindCharges"></button>
+            <button data-k="customs" onclick="setKind('customs')" data-i="kindCustoms"></button>
+          </span>
+          <button class="btn-gray" onclick="downloadTemplate()" data-i="btnTemplate"></button>
+        </div>
+      </div>
+      <div class="body-pad">
+        <div class="form-row" id="upMeta">
+          <label data-i="month"></label><input type="month" id="upYm">
+          <label data-i="vendor"></label><select id="upVendor"></select>
+        </div>
+        <div class="drop" id="drop" onclick="document.getElementById('file').click()">
+          <div style="font-size:15px;font-weight:600" data-i="dropTitle"></div>
+          <div class="muted" data-i="dropSub"></div>
+          <input type="file" id="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="readFile(this.files[0])">
+        </div>
+        <div id="preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ Results -->
+  <div class="view" id="v-result">
+    <div class="grid2" style="margin-bottom:20px">
+      <div class="section-card" style="margin:0">
+        <div class="section-head"><div class="section-title" data-i="reasonTitle"></div></div>
+        <div class="body-pad"><div class="reason-list" id="reasons"></div></div>
+      </div>
+      <div class="section-card" style="margin:0">
+        <div class="section-head"><div class="section-title" data-i="ruleTitle"></div></div>
+        <div class="body-pad muted" style="line-height:1.8" id="rules"></div>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-head">
+        <div class="chips" id="chips"></div>
+        <div class="section-actions">
+          <select id="catSel" onchange="renderResult()"></select>
+          <input type="search" id="q" oninput="renderResult()">
+          <button class="btn-soft" id="btnEx" onclick="openEx()" data-i="btnEx"></button>
+          <button class="btn-gray" onclick="exportCsv()" data-i="btnCsv"></button>
+        </div>
+      </div>
+      <div class="wrap" style="max-height:70vh"><table id="resTbl"></table></div>
+    </div>
+  </div>
+
+  <!-- ④ Rates -->
+  <div class="view" id="v-rates">
+    <div class="note" data-i="rateNote"></div>
+    <div id="rateIssues"></div>
+    <div class="section-card">
+      <div class="section-head"><div class="section-title"><span data-i="rateTitle"></span><span class="section-sub" id="rateCnt"></span></div></div>
+      <div class="wrap"><table id="rateTbl"></table></div>
+    </div>
+  </div>
+
+  <!-- ⑤ Close · Mail -->
+  <div class="view" id="v-close">
+    <div class="grid2">
+      <div class="section-card" style="margin:0">
+        <div class="section-head"><div class="section-title" data-i="closeTitle"></div></div>
+        <div class="body-pad" id="closeBody"></div>
+      </div>
+      <div class="section-card" style="margin:0">
+        <div class="section-head">
+          <div class="section-title"><span data-i="mailTitle"></span><span class="section-sub" data-i="mailSub"></span></div>
+          <div class="section-actions"><select id="mailVendor" onchange="previewMail()"></select></div>
+        </div>
+        <div class="body-pad" id="mailBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Exception modal -->
+<div class="modal-bg" id="exModal">
+  <div class="modal">
+    <h3 data-i="exTitle"></h3>
+    <div class="muted" id="exCount" style="margin-bottom:10px"></div>
+    <span class="seg" id="exSeg">
+      <button class="on" data-x="EXCEPT" onclick="setExType('EXCEPT')" data-i="exExcept"></button>
+      <button data-x="CAUSE" onclick="setExType('CAUSE')" data-i="exCause"></button>
+      <button data-x="UNDO" onclick="setExType('UNDO')" data-i="exUndo"></button>
+    </span>
+    <div class="muted" id="exHelp" style="margin-bottom:10px;line-height:1.6"></div>
+    <textarea id="exNote" rows="3"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button class="btn-gray" onclick="closeEx()" data-i="cancel"></button>
+      <button class="btn" onclick="saveEx()" data-i="save"></button>
+    </div>
+  </div>
+</div>
+<div class="busy" id="busy"><span id="busyText"></span></div>
+
+<script>
+const T = {
+ th:{title:'ตรวจสอบค่าโลจิสติกส์',month:'เดือน',btnVerify:'ตรวจสอบ',tabDash:'ภาพรวม',tabUpload:'อัปโหลด',tabResult:'ผลการตรวจ',tabRates:'อัตราตามสัญญา',tabClose:'ปิดเดือน · อีเมล',
+  stLines:'รายการทั้งหมด',stCharged:'ยอดเรียกเก็บ',stExpected:'ยอดตามสัญญา',stOver:'เรียกเก็บเกิน',stIssues:'ต้องตรวจสอบ',unitLine:'รายการ',unitThb:'(บาท)',
+  footOver:'เกิน + ซ้ำ',footIssues:'เกิน · ขาด · ไม่พบ · ซ้ำ',
+  flowTitle:'ขั้นตอนการตรวจสอบ',fAll:'อัปโหลดแล้ว',fVer:'ตรวจแล้ว',fOk:'ปกติ',fIss:'พบปัญหา',fEx:'ยกเว้นแล้ว',fOpen:'ยังค้างอยู่',
+  catTitle:'แยกตามประเภท',hCat:'ประเภท',hLines:'รายการ',hCharged:'เรียกเก็บ',hExpected:'ตามสัญญา',hOverAmt:'เกิน',hIssues:'ปัญหา',total:'รวม',
+  cat_TRANSPORT:'ค่าขนส่ง',cat_STORAGE:'ค่าเก็บรักษา',cat_HANDLING:'ค่าขนถ่าย',cat_DUTY_VAT:'อากร/VAT สำรองจ่าย',cat_OTHER:'อื่นๆ',
+  v_OK:'ปกติ',v_OVER:'เกิน',v_UNDER:'ขาด',v_UNMATCHED:'ไม่พบอัตรา',v_DUPLICATE:'ซ้ำ',v_EXCEPT:'ยกเว้น',v_ALL:'ทั้งหมด',
+  needVerify:'มีข้อมูลที่ยังไม่ได้ตรวจ — กดปุ่ม "ตรวจสอบ" มุมขวาบน',noData:'ยังไม่มีข้อมูลเดือนนี้ — ไปที่แท็บ "อัปโหลด"',
+  closedNote:'เดือนนี้ปิดแล้ว ({at} · {by}) — ดูได้อย่างเดียว',locked:'ปิดเดือนแล้ว',
+  upNote:'1) ดาวน์โหลดแบบฟอร์ม หรือใช้ไฟล์ใบแจ้งหนี้ของ CJ ที่มีหัวคอลัมน์ตรงกัน 2) เลือกเดือนที่เรียกเก็บ 3) วางไฟล์ → ตรวจคอลัมน์ → อัปโหลด 4) กด "ตรวจสอบ" ข้อมูลส่วนตัวไม่ต้องใส่',
+  upTitle:'อัปโหลดข้อมูล',kindCharges:'ใบแจ้งหนี้ (CJ)',kindCustoms:'ใบขนสินค้า (อากร/VAT)',btnTemplate:'ดาวน์โหลดแบบฟอร์ม',vendor:'ผู้ให้บริการ',
+  dropTitle:'ลากไฟล์มาวาง หรือคลิกเพื่อเลือก',dropSub:'Excel (.xlsx) หรือ CSV · ใช้แถวแรกเป็นหัวคอลัมน์',
+  mapTitle:'การจับคู่คอลัมน์',mapReq:'จำเป็น',mapMissing:'ไม่พบคอลัมน์ที่จำเป็น: {c}',rowsFound:'{n} แถว (แสดง 10 แถวแรก)',btnUpload:'อัปโหลด {n} แถว',
+  dupAsk:'ใบแจ้งหนี้ {inv} มีอยู่แล้ว (เดือน {m}) — แทนที่ข้อมูลเดิมหรือไม่?',uploaded:'อัปโหลดแล้ว {n} แถว (แทนที่ {r})',
+  reasonTitle:'รายการที่ต้องแก้ไข (ไม่พบอัตรา)',ruleTitle:'เกณฑ์การตรวจ',noReason:'ไม่มี 🎉',
+  r_NO_ITEM:'ไม่มีรหัสนี้ในอัตราสัญญา',r_NO_PERIOD:'วันที่อยู่นอกช่วงอัตราที่มีผล',r_NO_ROUTE:'ไม่มีอัตราสำหรับเส้นทาง/รถนี้',r_UNIT:'หน่วยไม่ตรงกับสัญญา',r_NO_DECL:'ไม่พบใบขนสินค้า',r_DUP:'เรียกเก็บซ้ำ',r_DIFF:'จำนวนเงินต่าง',
+  h_NO_ITEM:'เพิ่มอัตราในแท็บ Rates หรือแก้รหัส',h_NO_PERIOD:'ขยาย ValidTo หรือเพิ่มอัตราใหม่',h_NO_ROUTE:'เพิ่มอัตรา Origin/Dest/Vehicle',h_UNIT:'ตรวจหน่วยในใบแจ้งหนี้',h_NO_DECL:'อัปโหลดใบขนสินค้า',
+  rules:'• ยอดตามสัญญา = ราคาต่อหน่วย × จำนวน (ไม่ต่ำกว่าค่าขั้นต่ำ)<br>• อากร/VAT สำรองจ่าย = ต้องตรงกับใบขนสินค้า<br>• ส่วนต่างไม่เกิน {p}% หรือ {b} บาท (ค่าที่มากกว่า) = ปกติ<br>• เกิน = เรียกเก็บเกิน · ขาด = เรียกเก็บน้อยกว่า<br>• ซ้ำ = Ref · รหัส · จำนวน · ยอดเงินเดียวกัน<br>• ยอดรวม VAT: {v}',
+  vatY:'หาร VAT {p}% ก่อนเทียบ',vatN:'ไม่รวม VAT',
+  btnEx:'ยกเว้น / ระบุสาเหตุ',btnCsv:'ดาวน์โหลด CSV',search:'ค้นหา Invoice / Ref / รหัส',allCat:'ทุกประเภท',
+  hDate:'วันที่',hInv:'Invoice',hRef:'Ref',hItem:'รหัส',hDesc:'รายละเอียด',hQty:'จำนวน',hDiff:'ส่วนต่าง',hVerdict:'ผล',hReason:'สาเหตุ',hBasis:'หลักฐาน (ที่มาของการคำนวณ)',hNote:'บันทึก',
+  exTitle:'ยกเว้น / ระบุสาเหตุ',exCount:'เลือก {n} รายการ',exExcept:'ยกเว้น (ถือว่าปกติ)',exCause:'ระบุสาเหตุ (ผลคงเดิม)',exUndo:'ยกเลิก',
+  exHelpEXCEPT:'ใช้เมื่อยืนยันแล้วว่าถูกต้อง เช่น ค่าใช้จ่ายพิเศษที่อนุมัติแล้ว — นับเป็นปกติ ต้องใส่เหตุผล',
+  exHelpCAUSE:'บันทึกสาเหตุเท่านั้น ผลยังเป็น "เกิน/ขาด" เหมือนเดิม เช่น "CJ ยืนยันจะออกใบลดหนี้"',
+  exHelpUNDO:'ลบการยกเว้น/สาเหตุทั้งหมดของรายการที่เลือก',exNeed:'เลือกรายการก่อน',reasonReq:'กรุณาใส่เหตุผล',cancel:'ยกเลิก',save:'บันทึก',saved:'บันทึกแล้ว',
+  rateNote:'อัตราแก้ไขในแท็บ Rates ของ Google Sheets (หน้านี้ดูอย่างเดียว) — ช่องว่างใน Origin/Dest/Vehicle = ใช้ได้ทุกค่า, ระบบเลือกอัตราที่ตรงที่สุด',
+  rateTitle:'อัตราตามสัญญา',rateCnt:'{n} อัตรา',hId:'RateId',hName:'ชื่อ',hRoute:'เส้นทาง',hVeh:'รถ',hUnit:'หน่วย',hPrice:'ราคา/หน่วย',hMin:'ขั้นต่ำ',hValid:'ช่วงที่มีผล',
+  issTitle:'ตรวจอัตรา: พบ {n} จุด',i_NO_PRICE:'ไม่มีราคา',i_EXPIRED:'หมดอายุแล้ว',i_OVERLAP:'ช่วงเวลาซ้อนกัน',i_DUP_ID:'RateId ซ้ำ',i_BAD_CAT:'ประเภทไม่ถูกต้อง',
+  closeTitle:'ปิดเดือน',closeHelp:'ตรวจสอบและจัดการรายการที่มีปัญหาให้เรียบร้อยก่อนปิด เมื่อปิดแล้วจะอัปโหลด/ตรวจ/แก้ไขเดือนนี้ไม่ได้',
+  openLeft:'ยังค้าง {n} รายการ',closeNote:'บันทึก (ไม่บังคับ)',btnClose:'ปิดเดือน {m}',btnReopen:'เปิดเดือนอีกครั้ง (Admin)',
+  closeAsk:'ปิดเดือน {m}? ยังมีรายการค้าง {n} รายการ',closedOk:'ปิดเดือนแล้ว',reopened:'เปิดเดือนแล้ว',
+  mailTitle:'อีเมลขอแก้ไขใบแจ้งหนี้',mailSub:'เฉพาะ เกิน · ซ้ำ · ภาษาไทย',mailNone:'ไม่มีรายการเกิน/ซ้ำ',to:'ถึง',subj:'เรื่อง',noTo:'(กรอก CJ_Email ในแท็บ Settings)',
+  btnCopy:'คัดลอก',btnDraft:'บันทึกเป็นฉบับร่างใน Gmail',copied:'คัดลอกแล้ว',drafted:'บันทึกฉบับร่างแล้ว — ตรวจและกดส่งเองใน Gmail',
+  verifying:'กำลังตรวจสอบ…',uploading:'กำลังอัปโหลด…',loading:'กำลังโหลด…',verified:'ตรวจแล้ว {n} รายการ'},
+ ko:{title:'물류비 검증',month:'월',btnVerify:'검증 실행',tabDash:'요약',tabUpload:'업로드',tabResult:'검증 결과',tabRates:'계약단가',tabClose:'월마감 · 메일',
+  stLines:'청구 항목',stCharged:'청구 금액',stExpected:'계약 기준 금액',stOver:'과다청구',stIssues:'확인 필요',unitLine:'건',unitThb:'(바트)',
+  footOver:'과다 + 중복',footIssues:'과다 · 과소 · 미매칭 · 중복',
+  flowTitle:'검증 흐름',fAll:'업로드',fVer:'검증',fOk:'정상',fIss:'오류',fEx:'예외처리',fOpen:'미해결',
+  catTitle:'유형별 현황',hCat:'유형',hLines:'건수',hCharged:'청구',hExpected:'계약 기준',hOverAmt:'과다',hIssues:'오류',total:'합계',
+  cat_TRANSPORT:'운송비',cat_STORAGE:'보관료',cat_HANDLING:'하역비',cat_DUTY_VAT:'관세·VAT 대납',cat_OTHER:'기타',
+  v_OK:'정상',v_OVER:'과다청구',v_UNDER:'과소청구',v_UNMATCHED:'미매칭',v_DUPLICATE:'중복청구',v_EXCEPT:'예외처리',v_ALL:'전체',
+  needVerify:'아직 검증하지 않은 청구가 있어요 — 오른쪽 위 "검증 실행"을 눌러 주세요',noData:'이 달 데이터가 없어요 — "업로드" 탭에서 올려 주세요',
+  closedNote:'마감된 달입니다 ({at} · {by}) — 보기만 가능',locked:'마감',
+  upNote:'① 양식을 내려받거나, 같은 열 이름의 CJ 청구 엑셀을 그대로 사용 ② 청구월 선택 ③ 파일 올리기 → 열 확인 → 업로드 ④ "검증 실행". 개인정보는 넣지 않습니다.',
+  upTitle:'데이터 업로드',kindCharges:'청구서 (CJ)',kindCustoms:'수입면장 (관세·VAT)',btnTemplate:'양식 내려받기',vendor:'업체',
+  dropTitle:'파일을 끌어다 놓거나 눌러서 선택',dropSub:'엑셀(.xlsx) 또는 CSV · 첫 줄이 열 이름',
+  mapTitle:'열 매칭',mapReq:'필수',mapMissing:'필수 열이 없어요: {c}',rowsFound:'{n}줄 (앞 10줄 미리보기)',btnUpload:'{n}줄 업로드',
+  dupAsk:'청구서 {inv}가 이미 있어요 ({m}월). 기존 것을 지우고 바꿀까요?',uploaded:'{n}줄 업로드 (교체 {r})',
+  reasonTitle:'미매칭 원인별 조치',ruleTitle:'판정 기준',noReason:'없음 🎉',
+  r_NO_ITEM:'계약단가에 없는 항목코드',r_NO_PERIOD:'단가 유효기간 밖',r_NO_ROUTE:'구간·차량 단가 없음',r_UNIT:'단위 불일치',r_NO_DECL:'면장 없음',r_DUP:'중복청구',r_DIFF:'금액 차이',
+  h_NO_ITEM:'Rates 탭에 단가 추가 또는 코드 수정',h_NO_PERIOD:'ValidTo 연장 또는 새 단가 추가',h_NO_ROUTE:'Origin/Dest/Vehicle 단가 추가',h_UNIT:'청구서 단위 확인',h_NO_DECL:'면장 업로드',
+  rules:'• 계약 기준 = 단가 × 수량 (최소요금보다 작으면 최소요금)<br>• 관세·VAT 대납 = 면장 금액과 같아야 함<br>• 차이가 {p}% 또는 {b}바트 이내(큰 쪽) = 정상<br>• 과다 = 더 청구 · 과소 = 덜 청구<br>• 중복 = Ref · 코드 · 수량 · 금액이 같은 청구<br>• VAT 포함 여부: {v}',
+  vatY:'VAT {p}% 나눈 뒤 비교',vatN:'VAT 제외 금액',
+  btnEx:'예외처리 / 귀책 확인',btnCsv:'CSV 내려받기',search:'Invoice / Ref / 코드 검색',allCat:'전체 유형',
+  hDate:'일자',hInv:'Invoice',hRef:'Ref',hItem:'코드',hDesc:'내용',hQty:'수량',hDiff:'차이',hVerdict:'판정',hReason:'원인',hBasis:'근거(계산 추적)',hNote:'메모',
+  exTitle:'예외처리 / 귀책 확인',exCount:'{n}건 선택',exExcept:'예외처리 (정상으로)',exCause:'귀책 확인 (판정 유지)',exUndo:'취소',
+  exHelpEXCEPT:'청구가 맞다고 확인된 경우 (예: 승인된 추가비용) — 정상으로 집계, 사유 필수',
+  exHelpCAUSE:'원인만 기록하고 판정은 과다/과소 그대로 유지 (예: "CJ 감액 인보이스 발행 예정")',
+  exHelpUNDO:'선택한 항목의 예외처리·귀책 기록을 모두 지움',exNeed:'먼저 항목을 선택하세요',reasonReq:'사유를 입력하세요',cancel:'취소',save:'저장',saved:'저장했어요',
+  rateNote:'단가는 구글 시트 Rates 탭에서 수정합니다 (이 화면은 보기 전용). Origin/Dest/Vehicle 빈칸 = 모두 해당, 가장 구체적인 단가를 자동 선택',
+  rateTitle:'계약단가',rateCnt:'{n}건',hId:'RateId',hName:'이름',hRoute:'구간',hVeh:'차량',hUnit:'단위',hPrice:'단가',hMin:'최소요금',hValid:'유효기간',
+  issTitle:'단가표 점검: {n}건',i_NO_PRICE:'단가 없음',i_EXPIRED:'유효기간 지남',i_OVERLAP:'기간 겹침',i_DUP_ID:'RateId 중복',i_BAD_CAT:'유형 오류',
+  closeTitle:'월마감',closeHelp:'오류 항목을 처리한 뒤 마감하세요. 마감하면 이 달은 업로드·검증·예외처리를 할 수 없습니다.',
+  openLeft:'미해결 {n}건',closeNote:'메모 (선택)',btnClose:'{m} 마감',btnReopen:'마감 해제 (관리자)',
+  closeAsk:'{m}을 마감할까요? 미해결 {n}건이 남아 있어요',closedOk:'마감했어요',reopened:'마감을 해제했어요',
+  mailTitle:'청구 정정 요청 메일',mailSub:'과다 · 중복만 · 태국어',mailNone:'과다/중복 항목이 없어요',to:'받는 사람',subj:'제목',noTo:'(Settings 탭 CJ_Email 입력 필요)',
+  btnCopy:'복사',btnDraft:'Gmail 임시보관함에 저장',copied:'복사했어요',drafted:'임시보관함에 저장했어요 — Gmail에서 확인 후 직접 보내세요',
+  verifying:'검증 중…',uploading:'업로드 중…',loading:'불러오는 중…',verified:'{n}건 검증 완료'}
+};
+const VERDICTS=['ALL','OVER','UNDER','UNMATCHED','DUPLICATE','OK','EXCEPT'];
+const CATS=['TRANSPORT','STORAGE','HANDLING','DUTY_VAT','OTHER'];
+// Upload columns: [field, required, aliases...]  (headers are matched case/space-insensitive)
+const COLS={
+ charges:[['InvoiceNo',1,'invoice','invoiceno','invno','inv','เลขที่ใบแจ้งหนี้','청구서번호'],
+  ['RefNo',0,'ref','refno','reference','sto','stono','bl','blno','declno','เลขที่อ้างอิง','참조번호'],
+  ['Date',0,'date','servicedate','shipdate','วันที่','일자'],
+  ['Category',1,'category','type','chargetype','ประเภท','유형'],
+  ['ItemCode',1,'item','itemcode','code','chargecode','รหัส','항목코드'],
+  ['Description',0,'description','desc','detail','รายละเอียด','내용'],
+  ['Origin',0,'origin','from','ต้นทาง','출발'],['Dest',0,'dest','destination','to','ปลายทาง','도착'],
+  ['Vehicle',0,'vehicle','truck','trucktype','vehicletype','ประเภทรถ','차량'],
+  ['Qty',0,'qty','quantity','จำนวน','수량'],['Unit',0,'unit','uom','หน่วย','단위'],
+  ['ChargedTHB',1,'chargedthb','amount','amountthb','charged','total','totalamount','จำนวนเงิน','금액']],
+ customs:[['DeclNo',1,'declno','declarationno','declaration','importdeclaration','เลขที่ใบขน','면장번호'],
+  ['BL',0,'bl','blno','billoflading'],['DeclDate',0,'decldate','date','วันที่','일자'],
+  ['DutyTHB',1,'dutythb','duty','importduty','อากร','관세'],['VatTHB',1,'vatthb','vat','ภาษีมูลค่าเพิ่ม','부가세'],
+  ['OtherTHB',0,'otherthb','other','อื่นๆ','기타']]
+};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let LANG=store.get('lcc_lang')||'th', VIEW='dash', D=null, KIND='charges', PARSED=null, FILTER='ALL', SEL=new Set(), EXTYPE='EXCEPT', RATES=null;
+const t=(k,o)=>{let s=T[LANG][k];if(s===undefined)s=(k==null)?'':String(k);if(o)for(const x in o)s=s.split('{'+x+'}').join(o[x]);return s;};
+const f2=v=>v===''||v==null?'-':Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const f0=v=>Math.round(Number(v)||0).toLocaleString('en-US');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pill=v=>`<span class="pill v-${v}">${t('v_'+v)}</span>`;
+const normH=s=>String(s||'').toLowerCase().replace(/[\s_\-./()#:]/g,'');
+
+function run(fn,...args){return new Promise((ok,ng)=>{
+  if(window.MOCK){try{ok(window.MOCK[fn](...args));}catch(e){ng(e);}return;}
+  google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn](...args);});}
+function busy(on,txt){document.getElementById('busy').classList.toggle('on',on);document.getElementById('busyText').textContent=txt||'';}
+function fail(e){busy(false);alert(e&&e.message?e.message:e);}
+
+function setLang(l){LANG=l;store.set('lcc_lang',l);document.documentElement.lang=l;
+  document.querySelectorAll('.lang-seg button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  ['upNote'].forEach(k=>document.querySelector('[data-i='+k+']').textContent=t(k));
+  document.getElementById('q').placeholder=t('search');document.getElementById('exNote').placeholder=t('reasonReq');
+  renderAll();}
+function setView(v){VIEW=v;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  if(v==='rates'&&!RATES)loadRates();if(v==='close')previewMail();}
+
+/* ---------- data ---------- */
+function loadData(ym){busy(true,t('loading'));
+  run('getAppData',ym||'').then(d=>{D=d;SEL.clear();busy(false);renderAll();if(VIEW==='close')previewMail();}).catch(fail);}
+function loadRates(){run('getRates').then(r=>{RATES=r;renderRates();}).catch(fail);}
+function runVerify(){if(!D)return;busy(true,t('verifying'));
+  run('verifyMonth',D.ym).then(s=>{busy(false);toast(t('verified',{n:s.lines}));loadData(D.ym);}).catch(fail);}
+
+function renderAll(){if(!D)return;
+  const sel=document.getElementById('ymSel');const months=D.months.includes(D.ym)?D.months:[D.ym].concat(D.months);
+  sel.innerHTML=months.map(m=>`<option ${m===D.ym?'selected':''}>${m}</option>`).join('');
+  document.getElementById('lockBadge').innerHTML=D.closed?`<span class="lock">🔒 ${t('locked')}</span>`:'';
+  document.getElementById('btnVerify').disabled=D.closed||!D.chargeCount;
+  const iss=issues().length;const c=document.getElementById('issueCnt');c.textContent=iss;c.style.display=iss?'inline-block':'none';
+  renderDash();renderUploadMeta();renderResult();renderRates();renderClose();}
+
+function issues(){return D?D.results.filter(r=>!['OK','EXCEPT'].includes(r.Final)):[];}
+
+/* ---------- ① dashboard ---------- */
+function renderDash(){const s=D.summary,a=s.amt,c=s.counts;
+  let note='';
+  if(D.closed)note=`<div class="note">${t('closedNote',{at:D.closeInfo.at,by:esc(D.closeInfo.by)})}</div>`;
+  else if(!D.chargeCount)note=`<div class="note">${t('noData')}</div>`;
+  else if(D.needVerify)note=`<div class="note red">${t('needVerify')}</div>`;
+  document.getElementById('dashNote').innerHTML=note;
+  const iss=c.OVER+c.UNDER+c.UNMATCHED+c.DUPLICATE;
+  const card=(lbl,num,unit,acc,foot)=>`<div class="stat-card" style="--accent:${acc}"><div class="lbl">${lbl}</div><div class="num">${num}<span class="unit">${unit}</span></div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
+  document.getElementById('stats').innerHTML=
+    card(t('stLines'),f0(D.chargeCount),t('unitLine'),'#0071E3')+
+    card(t('stCharged'),f0(a.charged),'฿','#1D1D1F')+
+    card(t('stExpected'),f0(a.expected),'฿','#15803D')+
+    card(t('stOver'),f0(a.over),'฿','#E5484D',t('footOver')+' '+(c.OVER+c.DUPLICATE)+t('unitLine'))+
+    card(t('stIssues'),iss,t('unitLine'),'#D97706',t('footIssues'));
+  const exN=c.EXCEPT||0;
+  const st=(k,v,col)=>`<div class="st"><div class="k">${k}</div><div class="v" style="color:${col||'inherit'}">${v}</div></div>`;
+  const ar='<div class="ar">›</div>';
+  document.getElementById('flow').innerHTML=st(t('fAll'),D.chargeCount)+ar+st(t('fVer'),s.lines)+ar+st(t('fOk'),c.OK,'var(--green)')+ar+
+    st(t('fIss'),iss+exN,'var(--red)')+ar+st(t('fEx'),exN,'#0058B9')+ar+st(t('fOpen'),iss,iss?'var(--red)':'var(--green)');
+  const rows=CATS.filter(k=>s.byCat[k]).map(k=>{const b=s.byCat[k];return `<tr><td>${t('cat_'+k)}</td><td class="n">${b.lines}</td><td class="n">${f2(b.charged)}</td><td class="n">${f2(b.expected)}</td><td class="n ${b.over>0?'d-pos':''}">${b.over?f2(b.over):'-'}</td><td class="n">${b.issues||'-'}</td></tr>`;}).join('');
+  document.getElementById('catTbl').innerHTML=`<thead><tr><th>${t('hCat')}</th><th class="n">${t('hLines')}</th><th class="n">${t('hCharged')}</th><th class="n">${t('hExpected')}</th><th class="n">${t('hOverAmt')}</th><th class="n">${t('hIssues')}</th></tr></thead><tbody>${rows}
+   <tr class="total"><td>${t('total')}</td><td class="n">${s.lines}</td><td class="n">${f2(a.charged)}</td><td class="n">${f2(a.expected)}</td><td class="n">${a.over?f2(a.over):'-'}</td><td class="n">${iss||'-'}</td></tr></tbody>`;}
+
+/* ---------- ② upload ---------- */
+function renderUploadMeta(){const ym=document.getElementById('upYm');if(!ym.value)ym.value=D.ym;
+  const v=document.getElementById('upVendor');const cur=v.value;v.innerHTML=D.vendors.map(x=>`<option>${esc(x)}</option>`).join('');if(cur)v.value=cur;
+  document.getElementById('upMeta').style.display=KIND==='charges'?'flex':'none';}
+function setKind(k){KIND=k;PARSED=null;document.getElementById('preview').innerHTML='';
+  document.querySelectorAll('#kindSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));renderUploadMeta();}
+function downloadTemplate(){
+  const head=COLS[KIND].map(c=>c[0]);
+  const sample=KIND==='charges'
+   ?[['INV-0001','STO-1001','2026-12-05','TRANSPORT','TRUCK','CDC to BKK1','CDC','DSC-BKK1','4W',1,'TRIP',1800],
+     ['INV-0001','STOR-2612','2026-12-31','STORAGE','STORAGE','Storage Dec','','','',7300,'PLT_MONTH',2555000],
+     ['INV-0002','A001-1-2612-00001','2026-12-03','DUTY_VAT','DUTY_VAT','Duty+VAT advance','','','',1,'',37340]]
+   :[['A001-1-2612-00001','BL-0001','2026-12-03',12000,25340,0]];
+  const ws=XLSX.utils.aoa_to_sheet([head].concat(sample));const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,KIND==='charges'?'Charges':'Customs');
+  XLSX.writeFile(wb,KIND==='charges'?'Template_Invoice_CJ.xlsx':'Template_Customs.xlsx');}
+const drop=document.getElementById('drop');
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('hover');}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('hover');}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)readFile(f);});
+function cellStr(v){if(v instanceof Date){const d=new Date(v.getTime()-v.getTimezoneOffset()*6e4);return d.toISOString().slice(0,10);}return v==null?'':v;}
+function readFile(f){if(!f)return;const rd=new FileReader();
+  rd.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+    const ws=wb.Sheets[wb.SheetNames[0]];const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+    parseAoa(aoa,f.name);}catch(err){fail(err);}};
+  rd.readAsArrayBuffer(f);document.getElementById('file').value='';}
+function parseAoa(aoa,name){
+  // header row = first row that matches at least 2 known columns (CJ files often have a title block on top)
+  const cols=COLS[KIND];let hr=0;
+  for(let i=0;i<Math.min(aoa.length,15);i++){const hs=aoa[i].map(normH);if(cols.filter(c=>c.slice(2).concat(normH(c[0])).some(a=>hs.includes(normH(a)))).length>=2){hr=i;break;}}
+  const hs=aoa[hr].map(normH);const map={};
+  cols.forEach(c=>{const al=[normH(c[0])].concat(c.slice(2).map(normH));const j=hs.findIndex(h=>al.includes(h));if(j>=0)map[c[0]]=j;});
+  const rows=aoa.slice(hr+1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>{const o={};Object.keys(map).forEach(k=>o[k]=cellStr(r[map[k]]));return o;})
+    .filter(o=>KIND==='customs'?o.DeclNo:(o.ItemCode||o.ChargedTHB));
+  PARSED={rows,map,name,hr};renderPreview();}
+function renderPreview(){const p=PARSED,cols=COLS[KIND];
+  const miss=cols.filter(c=>c[1]&&p.map[c[0]]===undefined).map(c=>c[0]);
+  const grid=cols.map(c=>{const ok=p.map[c[0]]!==undefined;return `<div class="${ok?'ok':c[1]?'miss':'opt'}">${ok?'✓':c[1]?'✕':'–'} ${c[0]}${c[1]?' · '+t('mapReq'):''}</div>`;}).join('');
+  const shown=cols.filter(c=>p.map[c[0]]!==undefined).map(c=>c[0]);
+  const tbl=`<div class="wrap" style="max-height:320px"><table><thead><tr>${shown.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${
+    p.rows.slice(0,10).map(r=>`<tr>${shown.map(h=>`<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('preview').innerHTML=`<div style="margin-top:16px"><b>${esc(p.name)}</b> <span class="muted">${t('rowsFound',{n:p.rows.length})}</span></div>
+    <div class="map-grid">${grid}</div>
+    ${miss.length?`<div class="note red">${t('mapMissing',{c:miss.join(', ')})}</div>`:''}
+    ${tbl}<div style="margin-top:14px;text-align:right"><button class="btn" ${miss.length||!p.rows.length||(KIND==='charges'&&D&&D.closed&&document.getElementById('upYm').value===D.ym)?'disabled':''} onclick="doUpload(false)">${t('btnUpload',{n:p.rows.length})}</button></div>`;}
+function doUpload(replace){if(!PARSED)return;busy(true,t('uploading'));
+  const payload={kind:KIND,ym:document.getElementById('upYm').value,vendor:document.getElementById('upVendor').value,rows:PARSED.rows,replace:replace};
+  run('uploadData',payload).then(r=>{busy(false);
+    if(r.duplicate){if(confirm(t('dupAsk',{inv:r.invoices.slice(0,5).join(', ')+(r.invoices.length>5?' …':''),m:r.months.join(', ')})))doUpload(true);return;}
+    toast(t('uploaded',{n:r.added,r:r.replaced}));PARSED=null;document.getElementById('preview').innerHTML='';
+    loadData(KIND==='charges'?payload.ym:D.ym);if(KIND==='charges')setView('dash');}).catch(fail);}
+
+/* ---------- ③ results ---------- */
+function renderResult(){if(!D)return;
+  const cnt={ALL:D.results.length};D.results.forEach(r=>cnt[r.Final]=(cnt[r.Final]||0)+1);
+  document.getElementById('chips').innerHTML=VERDICTS.map(v=>`<button class="chip ${FILTER===v?'on':''}" onclick="FILTER='${v}';renderResult()">${t('v_'+v)}<b>${cnt[v]||0}</b></button>`).join('');
+  const cs=document.getElementById('catSel');const cv=cs.value;
+  cs.innerHTML=`<option value="">${t('allCat')}</option>`+CATS.map(k=>`<option value="${k}">${t('cat_'+k)}</option>`).join('');cs.value=cv;
+  const q=(document.getElementById('q').value||'').toLowerCase();
+  const list=D.results.filter(r=>(FILTER==='ALL'||r.Final===FILTER)&&(!cs.value||r.Category===cs.value)&&
+    (!q||[r.InvoiceNo,r.RefNo,r.ItemCode,r.Description].join(' ').toLowerCase().includes(q)));
+  const dis=D.closed?'disabled':'';
+  document.getElementById('btnEx').disabled=D.closed;
+  const all=list.length&&list.every(r=>SEL.has(String(r.ChargeId)));
+  document.getElementById('resTbl').innerHTML=`<thead><tr><th><input type="checkbox" ${dis} ${all?'checked':''} onchange="selAll(this.checked)"></th><th>${t('hVerdict')}</th><th>${t('hDate')}</th><th>${t('hInv')}</th><th>${t('hRef')}</th><th>${t('hCat')}</th><th>${t('hItem')}</th><th>${t('hDesc')}</th>
+    <th class="n">${t('hQty')}</th><th class="n">${t('hCharged')}</th><th class="n">${t('hExpected')}</th><th class="n">${t('hDiff')}</th><th>${t('hReason')}</th><th>${t('hBasis')}</th><th>${t('hNote')}</th></tr></thead><tbody>${
+    list.map(r=>{const id=String(r.ChargeId),d=Number(r.DiffTHB)||0;
+      const ex=r.ex.map(e=>`<div class="muted">${e.type==='EXCEPT'?'✔':'ⓘ'} ${esc(e.note)} · ${esc(e.time)}</div>`).join('');
+      return `<tr class="${SEL.has(id)?'sel':''}"><td><input type="checkbox" ${dis} ${SEL.has(id)?'checked':''} onchange="toggleSel('${esc(id)}',this.checked)"></td>
+      <td>${pill(r.Final)}</td><td>${esc(r.Date)}</td><td>${esc(r.InvoiceNo)}</td><td>${esc(r.RefNo)}</td><td>${t('cat_'+(r.Category||'OTHER'))}</td><td>${esc(r.ItemCode)}</td><td>${esc(r.Description)}</td>
+      <td class="n">${f0(r.Qty)} <span class="muted">${esc(r.Unit)}</span></td><td class="n">${f2(r.ChargedTHB)}</td><td class="n">${f2(r.ExpectedTHB)}</td>
+      <td class="n ${r.Final==='OK'||r.Final==='EXCEPT'?'':d>0?'d-pos':d<0?'d-neg':''}">${r.DiffTHB===''?'-':(d>0?'+':'')+f2(d)}${r.DiffPct!==''&&r.DiffPct!=null&&d?`<div class="muted">${d>0?'+':''}${r.DiffPct}%</div>`:''}</td>
+      <td>${r.Reason?t('r_'+r.Reason):''}</td><td class="basis">${esc(r.Basis)}</td><td class="basis">${ex}</td></tr>`;}).join('')}</tbody>`;
+  // reasons panel (UNMATCHED / DUPLICATE grouped)
+  const g={};D.results.filter(r=>['UNMATCHED','DUPLICATE'].includes(r.Final)).forEach(r=>{const k=r.Reason||'NO_ITEM';(g[k]=g[k]||{n:0,amt:0}).n++;g[k].amt+=Number(r.ChargedTHB)||0;});
+  const ks=Object.keys(g);
+  document.getElementById('reasons').innerHTML=ks.length?ks.map(k=>`<div class="reason-item" onclick="FILTER='${k==='DUP'?'DUPLICATE':'UNMATCHED'}';document.getElementById('q').value='';renderResult()">
+    <div><b>${t('r_'+k)}</b><div class="how">${T[LANG]['h_'+k]||''}</div></div><div style="text-align:right"><b>${g[k].n}</b> ${t('unitLine')}<div class="how">${f0(g[k].amt)} ฿</div></div></div>`).join('')
+    :`<div class="muted">${t('noReason')}</div>`;
+  document.getElementById('rules').innerHTML=t('rules',{p:D.cfg.tolPct,b:D.cfg.tolThb,v:D.cfg.chargedIncludesVat?t('vatY',{p:D.cfg.vatPct}):t('vatN')});}
+function toggleSel(id,on){on?SEL.add(id):SEL.delete(id);renderResult();}
+function selAll(on){const rows=[...document.querySelectorAll('#resTbl tbody tr')];
+  D.results.filter(r=>(FILTER==='ALL'||r.Final===FILTER)).forEach(r=>on?SEL.add(String(r.ChargeId)):SEL.delete(String(r.ChargeId)));renderResult();}
+function openEx(){if(!SEL.size){alert(t('exNeed'));return;}document.getElementById('exCount').textContent=t('exCount',{n:SEL.size});
+  document.getElementById('exNote').value='';setExType('EXCEPT');document.getElementById('exModal').classList.add('on');}
+function closeEx(){document.getElementById('exModal').classList.remove('on');}
+function setExType(x){EXTYPE=x;document.querySelectorAll('#exSeg button').forEach(b=>b.classList.toggle('on',b.dataset.x===x));
+  document.getElementById('exHelp').textContent=t('exHelp'+x);document.getElementById('exNote').style.display=x==='UNDO'?'none':'block';}
+function saveEx(){const note=document.getElementById('exNote').value.trim();if(EXTYPE!=='UNDO'&&!note){alert(t('reasonReq'));return;}
+  busy(true,'…');run('addException',[...SEL],EXTYPE,note).then(()=>{closeEx();toast(t('saved'));loadData(D.ym);}).catch(fail);}
+function exportCsv(){const h=['Verdict','Date','InvoiceNo','RefNo','Category','ItemCode','Description','Qty','Unit','ChargedTHB','ExpectedTHB','DiffTHB','DiffPct','Reason','RateId','Basis','Note'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const lines=[h.join(',')].concat(D.results.map(r=>[r.Final,r.Date,r.InvoiceNo,r.RefNo,r.Category,r.ItemCode,r.Description,r.Qty,r.Unit,r.ChargedTHB,r.ExpectedTHB,r.DiffTHB,r.DiffPct,r.Reason,r.RateId,r.Basis,r.ex.map(e=>e.type+': '+e.note).join(' / ')].map(q).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}));a.download='LogisticsCost_'+D.ym+'.csv';a.click();}
+
+/* ---------- ④ rates ---------- */
+function renderRates(){if(!RATES)return;const nmk=LANG==='th'?'NameTH':'NameKO';
+  document.getElementById('rateCnt').textContent=t('rateCnt',{n:RATES.rows.length});
+  const is=RATES.issues;
+  document.getElementById('rateIssues').innerHTML=is.length?`<div class="note red"><b>${t('issTitle',{n:is.length})}</b><br>${is.map(i=>esc(i.id)+' — '+t('i_'+i.kind)).join('<br>')}</div>`:'';
+  document.getElementById('rateTbl').innerHTML=`<thead><tr><th>${t('hId')}</th><th>${t('vendor')}</th><th>${t('hCat')}</th><th>${t('hItem')}</th><th>${t('hName')}</th><th>${t('hRoute')}</th><th>${t('hVeh')}</th><th>${t('hUnit')}</th><th class="n">${t('hPrice')}</th><th class="n">${t('hMin')}</th><th>${t('hValid')}</th><th>${t('hNote')}</th></tr></thead><tbody>${
+    RATES.rows.map(r=>`<tr><td>${esc(r.RateId)}</td><td>${esc(r.Vendor)}</td><td>${t('cat_'+r.Category)}</td><td>${esc(r.ItemCode)}</td><td>${esc(r[nmk])}</td>
+    <td>${esc(r.Origin||'*')} → ${esc(r.Dest||'*')}</td><td>${esc(r.Vehicle||'*')}</td><td>${esc(r.Unit)}</td><td class="n">${f2(r.UnitPrice)}</td><td class="n">${r.MinCharge?f2(r.MinCharge):'-'}</td>
+    <td>${esc(r.ValidFrom||'…')} ~ ${esc(r.ValidTo||'…')}</td><td class="muted">${esc(r.Remark)}</td></tr>`).join('')}</tbody>`;}
+
+/* ---------- ⑤ close · mail ---------- */
+function renderClose(){const n=issues().length;let h=`<p class="muted" style="margin-top:0;line-height:1.7">${t('closeHelp')}</p>`;
+  if(D.closed){h+=`<div class="note">${t('closedNote',{at:D.closeInfo.at,by:esc(D.closeInfo.by)})}</div>`+(D.isAdmin?`<button class="btn-red" onclick="reopen()">${t('btnReopen')}</button>`:'');}
+  else{h+=`<div style="margin-bottom:10px">${n?`<span class="pill v-OVER">${t('openLeft',{n})}</span>`:`<span class="pill v-OK">${t('openLeft',{n:0})}</span>`}</div>
+    <label class="muted">${t('closeNote')}</label><textarea id="closeNote" rows="2"></textarea>
+    <div style="margin-top:12px"><button class="btn" ${D.needVerify||!D.results.length?'disabled':''} onclick="doClose()">${t('btnClose',{m:D.ym})}</button></div>
+    ${D.needVerify?`<div class="note red" style="margin-top:12px">${t('needVerify')}</div>`:''}`;}
+  document.getElementById('closeBody').innerHTML=h;
+  const mv=document.getElementById('mailVendor');const cur=mv.value;
+  const vs=[...new Set(D.results.map(r=>String(r.Vendor)))];mv.innerHTML=(vs.length?vs:D.vendors).map(v=>`<option>${esc(v)}</option>`).join('');if(cur&&vs.includes(cur))mv.value=cur;}
+function doClose(){const n=issues().length;if(n&&!confirm(t('closeAsk',{m:D.ym,n})))return;
+  busy(true,'…');run('closeMonth',D.ym,document.getElementById('closeNote').value).then(()=>{toast(t('closedOk'));loadData(D.ym);}).catch(fail);}
+function reopen(){busy(true,'…');run('reopenMonth',D.ym).then(()=>{toast(t('reopened'));loadData(D.ym);}).catch(fail);}
+let MAIL=null;
+function previewMail(){if(!D)return;const v=document.getElementById('mailVendor').value;const box=document.getElementById('mailBody');
+  const has=D.results.some(r=>(r.Final==='OVER'||r.Final==='DUPLICATE')&&String(r.Vendor)===v);
+  if(!has){MAIL=null;box.innerHTML=`<div class="muted">${t('mailNone')}</div>`;return;}
+  run('buildCorrectionMail',D.ym,v).then(m=>{MAIL=m;box.innerHTML=`<div class="muted" style="margin-bottom:6px"><b>${t('to')}</b> ${esc(m.to)||t('noTo')}<br><b>${t('subj')}</b> ${esc(m.subject)}</div>
+    <div class="mail-box" id="mailText">${esc(m.body)}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn-gray" onclick="copyMail()">${t('btnCopy')}</button><button class="btn-soft" ${m.to?'':'disabled'} onclick="draftMail()">${t('btnDraft')}</button></div>`;}).catch(fail);}
+function copyMail(){navigator.clipboard&&navigator.clipboard.writeText(MAIL.subject+'\n\n'+MAIL.body);toast(t('copied'));}
+function draftMail(){busy(true,'…');run('createCorrectionDraft',D.ym,document.getElementById('mailVendor').value).then(()=>{busy(false);toast(t('drafted'));}).catch(fail);}
+
+function toast(m){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1D1D1F;color:#fff;padding:10px 18px;border-radius:980px;font-size:13px;z-index:99;transition:opacity .3s';document.body.appendChild(e);}
+  e.textContent=m;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,2400);}
+setLang(LANG);loadData('');
+</script>
+</body>
+</html>

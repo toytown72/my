@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>('26.09) 해외법인 S&OP</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        /* Typography */
+        @import url('https://fastly.jsdelivr.net/gh/Project-Noonnu/noonnu-fonts@1.0/Pretendard.css');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #0f172a; /* Tailwind slate-900 */
+            color: #f8fafc; /* Tailwind slate-50 */
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* Prevent scrolling, act like a presentation */
+            word-break: keep-all; /* Keep words together */
+        }
+
+        /* Presentation Container */
+        #presentation-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Slide Styles */
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 4rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            z-index: 10;
+        }
+
+        /* Sequential Animation (Steps) */
+        .step {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .step.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Custom Gradients & Accents */
+        .text-gradient {
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .bg-gradient-accent {
+            background: linear-gradient(135deg, #2563eb, #9333ea);
+        }
+
+        /* Hover Fill Effect */
+        .hover-fill-card {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #334155;
+            border-radius: 1rem;
+            background-color: rgba(30, 41, 59, 0.5);
+            transition: transform 0.3s ease, border-color 0.3s ease;
+            z-index: 1;
+            cursor: pointer;
+        }
+
+        .hover-fill-card::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(to top, rgba(59, 130, 246, 0.2), transparent);
+            transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: -1;
+        }
+
+        .hover-fill-card:hover {
+            transform: translateY(-5px);
+            border-color: #60a5fa;
+        }
+
+        .hover-fill-card:hover::before {
+            height: 100%;
+        }
+        
+        .hover-number {
+            transition: color 0.3s ease;
+        }
+        .hover-fill-card:hover .hover-number {
+            color: #60a5fa;
+        }
+
+        /* Lever / Interactive Menu */
+        .lever-container {
+            position: relative;
+            border-left: 2px solid #334155;
+        }
+        
+        .lever-item {
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #94a3b8;
+        }
+        
+        .lever-item::before {
+            content: '';
+            position: absolute;
+            left: -2px; /* align with border */
+            top: 0;
+            height: 100%;
+            width: 3px;
+            background-color: transparent;
+            transition: background-color 0.3s;
+        }
+
+        .lever-item:hover { color: #e2e8f0; }
+        
+        .lever-item.active {
+            color: #60a5fa;
+            font-weight: bold;
+        }
+        .lever-item.active::before { background-color: #60a5fa; }
+
+        /* Side Sheet */
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+            z-index: 40;
+        }
+        #overlay.active { opacity: 1; visibility: visible; }
+
+        #side-sheet {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 450px;
+            height: 100%;
+            background-color: #1e293b;
+            border-left: 1px solid #334155;
+            box-shadow: -10px 0 25px rgba(0,0,0,0.5);
+            transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 50;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+        }
+        #side-sheet.active { right: 0; }
+
+        .sheet-close {
+            align-self: flex-end;
+            cursor: pointer;
+            font-size: 2rem;
+            color: #94a3b8;
+            line-height: 1;
+        }
+        .sheet-close:hover { color: white; }
+
+        /* Controls Indicator */
+        #controls-hint {
+            position: fixed;
+            bottom: 1.5rem;
+            left: 1.5rem;
+            font-size: 0.85rem;
+            color: #64748b;
+            z-index: 100;
+        }
+        
+        /* Auto-play progress bar */
+        #progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background-color: #3b82f6;
+            width: 0%;
+            z-index: 100;
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="progress-bar"></div>
+    <div id="controls-hint">클릭, 엔터, 또는 화살표 키로 이동</div>
+
+    <div id="presentation-container">
+        
+        <!-- Slide 1: Title -->
+        <div class="slide active" id="slide-1">
+            <div class="absolute inset-0 bg-cover bg-center opacity-10" style="background-image: url('https://images.unsplash.com/photo-1586528116311-ad8ed7c83a00?q=80&w=2070&auto=format&fit=crop');"></div>
+            <div class="relative z-10 text-center w-full max-w-5xl">
+                <p class="text-2xl text-blue-400 font-semibold mb-4 tracking-wider step">('26.09) 해외법인 S&OP</p>
+                <h1 class="text-7xl font-bold mb-8 text-gradient step tracking-tight">Global SCM Monthly Report</h1>
+                <p class="text-2xl text-slate-300 mb-16 step">글로벌 SCM팀</p>
+                
+                <div class="step mt-12">
+                    <button id="btn-autoplay" class="bg-gradient-accent hover:opacity-90 text-white font-bold py-4 px-12 rounded-full text-xl shadow-[0_0_25px_rgba(59,130,246,0.5)] transition-all hover:scale-105">
+                        발표 시작하기
+                    </button>
+                    <p class="text-sm text-slate-400 mt-4">자동 진행 (5초 간격)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 2: Agenda -->
+        <div class="slide" id="slide-2">
+            <div class="w-full max-w-5xl">
+                <h2 class="text-5xl font-bold mb-16 text-slate-100 border-b-2 border-slate-700 pb-6 step">Agenda</h2>
+                <div class="grid grid-cols-2 gap-y-12 gap-x-16">
+                    <div class="step flex items-start space-x-6 hover-fill-card p-6 border-none bg-transparent">
+                        <div class="text-6xl font-black text-slate-700 hover-number">1</div>
+                        <div>
+                            <h3 class="text-3xl font-semibold text-blue-400 mb-3">Inventory</h3>
+                            <p class="text-slate-300 text-lg">환경가전 & 홈케어 재고 Trend</p>
+                        </div>
+                    </div>
+                    <div class="step flex items-start space-x-6 hover-fill-card p-6 border-none bg-transparent">
+                        <div class="text-6xl font-black text-slate-700 hover-number">2</div>
+                        <div>
+                            <h3 class="text-3xl font-semibold text-purple-400 mb-3">Logistics</h3>
+                            <p class="text-slate-300 text-lg">수출입 물동량 및 시황 Review</p>
+                        </div>
+                    </div>
+                    <div class="step flex items-start space-x-6 hover-fill-card p-6 border-none bg-transparent">
+                        <div class="text-6xl font-black text-slate-700 hover-number">3</div>
+                        <div>
+                            <h3 class="text-3xl font-semibold text-emerald-400 mb-3">NPI</h3>
+                            <p class="text-slate-300 text-lg">신제품 공급 일정 관리</p>
+                        </div>
+                    </div>
+                    <div class="step flex items-start space-x-6 hover-fill-card p-6 border-none bg-transparent">
+                        <div class="text-6xl font-black text-slate-700 hover-number">4</div>
+                        <div>
+                            <h3 class="text-3xl font-semibold text-orange-400 mb-3">CFT & AX</h3>
+                            <p class="text-slate-300 text-lg">수요/공급 관리 고도화</p>
+                        </div>
+                    </div>
+                    <div class="step flex items-start space-x-6 hover-fill-card p-6 border-none bg-transparent col-span-2 justify-center">
+                        <div class="text-6xl font-black text-slate-700 hover-number">5</div>
+                        <div>
+                            <h3 class="text-3xl font-semibold text-pink-400 mb-3">Calendar & Contacts</h3>
+                            <p class="text-slate-300 text-lg">본사 & 법인 주요 일정 및 연락처</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 3: Inventory -->
+        <div class="slide" id="slide-3">
+            <div class="w-full max-w-6xl h-full flex flex-col justify-center">
+                <h2 class="text-4xl font-bold mb-4 text-slate-100 step">1. Inventory Trend</h2>
+                <p class="text-slate-400 mb-8 step text-lg">환경가전 및 홈케어 재고 실적 현황</p>
+                
+                <div class="step flex space-x-4 mb-8">
+                    <button class="inv-btn bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg transition-colors font-bold shadow-lg" data-target="env">환경가전</button>
+                    <button class="inv-btn bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded-lg transition-colors border border-slate-600" data-target="home">홈케어</button>
+                </div>
+
+                <div class="flex flex-row gap-8 flex-grow">
+                    <!-- Chart Area -->
+                    <div class="step w-2/3 bg-slate-800/50 p-6 rounded-2xl border border-slate-700 relative flex flex-col justify-center">
+                        <h3 id="inv-chart-title" class="text-xl font-bold text-center mb-4">월별 재고 금액 추이 (억원)</h3>
+                        <div class="relative w-full h-[300px]">
+                            <canvas id="inventoryChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Highlight Area -->
+                    <div class="w-1/3 flex flex-col gap-6">
+                        <div class="step hover-fill-card p-8 rounded-2xl flex flex-col justify-center h-1/2">
+                            <p class="text-slate-400 text-lg mb-2" id="inv-hl-title-1">8월 총 재고 금액</p>
+                            <p class="text-5xl font-black text-white hover-number" id="inv-hl-val-1">2,197<span class="text-2xl font-normal text-slate-400"> 억</span></p>
+                            <p class="text-sm text-red-400 mt-3" id="inv-hl-desc-1">목표(1,706억) 대비 491억 초과</p>
+                        </div>
+                        <div class="step hover-fill-card p-8 rounded-2xl flex flex-col justify-center h-1/2">
+                            <p class="text-slate-400 text-lg mb-2" id="inv-hl-title-2">재고 회전 월수</p>
+                            <p class="text-5xl font-black text-white hover-number" id="inv-hl-val-2">4.4<span class="text-2xl font-normal text-slate-400"> 개월</span></p>
+                            <p class="text-sm text-red-400 mt-3" id="inv-hl-desc-2">목표(3.7개월) 대비 0.7개월 초과</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 4: Logistics -->
+        <div class="slide" id="slide-4">
+            <div class="w-full max-w-6xl h-full flex flex-col justify-center">
+                <h2 class="text-4xl font-bold mb-4 text-slate-100 step">2. Logistics & 해운 시황</h2>
+                <p class="text-slate-400 mb-8 step text-lg">수출입 물동량/물류비 Trend 및 SCFI 지수 추이</p>
+
+                <div class="grid grid-cols-2 gap-10 flex-grow">
+                    <!-- Logistics Trend -->
+                    <div class="step bg-slate-800/40 p-8 rounded-3xl border border-slate-700 flex flex-col">
+                        <h3 class="text-2xl font-bold mb-6 text-purple-400 text-center">8월 수출입 실적</h3>
+                        <div class="flex justify-around mb-8">
+                            <div class="text-center">
+                                <p class="text-slate-400 mb-2">총 물동량</p>
+                                <p class="text-4xl font-bold">560 <span class="text-lg text-slate-500 font-normal">FEU</span></p>
+                                <p class="text-emerald-400 text-sm mt-2">전월 대비 30% ↓</p>
+                            </div>
+                            <div class="w-px bg-slate-600"></div>
+                            <div class="text-center">
+                                <p class="text-slate-400 mb-2">총 물류비</p>
+                                <p class="text-4xl font-bold">23.4 <span class="text-lg text-slate-500 font-normal">억원</span></p>
+                                <p class="text-emerald-400 text-sm mt-2">전월 대비 34% ↓</p>
+                            </div>
+                        </div>
+                        <div class="flex-grow relative w-full">
+                            <canvas id="logisticsVolCostChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- SCFI Trend -->
+                    <div class="step bg-slate-800/40 p-8 rounded-3xl border border-slate-700 flex flex-col">
+                        <h3 class="text-2xl font-bold mb-6 text-purple-400 text-center">SCFI 시황 Review</h3>
+                        <div class="bg-slate-900/50 p-4 rounded-xl mb-6 flex justify-between items-center border border-slate-700">
+                            <div>
+                                <p class="text-slate-400 text-sm">9/4 기준 종합 지수</p>
+                                <p class="text-3xl font-bold text-red-400">3,590 pt</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-sm text-slate-300">6주 연속 상승</p>
+                                <p class="text-sm text-slate-300">연중 최고치 경신</p>
+                            </div>
+                        </div>
+                        <div class="flex-grow relative w-full">
+                            <canvas id="scfiTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 5: NPI -->
+        <div class="slide" id="slide-5">
+            <div class="w-full max-w-6xl">
+                <h2 class="text-4xl font-bold mb-4 text-slate-100 step">3. NPI (신제품 공급 일정)</h2>
+                <p class="text-slate-400 mb-12 step text-lg">카드를 클릭하면 상세 정보를 확인할 수 있습니다.</p>
+                
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- NPI Cards -->
+                    <div class="step hover-fill-card p-6 rounded-2xl bg-slate-800/60 text-center" onclick="openSidebar('thai')">
+                        <div class="w-16 h-16 mx-auto bg-slate-700 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-2xl">🇹🇭</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-emerald-400 mb-2">태국 법인</h3>
+                        <p class="text-slate-300">위너2 / 네온</p>
+                        <button class="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm transition-colors">상세 보기</button>
+                    </div>
+
+                    <div class="step hover-fill-card p-6 rounded-2xl bg-slate-800/60 text-center" onclick="openSidebar('malay')">
+                        <div class="w-16 h-16 mx-auto bg-slate-700 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-2xl">🇲🇾</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-blue-400 mb-2">말레이시아</h3>
+                        <p class="text-slate-300">제습기 23L / 아이콘</p>
+                        <button class="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm transition-colors">상세 보기</button>
+                    </div>
+
+                    <div class="step hover-fill-card p-6 rounded-2xl bg-slate-800/60 text-center" onclick="openSidebar('usa_bang')">
+                        <div class="w-16 h-16 mx-auto bg-slate-700 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-2xl">🇺🇸</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-pink-400 mb-2">미국 방판</h3>
+                        <p class="text-slate-300">페블체어 2.0</p>
+                        <button class="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm transition-colors">상세 보기</button>
+                    </div>
+
+                    <div class="step hover-fill-card p-6 rounded-2xl bg-slate-800/60 text-center" onclick="openSidebar('usa_shi')">
+                        <div class="w-16 h-16 mx-auto bg-slate-700 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-2xl">🇺🇸</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-orange-400 mb-2">미국 시판</h3>
+                        <p class="text-slate-300">뉴마이티 미니</p>
+                        <button class="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm transition-colors">상세 보기</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 6: CFT & AX -->
+        <div class="slide" id="slide-6">
+            <div class="w-full max-w-6xl flex h-[80%]">
+                <!-- Sidebar Lever Menu -->
+                <div class="w-1/4 step flex flex-col justify-center border-r border-slate-700 pr-8">
+                    <h2 class="text-3xl font-bold mb-8 text-slate-100">4. 고도화 과제</h2>
+                    <div class="lever-container flex flex-col space-y-8 pl-4">
+                        <div class="lever-item active text-xl py-2 pl-4" data-cft="1">Pending PO 대시보드</div>
+                        <div class="lever-item text-xl py-2 pl-4" data-cft="2">PO 산정 플랫폼 구축</div>
+                        <div class="lever-item text-xl py-2 pl-4" data-cft="3">AX 물류비 검증 시스템</div>
+                    </div>
+                </div>
+
+                <!-- Content Area -->
+                <div class="w-3/4 step pl-12 flex flex-col justify-center">
+                    <div id="cft-content" class="bg-slate-800/50 p-10 rounded-3xl border border-slate-700 min-h-[400px] transition-opacity duration-300">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 7: Calendar & Contacts -->
+        <div class="slide" id="slide-7">
+            <div class="w-full max-w-6xl h-full flex flex-col justify-center py-10">
+                <h2 class="text-4xl font-bold mb-10 text-slate-100 step text-center border-b border-slate-700 pb-4">5. Calendar & Contacts</h2>
+                
+                <div class="flex gap-10 flex-grow">
+                    <!-- Calendar -->
+                    <div class="w-1/2 step bg-slate-800/40 p-8 rounded-3xl border border-slate-700">
+                        <h3 class="text-2xl font-bold text-pink-400 mb-6 flex items-center">
+                            <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            주요 일정 (10월 ~ 11월)
+                        </h3>
+                        <div class="space-y-6">
+                            <div class="flex gap-4">
+                                <div class="w-16 pt-1 text-xl font-black text-slate-500">10월</div>
+                                <div class="flex-grow space-y-3">
+                                    <div class="bg-slate-900/50 p-3 rounded-lg border-l-4 border-blue-500">
+                                        <p class="font-bold">🇲🇾 말레이시아</p>
+                                        <p class="text-sm text-slate-300">인버터 제습기 출시</p>
+                                    </div>
+                                    <div class="bg-slate-900/50 p-3 rounded-lg border-l-4 border-emerald-500">
+                                        <p class="font-bold">🇹🇭 태국</p>
+                                        <p class="text-sm text-slate-300">네온 출시</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="w-16 pt-1 text-xl font-black text-slate-500">11월</div>
+                                <div class="flex-grow space-y-3">
+                                    <div class="bg-slate-900/50 p-3 rounded-lg border-l-4 border-orange-500">
+                                        <p class="font-bold">🇲🇾 말련 / 🇮🇳 인도</p>
+                                        <p class="text-sm text-slate-300">아이콘 얼음 스탠다드 출시</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contacts -->
+                    <div class="w-1/2 step bg-slate-800/40 p-8 rounded-3xl border border-slate-700">
+                        <h3 class="text-2xl font-bold text-blue-400 mb-6 flex items-center">
+                            <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                            글로벌 SCM팀 Contacts
+                        </h3>
+                        <div class="space-y-4 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
+                            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                                <div>
+                                    <p class="font-bold text-lg">정훈식 님</p>
+                                    <p class="text-xs text-slate-400">총괄</p>
+                                </div>
+                                <div class="text-right text-sm text-slate-300">
+                                    <p>+82 2-2172-1903</p>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                                <div>
+                                    <p class="font-bold text-lg">이은별 님</p>
+                                    <p class="text-xs text-slate-400">미국방판, 네코아 수출운영</p>
+                                </div>
+                                <div class="text-right text-sm text-slate-300">
+                                    <p>+82 2-2172-1858</p>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                                <div>
+                                    <p class="font-bold text-lg">김인수 님</p>
+                                    <p class="text-xs text-slate-400">미국 S&OP / 미국,네코아 PSI</p>
+                                </div>
+                                <div class="text-right text-sm text-slate-300">
+                                    <p>+82 2-2172-1647</p>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                                <div>
+                                    <p class="font-bold text-lg">조현주 님</p>
+                                    <p class="text-xs text-slate-400">말련HC, 태국, 인니, 베트남 PSI</p>
+                                </div>
+                                <div class="text-right text-sm text-slate-300">
+                                    <p>+82 2-2172-1297</p>
+                                </div>
+                            </div>
+                             <div class="flex justify-between items-center pb-3">
+                                <div>
+                                    <p class="font-bold text-lg">최성춘 님</p>
+                                    <p class="text-xs text-slate-400">동남아 S&OP / 말련HA, 싱가폴, 인도 PSI</p>
+                                </div>
+                                <div class="text-right text-sm text-slate-300">
+                                    <p>+82 2-2172-1724</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Slide Extras: Overlay & Side Sheet -->
+    <div id="overlay"></div>
+    <div id="side-sheet">
+        <div class="flex justify-between items-center mb-8 border-b border-slate-700 pb-4">
+            <h3 id="sheet-title" class="text-3xl font-bold text-white tracking-tight">상세 정보</h3>
+            <span class="sheet-close">&times;</span>
+        </div>
+        <div id="sheet-content" class="text-slate-200 space-y-6 text-lg">
+            <!-- Content injected via JS -->
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script>
+        // State Management
+        let currentSlideIndex = 0;
+        const slides = document.querySelectorAll('.slide');
+        let isAutoPlaying = false;
+        let autoPlayInterval;
+        let chartInstances = {};
+
+        // ----------------------------------------------------
+        // Navigation Logic
+        // ----------------------------------------------------
+        function initializeSlides() {
+            slides.forEach((slide, index) => {
+                const steps = slide.querySelectorAll('.step');
+                if (index === 0) {
+                    slide.classList.add('active');
+                    steps.forEach((step, i) => {
+                        setTimeout(() => step.classList.add('active'), i * 150);
+                    });
+                } else {
+                    slide.classList.remove('active');
+                    steps.forEach(step => step.classList.remove('active'));
+                }
+            });
+            renderCFTContent('1'); // Init CFT content
+        }
+
+        function nextAction() {
+            const currentSlide = slides[currentSlideIndex];
+            const steps = Array.from(currentSlide.querySelectorAll('.step'));
+            const unactiveSteps = steps.filter(step => !step.classList.contains('active'));
+
+            if (unactiveSteps.length > 0) {
+                unactiveSteps[0].classList.add('active');
+                
+                // Initialize charts when their container becomes active
+                if(currentSlide.id === 'slide-3' && unactiveSteps.length <= steps.length - 2) {
+                    if(!chartInstances.invChart) initInvChart();
+                }
+                if(currentSlide.id === 'slide-4' && unactiveSteps.length <= steps.length - 1) {
+                    if(!chartInstances.logVol) initLogisticsCharts();
+                }
+            } else {
+                if (currentSlideIndex < slides.length - 1) {
+                    changeSlide(currentSlideIndex + 1);
+                } else {
+                    stopAutoPlay(); // End of presentation
+                }
+            }
+        }
+
+        function prevAction() {
+            if (currentSlideIndex > 0) {
+                changeSlide(currentSlideIndex - 1);
+                const steps = slides[currentSlideIndex].querySelectorAll('.step');
+                steps.forEach(step => step.classList.add('active'));
+                
+                // Ensure charts exist if skipping backward
+                if(slides[currentSlideIndex].id === 'slide-3' && !chartInstances.invChart) initInvChart();
+                if(slides[currentSlideIndex].id === 'slide-4' && !chartInstances.logVol) initLogisticsCharts();
+            }
+        }
+
+        function changeSlide(index) {
+            slides[currentSlideIndex].classList.remove('active');
+            slides[currentSlideIndex].querySelectorAll('.step').forEach(step => step.classList.remove('active'));
+
+            currentSlideIndex = index;
+            const newSlide = slides[currentSlideIndex];
+            newSlide.classList.add('active');
+
+            const firstStep = newSlide.querySelector('.step');
+            if (firstStep && currentSlideIndex !== 0) {
+                setTimeout(() => firstStep.classList.add('active'), 200);
+            }
+        }
+
+        // ----------------------------------------------------
+        // Auto-play Logic (5 Seconds)
+        // ----------------------------------------------------
+        function startAutoPlay() {
+            isAutoPlaying = true;
+            document.getElementById('btn-autoplay').innerText = "자동 재생 중...";
+            document.getElementById('btn-autoplay').classList.add('bg-green-600', 'border-green-400');
+            
+            let progress = 0;
+            const bar = document.getElementById('progress-bar');
+            
+            nextAction(); // move to first step of next slide
+
+            autoPlayInterval = setInterval(() => {
+                progress += (100 / (5000 / 100)); // 5 seconds interval (5000ms)
+                if (progress >= 100) {
+                    progress = 0;
+                    nextAction();
+                }
+                bar.style.width = `${progress}%`;
+            }, 100);
+        }
+
+        function stopAutoPlay() {
+            isAutoPlaying = false;
+            clearInterval(autoPlayInterval);
+            document.getElementById('progress-bar').style.width = '0%';
+            const btn = document.getElementById('btn-autoplay');
+            if(btn) {
+                btn.innerText = "발표 시작하기";
+                btn.classList.remove('bg-green-600', 'border-green-400');
+            }
+        }
+
+        // ----------------------------------------------------
+        // Event Listeners
+        // ----------------------------------------------------
+        document.addEventListener('keydown', (e) => {
+            if (isAutoPlaying) stopAutoPlay();
+            if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+                nextAction();
+            } else if (e.key === 'ArrowLeft') {
+                prevAction();
+            } else if (e.key === 'Escape') {
+                closeSidebar();
+            }
+        });
+
+        document.getElementById('presentation-container').addEventListener('click', (e) => {
+            if (e.target.closest('button') || e.target.closest('.lever-item') || e.target.closest('#side-sheet') || e.target.closest('.hover-fill-card')) {
+                return;
+            }
+            if (isAutoPlaying) stopAutoPlay();
+            nextAction();
+        });
+
+        document.getElementById('btn-autoplay').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!isAutoPlaying) startAutoPlay();
+            else stopAutoPlay();
+        });
+
+        // ----------------------------------------------------
+        // Slide 3: Inventory Chart & Logic
+        // ----------------------------------------------------
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = 'Pretendard';
+
+        const invData = {
+            env: {
+                label: '환경가전 재고 (억원)',
+                data: [1622, 1670, 1614, 1654, 1608, 1587, 1867, 2197],
+                color: 'rgba(59, 130, 246, 0.9)',
+                hl1: '2,197', hl1Desc: '목표(1,706억) 대비 491억 초과 ↑',
+                hl2: '4.4', hl2Desc: '목표(3.7개월) 대비 0.7개월 초과 ↑'
+            },
+            home: {
+                label: '홈케어 재고 (억원)',
+                data: [200, 210, 220, 230, 240, 246, 246, 275],
+                color: 'rgba(168, 85, 247, 0.9)',
+                hl1: '275', hl1Desc: '목표(276억) 대비 1억 언더 ↓',
+                hl2: '2.5', hl2Desc: '목표 수준 유지 달성'
+            }
+        };
+
+        function initInvChart() {
+            const ctx = document.getElementById('inventoryChart').getContext('2d');
+            chartInstances.invChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'],
+                    datasets: [{
+                        label: invData.env.label,
+                        data: invData.env.data,
+                        borderColor: invData.env.color,
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 4,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#fff',
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: false, grid: { color: '#334155' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            document.querySelectorAll('.inv-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if(isAutoPlaying) stopAutoPlay();
+                    
+                    document.querySelectorAll('.inv-btn').forEach(b => {
+                        b.classList.remove('bg-blue-600', 'bg-purple-600', 'shadow-lg');
+                        b.classList.add('bg-slate-800');
+                    });
+                    
+                    const type = btn.dataset.target;
+                    btn.classList.remove('bg-slate-800');
+                    btn.classList.add(type === 'env' ? 'bg-blue-600' : 'bg-purple-600', 'shadow-lg');
+                    
+                    // Update Chart
+                    chartInstances.invChart.data.datasets[0].label = invData[type].label;
+                    chartInstances.invChart.data.datasets[0].data = invData[type].data;
+                    chartInstances.invChart.data.datasets[0].borderColor = invData[type].color;
+                    chartInstances.invChart.data.datasets[0].backgroundColor = type === 'env' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(168, 85, 247, 0.1)';
+                    chartInstances.invChart.update();
+
+                    // Update Highlights
+                    document.getElementById('inv-hl-val-1').innerHTML = `${invData[type].hl1}<span class="text-2xl font-normal text-slate-400"> 억</span>`;
+                    document.getElementById('inv-hl-desc-1').innerText = invData[type].hl1Desc;
+                    document.getElementById('inv-hl-val-2').innerHTML = `${invData[type].hl2}<span class="text-2xl font-normal text-slate-400"> 개월</span>`;
+                    document.getElementById('inv-hl-desc-2').innerText = invData[type].hl2Desc;
+                    
+                    // Change color class
+                    const desc1 = document.getElementById('inv-hl-desc-1');
+                    const desc2 = document.getElementById('inv-hl-desc-2');
+                    if(type === 'home') {
+                        desc1.className = 'text-sm mt-3 text-emerald-400';
+                        desc2.className = 'text-sm mt-3 text-emerald-400';
+                    } else {
+                        desc1.className = 'text-sm mt-3 text-red-400';
+                        desc2.className = 'text-sm mt-3 text-red-400';
+                    }
+                });
+            });
+        }
+
+        // ----------------------------------------------------
+        // Slide 4: Logistics Charts
+        // ----------------------------------------------------
+        function initLogisticsCharts() {
+            // Vol & Cost Bar Chart
+            const ctxLog = document.getElementById('logisticsVolCostChart').getContext('2d');
+            chartInstances.logVol = new Chart(ctxLog, {
+                type: 'bar',
+                data: {
+                    labels: ['26.07', '26.08'],
+                    datasets: [
+                        {
+                            label: '물동량(FEU)',
+                            data: [800, 560],
+                            backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                            borderRadius: 4,
+                            yAxisID: 'y'
+                        }
+                    ]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    plugins:{legend:{display:false}}, 
+                    scales:{
+                        y:{beginAtZero:true, grid:{color:'#334155'}}, 
+                        x:{grid:{display:false}}
+                    } 
+                }
+            });
+
+            // SCFI Line
+            const ctxScfi = document.getElementById('scfiTrendChart').getContext('2d');
+            chartInstances.scfi = new Chart(ctxScfi, {
+                type: 'line',
+                data: {
+                    labels: ['4/24', '7/3', '7/31', '8/28', '9/4'],
+                    datasets: [{
+                        label: 'SCFI 종합',
+                        data: [1875, 3327, 3206, 3510, 3590],
+                        borderColor: '#f43f5e', // rose-500
+                        backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.3,
+                        fill: true,
+                        pointBackgroundColor: '#fff',
+                        pointRadius: 5
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    plugins:{legend:{display:false}}, 
+                    scales:{y:{grid:{color:'#334155'}}, x:{grid:{display:false}}} 
+                }
+            });
+        }
+
+        // ----------------------------------------------------
+        // Slide 5: NPI Sidebar Data
+        // ----------------------------------------------------
+        const npiData = {
+            thai: {
+                title: "🇹🇭 태국 법인",
+                content: `
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <h4 class="font-bold text-emerald-400 mb-2 text-2xl">위너2 청정기 (AP-3525I)</h4>
+                        <ul class="space-y-3 mt-4">
+                            <li class="flex justify-between"><span class="text-slate-400">출시 시점:</span> <span>'27년 1월</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">초도 수량:</span> <span>600대</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">진행 단계:</span> <span class="text-yellow-400">양산인정회의 미정(11월 초)</span></li>
+                        </ul>
+                        <p class="mt-5 text-sm bg-slate-900/50 p-3 rounded">비고: 자이언트 오버랩 운영, 출시 후 주문 추이 감안 단종 결정 예정</p>
+                    </div>
+                `
+            },
+            malay: {
+                title: "🇲🇾 말레이시아 법인",
+                content: `
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 mb-6">
+                        <h4 class="font-bold text-blue-400 mb-2 text-2xl">인버터 제습기 23L</h4>
+                        <ul class="space-y-3 mt-4">
+                            <li class="flex justify-between"><span class="text-slate-400">출시 시점:</span> <span>10월</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">초도 수량:</span> <span>640대</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">진행 현황:</span> <span class="text-emerald-400">선적완료 (8월말)</span></li>
+                        </ul>
+                        <p class="mt-4 text-sm">ST-COA 인증시 현지 HS Code 변경신청에 따른 후속 대응 중</p>
+                    </div>
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <h4 class="font-bold text-blue-400 mb-2 text-2xl">아이콘 얼음 스탠다드</h4>
+                        <ul class="space-y-3 mt-4">
+                            <li class="flex justify-between"><span class="text-slate-400">출시 시점:</span> <span>11월</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">초도 수량:</span> <span>1,314대</span></li>
+                        </ul>
+                        <p class="mt-4 text-sm">시양산 GR/WT 각50대(9/17), 본양산 450대(9/30)</p>
+                    </div>
+                `
+            },
+            usa_bang: {
+                title: "🇺🇸 미국 방판",
+                content: `
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <h4 class="font-bold text-pink-400 mb-2 text-2xl">페블체어 2.0 (MC-C02AT)</h4>
+                        <ul class="space-y-3 mt-4">
+                            <li class="flex justify-between"><span class="text-slate-400">출시 시점:</span> <span>11월</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">초도 수량:</span> <span>블루 162대 / 베이지 243대</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">진행 단계:</span> <span>양산인정회의 예정(10월)</span></li>
+                        </ul>
+                        <p class="mt-5 text-sm bg-slate-900/50 p-3 rounded">온열쿠션, 러그 공급 MOQ 및 미국법인 필요 수량 협의중</p>
+                    </div>
+                `
+            },
+            usa_shi: {
+                title: "🇺🇸 미국 시판",
+                content: `
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <h4 class="font-bold text-orange-400 mb-2 text-2xl">뉴마이티 미니 (AP-0826E)</h4>
+                        <ul class="space-y-3 mt-4">
+                            <li class="flex justify-between"><span class="text-slate-400">출시 시점:</span> <span>9월</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">초도 수량:</span> <span>12,495대</span></li>
+                            <li class="flex justify-between"><span class="text-slate-400">진행 단계:</span> <span class="text-emerald-400">선적 완료(8월)</span></li>
+                        </ul>
+                        <p class="mt-5 text-sm bg-slate-900/50 p-3 rounded">8~9월 선적 완료 후 미국 도착. 9월 출시 이슈 없을 것으로 예상</p>
+                    </div>
+                `
+            }
+        };
+
+        const overlay = document.getElementById('overlay');
+        const sheet = document.getElementById('side-sheet');
+        
+        window.openSidebar = function(type) {
+            if(isAutoPlaying) stopAutoPlay();
+            document.getElementById('sheet-title').innerText = npiData[type].title;
+            document.getElementById('sheet-content').innerHTML = npiData[type].content;
+            overlay.classList.add('active');
+            sheet.classList.add('active');
+        }
+        
+        window.closeSidebar = function() {
+            overlay.classList.remove('active');
+            sheet.classList.remove('active');
+        }
+
+        document.querySelector('.sheet-close').addEventListener('click', (e) => { e.stopPropagation(); closeSidebar(); });
+        overlay.addEventListener('click', (e) => { e.stopPropagation(); closeSidebar(); });
+
+        // ----------------------------------------------------
+        // Slide 6: CFT & AX Lever
+        // ----------------------------------------------------
+        const cftData = {
+            '1': `
+                <h3 class="text-4xl font-bold text-blue-400 mb-6">Pending PO 대시보드 및 메일링</h3>
+                <p class="text-xl text-slate-300 mb-6 border-b border-slate-600 pb-4">해외법인향 Pending PO에 대한 관리강화를 위해 공급 유관부서 대시보드 및 알림 메일링 파일럿 진행</p>
+                <div class="space-y-4 text-lg">
+                    <p class="flex items-center"><span class="w-3 h-3 bg-blue-500 rounded-full mr-4"></span> <span class="font-bold mr-2 text-white">일정:</span> 11월 Go Live 예정</p>
+                    <p class="flex items-center"><span class="w-3 h-3 bg-blue-500 rounded-full mr-4"></span> <span class="font-bold mr-2 text-white">Phase 1:</span> 생산기획/자재관리팀 등 공급 유관부서 (현재)</p>
+                    <p class="flex items-center"><span class="w-3 h-3 bg-blue-500 rounded-full mr-4"></span> <span class="font-bold mr-2 text-white">Phase 2:</span> 해외법인, 바이어</p>
+                </div>
+                <div class="mt-8 bg-slate-900 p-5 rounded-xl border border-slate-700">
+                    <p class="text-emerald-400 font-bold">🎯 기대 효과</p>
+                    <p class="text-slate-300 mt-2">PO Status 가시성 확보 및 긴급 SO 우선 생산 요청의 신속화</p>
+                </div>
+            `,
+            '2': `
+                <h3 class="text-4xl font-bold text-emerald-400 mb-6">PO 산정 플랫폼 구축</h3>
+                <p class="text-xl text-slate-300 mb-6 border-b border-slate-600 pb-4">가용재고 관점의 안정적인 공급을 위해 주단위 PO 산정 표준화 플랫폼 구축</p>
+                <div class="space-y-5 text-lg">
+                    <div class="bg-slate-900/60 p-4 rounded-lg">
+                        <p class="font-bold text-slate-400 mb-1">기존 (As-Is)</p>
+                        <p class="text-white">해외법인 수요 기반 Sales FCST + In-transit</p>
+                    </div>
+                    <div class="bg-slate-900/60 p-4 rounded-lg border border-emerald-500/50">
+                        <p class="font-bold text-emerald-400 mb-1">개선 (To-Be)</p>
+                        <p class="text-white">수요 + ETA + 공급/생산 계획 종합 산출</p>
+                    </div>
+                </div>
+                <p class="mt-6 text-slate-400">말련 법인 검증 후 태국, 인니, 미국(방판) 확대 적용 예정 (12월)</p>
+            `,
+            '3': `
+                <h3 class="text-4xl font-bold text-purple-400 mb-6">AX 물류비 검증 시스템</h3>
+                <p class="text-xl text-slate-300 mb-6 border-b border-slate-600 pb-4">물류비 인보이스(PDF/Excel)를 사전에 확인된 TARIFF와 자동 대사하여 실시간 검증</p>
+                <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="bg-slate-900 p-4 rounded-xl text-center">
+                        <p class="text-3xl mb-2">📄</p>
+                        <p class="text-sm font-bold">인보이스 업로드</p>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-xl text-center">
+                        <p class="text-3xl mb-2">⚙️</p>
+                        <p class="text-sm font-bold">타리프 자동 대조</p>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-xl text-center border border-purple-500/50">
+                        <p class="text-3xl mb-2">📊</p>
+                        <p class="text-sm font-bold text-purple-300">결과/대시보드 제공</p>
+                    </div>
+                </div>
+                <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700">
+                    <p class="text-emerald-400 font-bold">⏱️ 정량적 효과</p>
+                    <p class="text-slate-300 mt-1">월 검증 소요 시간 <span class="text-white font-bold">360분 → 60분</span> 단축 (연간 3,600분 절감)</p>
+                </div>
+            `
+        };
+
+        function renderCFTContent(id) {
+            const container = document.getElementById('cft-content');
+            container.style.opacity = 0;
+            setTimeout(() => {
+                container.innerHTML = cftData[id];
+                container.style.opacity = 1;
+            }, 300);
+        }
+
+        document.querySelectorAll('.lever-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if(isAutoPlaying) stopAutoPlay();
+                
+                document.querySelectorAll('.lever-item').forEach(l => l.classList.remove('active'));
+                item.classList.add('active');
+                renderCFTContent(item.dataset.cft);
+            });
+        });
+
+        // Initialize First View
+        initializeSlides();
+
+    </script>
+</body>
+</html>

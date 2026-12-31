@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COWAY TH S&amp;OP</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+/* Same design as the STO · dispatch web app (Apple-like theme) */
+:root{--blue:#0071E3;--ink:#1D1D1F;--sub:#6E6E73;--gray:#D2D2D7;--bg:#F5F5F7;--line:#E8E8ED;--card:#fff;
+  --red:#E5484D;--red-bg:#FDECEC;--amber:#D97706;--amber-bg:#FFF4E0;--green:#15803D;--green-bg:#E7F6EC;--violet:#6E56CF;--violet-bg:#F1EEFD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:13.5px;-webkit-font-smoothing:antialiased;
+  font-family:'Pretendard',-apple-system,'Noto Sans KR','Malgun Gothic','Leelawadee UI','Noto Sans Thai',sans-serif}
+html[lang="th"] body{font-family:'Leelawadee UI','Noto Sans Thai','Pretendard','Malgun Gothic',sans-serif}
+button,select,input,textarea{font:inherit}
+.top-bar{position:sticky;top:0;z-index:60;background:rgba(251,251,253,.85);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
+.app-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 32px 6px}
+.header-left{display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-box{width:40px;height:40px;border-radius:10px;background:#E8EBF2;border:2px solid #BAC2CF;display:flex;align-items:center;justify-content:center}
+.logo-txt b{display:block;font-size:13px;letter-spacing:.12em;color:#1E3350}.logo-txt span{font-size:9.5px;color:#6B7A90;letter-spacing:.06em}
+.page-title{white-space:nowrap;font-size:21px;font-weight:700;padding-left:14px;border-left:1px solid var(--gray);line-height:30px}
+.lang-seg{display:inline-flex;background:#E8E8ED;border-radius:8px;padding:2px;gap:2px}
+.lang-seg button{border:0;background:transparent;font-size:12px;font-weight:600;color:var(--sub);padding:4px 10px;border-radius:6px;cursor:pointer}
+.lang-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.header-right{display:flex;align-items:center;gap:10px}
+.header-meta{font-size:12px;color:var(--sub)}
+.btn{border:0;border-radius:980px;padding:8px 18px;font-weight:500;cursor:pointer}
+.btn-blue{background:var(--blue);color:#fff}.btn-blue:hover{background:#0077ED}
+.btn-soft{background:rgba(0,113,227,.10);color:#0066CC}.btn-soft:hover{background:rgba(0,113,227,.16)}
+.btn-gray{background:#E8E8ED;color:var(--ink);padding:6px 13px;font-size:12.5px}
+.menu-row{padding:6px 32px 12px}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(118,118,128,.12);padding:3px;border-radius:10px}
+.tabs button{border:0;background:none;border-radius:8px;padding:7px 16px;font-size:13.5px;font-weight:500;cursor:pointer}
+.tabs button.on{background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.content{padding:24px 32px 64px;max-width:1680px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.stat-card{flex:1;min-width:170px;background:var(--card);border-radius:18px;padding:18px 22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+.stat-card .lbl{font-size:13px;font-weight:500;color:var(--sub);margin-bottom:8px}
+.stat-card .lbl::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent,var(--blue));margin-right:7px}
+.stat-card .num{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-card .num .unit{font-size:14px;font-weight:500;color:var(--sub);margin-left:3px}
+.stat-card .hint{font-size:11.5px;color:var(--sub);margin-top:4px}
+.card{background:var(--card);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);overflow:hidden}
+.card+.card,.grid3+.card{margin-top:20px}
+.card-head{padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line)}
+.card-title{font-size:18px;font-weight:700}.card-sub{font-size:12.5px;color:var(--sub);margin-left:10px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pad{padding:16px 24px 20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media(max-width:1100px){.grid3{grid-template-columns:1fr}}
+select,input[type=text],input[type=date]{border:1px solid var(--gray);border-radius:980px;padding:6px 12px;background:#fff;font-size:12.5px}
+input[type=number]{border:1px solid var(--gray);border-radius:8px;width:80px;text-align:right;padding:4px 6px;font-size:12.5px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+.pill{display:inline-block;border-radius:980px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.p-red{background:var(--red-bg);color:var(--red)}.p-amber{background:var(--amber-bg);color:var(--amber)}.p-green{background:var(--green-bg);color:var(--green)}
+.p-gray{background:#EDEDF0;color:var(--sub)}.p-violet{background:var(--violet-bg);color:var(--violet)}
+.wrap{overflow:auto;max-height:64vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}
+th{background:#F5F5F7;font-size:12px;font-weight:600;color:var(--sub);position:sticky;top:0;z-index:2}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr.row{cursor:pointer}tbody tr.row:hover td{background:#F7F9FC}
+tbody tr.sel td{background:#EEF5FF}
+.cell{display:inline-block;min-width:74px;text-align:right;border-radius:8px;padding:3px 7px}
+.c-short{background:var(--red-bg);color:var(--red);font-weight:700}.c-excess{background:var(--amber-bg);color:var(--amber);font-weight:600}
+.cell small{display:block;font-size:10.5px;opacity:.8;font-weight:500}
+.muted{color:var(--sub);font-size:12px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li:hover{background:#F7F9FC}.list li:last-child{border-bottom:0}
+.list .nm{font-weight:600}.empty{color:var(--sub);padding:12px 2px}
+.detail{margin-top:20px}
+.psi td.lbl{font-weight:600;color:var(--sub);background:#FAFAFC;position:sticky;left:0}
+.psi td.hist{color:var(--sub)}
+.psi tr.fc input{width:78px}
+.psi tr.fc input.ovr{border-color:var(--violet);background:var(--violet-bg)}
+.src{font-size:10.5px;color:var(--sub)}
+.chart{width:100%;height:220px;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:6px 0 2px}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:2px}
+.note{background:#FFF8E1;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#7A5B00;margin-bottom:18px}
+textarea{width:100%;border:1px solid var(--gray);border-radius:10px;padding:8px 10px;min-height:60px}
+.form{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
+.form label{font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:4px}
+.form .wide{grid-column:span 3}
+@media(max-width:1100px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:span 2}}
+.note.err{background:var(--red-bg);color:var(--red);cursor:pointer}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1D1D1F;color:#fff;padding:10px 18px;border-radius:980px;font-size:13px;display:none;z-index:99}
+#loading{position:fixed;inset:0;background:rgba(245,245,247,.7);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--sub);z-index:98}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="app-header">
+    <div class="header-left">
+      <div class="logo"><div class="logo-box">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E3350" stroke-width="2" stroke-linecap="round"><path d="M3 20h18"/><path d="M6 16v-5"/><path d="M11 16V7"/><path d="M16 16v-8"/><path d="M4 9l5-4 5 3 6-5"/></svg>
+      </div><div class="logo-txt"><b>THAILAND LC</b><span>COWAY THAILAND · LOGISTICS CONTROL</span></div></div>
+      <div class="page-title" data-t="title"></div>
+      <div class="lang-seg"><button id="lg-ko" onclick="setLang('ko')">한국어</button><button id="lg-th" onclick="setLang('th')">ภาษาไทย</button></div>
+    </div>
+    <div class="header-right">
+      <span class="header-meta" id="meta"></span>
+      <button class="btn btn-soft" onclick="loadData()" data-t="refresh"></button>
+      <button class="btn btn-blue" onclick="lock()" data-t="lockBtn"></button>
+    </div>
+  </div>
+  <div class="menu-row"><div class="tabs">
+    <button data-v="sum" class="on" onclick="go('sum')" data-t="tabSum"></button>
+    <button data-v="psi" onclick="go('psi')" data-t="tabPsi"></button>
+    <button data-v="meet" onclick="go('meet')" data-t="tabMeet"></button>
+    <button data-v="base" onclick="go('base')" data-t="tabBase"></button>
+  </div></div>
+</div>
+
+<div class="content">
+  <div class="note" data-t="note"></div>
+  <div class="note err" id="srcErr" style="display:none"></div>
+
+  <!-- 1. summary -->
+  <section class="view on" id="v-sum">
+    <div class="stat-row" id="kpis"></div>
+    <div class="grid3">
+      <div class="card"><div class="card-head"><div><span class="card-title" data-t="agShort"></span></div><span class="pill p-red" id="agShortN"></span></div><div class="pad"><ul class="list" id="agShort"></ul></div></div>
+      <div class="card"><div class="card-head"><div><span class="card-title" data-t="agExcess"></span></div><span class="pill p-amber" id="agExcessN"></span></div><div class="pad"><ul class="list" id="agExcess"></ul></div></div>
+      <div class="card"><div class="card-head"><div><span class="card-title" data-t="agMiss"></span></div><span class="pill p-violet" id="agMissN"></span></div><div class="pad"><ul class="list" id="agMiss"></ul></div></div>
+    </div>
+  </section>
+
+  <!-- 2. PSI -->
+  <section class="view" id="v-psi">
+    <div class="card">
+      <div class="card-head">
+        <div><span class="card-title" data-t="psiTitle"></span><span class="card-sub" data-t="psiSub"></span></div>
+        <div class="actions">
+          <input type="text" id="q" oninput="renderPsi()" style="width:160px">
+          <select id="fCat" onchange="renderPsi()"></select>
+          <select id="fSt" onchange="renderPsi()"></select>
+        </div>
+      </div>
+      <div class="wrap"><table id="psiTable"></table></div>
+    </div>
+    <div class="card detail" id="detail" style="display:none">
+      <div class="card-head">
+        <div><span class="card-title" id="dTitle"></span><span class="card-sub" id="dSub"></span></div>
+        <div class="actions"><button class="btn btn-blue" onclick="saveFc()" data-t="saveFc"></button></div>
+      </div>
+      <div class="pad">
+        <div class="legend"><span><i style="background:#9AA4B2"></i><span data-t="lgAct"></span></span><span><i style="background:var(--blue)"></i><span data-t="lgFc"></span></span><span><i style="background:var(--green)"></i><span data-t="lgEnd"></span></span><span><i style="background:var(--red);height:2px"></i><span data-t="lgZero"></span></span></div>
+        <svg class="chart" id="chart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
+        <div class="wrap" style="max-height:none;margin-top:10px"><table class="psi" id="dTable"></table></div>
+        <div style="margin-top:12px"><label class="muted" data-t="reasonLbl"></label><input type="text" id="dReason" style="width:100%;border-radius:10px;margin-top:4px"></div>
+        <div class="muted" style="margin-top:10px" id="dSugg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. meeting -->
+  <section class="view" id="v-meet">
+    <div class="card">
+      <div class="card-head"><div><span class="card-title" data-t="decTitle"></span><span class="card-sub" data-t="decSub"></span></div></div>
+      <div class="pad">
+        <div class="form">
+          <label><span data-t="fDate"></span><input type="date" id="dcDate"></label>
+          <label><span data-t="fTopic"></span><select id="dcTopic"></select></label>
+          <label><span data-t="fCode"></span><input type="text" id="dcCode"></label>
+          <label><span data-t="fOwner"></span><input type="text" id="dcOwner"></label>
+          <label><span data-t="fDue"></span><input type="date" id="dcDue"></label>
+          <label><span data-t="fStatus"></span><select id="dcStatus"></select></label>
+          <label class="wide" style="grid-column:span 5"><span data-t="fDecision"></span><input type="text" id="dcText"></label>
+          <button class="btn btn-blue" onclick="addDecision()" data-t="add"></button>
+        </div>
+      </div>
+      <div class="wrap"><table id="decTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 4. master -->
+  <section class="view" id="v-base">
+    <div class="card"><div class="card-head"><div><span class="card-title" data-t="srcTitle"></span><span class="card-sub" data-t="srcSub"></span></div></div><div class="wrap"><table id="srcTable"></table></div></div>
+    <div class="card"><div class="card-head"><span class="card-title" data-t="baseTitle"></span></div><div class="pad" id="baseInfo"></div></div>
+    <div class="card"><div class="card-head"><span class="card-title" data-t="itemTitle"></span></div><div class="wrap"><table id="itemTable"></table></div></div>
+  </section>
+</div>
+<div id="toast"></div><div id="loading">Loading…</div>
+
+<script>
+const T={ko:{
+  title:'S&OP · 판매 예측 · 재고',refresh:'새로고침',lockBtn:'이번 달 예측 확정',tabSum:'요약 · 회의 안건',tabPsi:'PSI (판매 · 입고 · 재고)',tabMeet:'결정 사항',tabBase:'기준 정보',
+  note:'기본 데이터(품목 · 판매 실적 · 재고 · 입고 예정 · 영업계획)는 팀원이 담당하는 공용 드라이브 파일에서 읽어 옵니다(Sources 탭). 이 앱은 예측 수정 · 확정 · 결정 사항만 기록합니다.',
+  srcTitle:'데이터 출처',srcSub:'공용 드라이브 파일 · 담당 · 최신 데이터',sData:'데이터',sFile:'파일 / 탭',sOwner:'담당',sCycle:'업데이트 주기',sRows:'행 수',sLatest:'최신',sState:'상태',
+  srcOk:'정상',srcBad:'읽기 실패',srcErr:'데이터 {n}건을 읽지 못했습니다 — 기준 정보 탭에서 확인 (파일 공유 권한 · 탭 이름 · 열 이름)',
+  dItems:'품목',dSalesActual:'판매 실적',dStock:'재고',dInbound:'입고 예정',dSalesPlan:'영업계획',
+  kItems:'관리 품목',kStock:'현재고 합계',kCover:'회전월(전체)',kShort:'결품 위험',kExcess:'과다 재고',kAcc:'예측 정확도',
+  kCoverH:'현재고 ÷ 향후 3개월 월평균 예측',kAccH:'{m} 실적 vs 확정 예측',kAccNone:'확정 기록 없음',
+  agShort:'① 결품 위험',agExcess:'② 과다 재고',agMiss:'③ 예측 오차 큰 품목',none:'해당 없음',
+  psiTitle:'PSI',psiSub:'칸 = 월말 재고(회전월) · 행을 누르면 상세',search:'코드 · 품명 검색',allCat:'전체 구분',allSt:'전체 상태',
+  hCode:'코드',hName:'품명',hCat:'구분',hStock:'현재고',hAvg:'최근 3개월 평균',hStatus:'상태',hSugg:'발주 참고',
+  short:'결품 위험',excess:'과다',ok:'정상',
+  rAct:'판매 실적',rFc:'판매 예측',rIn:'입고 예정',rEnd:'월말 재고',rCover:'회전월',
+  sStat:'통계',sPlan:'영업계획',sOvr:'수정',
+  lgAct:'판매 실적',lgFc:'판매 예측',lgEnd:'월말 재고(예상)',lgZero:'0 (결품)',
+  saveFc:'예측 저장',reasonLbl:'수정 사유 (회의 결정 · 프로모션 등)',
+  suggTxt:'발주 참고: {m} 도착 기준 약 {q}개 (리드타임 {lt}개월 · 목표 {t}개월분) — 참고용, 최종 판단은 담당자',
+  decTitle:'S&OP 결정 사항',decSub:'회의에서 정한 것 · 담당 · 기한',fDate:'일자',fTopic:'구분',fCode:'코드',fOwner:'담당',fDue:'기한',fStatus:'상태',fDecision:'결정 내용',add:'추가',
+  tShort:'결품 대응',tExcess:'과다 재고',tFc:'예측 수정',tPo:'발주',tOther:'기타',stOpen:'진행 중',stDone:'완료',
+  baseTitle:'계산 기준',itemTitle:'품목',bBase:'예측 시작 월',bLast:'최근 실적 월',bT:'기본 목표 회전월',bEx:'과다 기준',bSh:'결품 기준',bLock:'마지막 확정',bVer:'버전',
+  hLt:'리드타임(월)',hTarget:'목표 회전월',
+  saved:'저장했습니다',locked:'{m} 예측을 확정했습니다',lockQ:'{m}부터의 예측을 확정합니다. 다음 달 정확도 계산에 쓰입니다. 계속할까요?',
+  meta:'예측 {m}~ · 확정 {l}',err:'오류: ',noData:'SalesActual 데이터가 없습니다 — 시트에 실적을 넣어 주세요',months:'개월',ea:'개',needReason:'수정 사유를 입력해 주세요'
+},th:{
+  title:'S&OP · พยากรณ์ยอดขาย · สต็อก',refresh:'รีเฟรช',lockBtn:'ยืนยันพยากรณ์เดือนนี้',tabSum:'สรุป · วาระประชุม',tabPsi:'PSI (ขาย · รับเข้า · สต็อก)',tabMeet:'มติที่ประชุม',tabBase:'ข้อมูลหลัก',
+  note:'ข้อมูลพื้นฐาน (สินค้า · ยอดขายจริง · สต็อก · รับเข้า · แผนขาย) อ่านจากไฟล์ใน Google Drive ส่วนกลางที่สมาชิกทีมแต่ละคนดูแล (แท็บ Sources) แอปนี้บันทึกเฉพาะการแก้พยากรณ์ · การยืนยัน · มติที่ประชุม',
+  srcTitle:'แหล่งข้อมูล',srcSub:'ไฟล์ Drive ส่วนกลาง · ผู้รับผิดชอบ · ข้อมูลล่าสุด',sData:'ข้อมูล',sFile:'ไฟล์ / แท็บ',sOwner:'ผู้รับผิดชอบ',sCycle:'รอบอัปเดต',sRows:'จำนวนแถว',sLatest:'ล่าสุด',sState:'สถานะ',
+  srcOk:'ปกติ',srcBad:'อ่านไม่ได้',srcErr:'อ่านข้อมูลไม่ได้ {n} รายการ — ดูที่แท็บข้อมูลหลัก (สิทธิ์แชร์ไฟล์ · ชื่อแท็บ · ชื่อคอลัมน์)',
+  dItems:'สินค้า',dSalesActual:'ยอดขายจริง',dStock:'สต็อก',dInbound:'รับเข้า (แผน)',dSalesPlan:'แผนขาย',
+  kItems:'สินค้าที่ดูแล',kStock:'สต็อกปัจจุบันรวม',kCover:'จำนวนเดือนสต็อก (รวม)',kShort:'เสี่ยงขาดสต็อก',kExcess:'สต็อกเกิน',kAcc:'ความแม่นยำพยากรณ์',
+  kCoverH:'สต็อกปัจจุบัน ÷ พยากรณ์เฉลี่ย 3 เดือนข้างหน้า',kAccH:'ยอดจริง {m} เทียบพยากรณ์ที่ยืนยัน',kAccNone:'ยังไม่มีการยืนยัน',
+  agShort:'① เสี่ยงขาดสต็อก',agExcess:'② สต็อกเกิน',agMiss:'③ พยากรณ์คลาดเคลื่อนมาก',none:'ไม่มีรายการ',
+  psiTitle:'PSI',psiSub:'ช่อง = สต็อกสิ้นเดือน (จำนวนเดือน) · คลิกแถวเพื่อดูรายละเอียด',search:'ค้นหารหัส · ชื่อ',allCat:'ทุกประเภท',allSt:'ทุกสถานะ',
+  hCode:'รหัส',hName:'ชื่อสินค้า',hCat:'ประเภท',hStock:'สต็อกปัจจุบัน',hAvg:'เฉลี่ย 3 เดือนล่าสุด',hStatus:'สถานะ',hSugg:'สั่งซื้ออ้างอิง',
+  short:'เสี่ยงขาด',excess:'เกิน',ok:'ปกติ',
+  rAct:'ยอดขายจริง',rFc:'พยากรณ์ยอดขาย',rIn:'รับเข้า (แผน)',rEnd:'สต็อกสิ้นเดือน',rCover:'จำนวนเดือนสต็อก',
+  sStat:'สถิติ',sPlan:'แผนขาย',sOvr:'แก้ไข',
+  lgAct:'ยอดขายจริง',lgFc:'พยากรณ์ยอดขาย',lgEnd:'สต็อกสิ้นเดือน (คาดการณ์)',lgZero:'0 (ขาดสต็อก)',
+  saveFc:'บันทึกพยากรณ์',reasonLbl:'เหตุผลที่แก้ไข (มติประชุม · โปรโมชัน ฯลฯ)',
+  suggTxt:'สั่งซื้ออ้างอิง: ถึง {m} ประมาณ {q} ชิ้น (ลีดไทม์ {lt} เดือน · เป้า {t} เดือน) — ใช้อ้างอิง ผู้รับผิดชอบเป็นผู้ตัดสินใจ',
+  decTitle:'มติ S&OP',decSub:'สิ่งที่ตัดสินใจ · ผู้รับผิดชอบ · กำหนดเสร็จ',fDate:'วันที่',fTopic:'หัวข้อ',fCode:'รหัส',fOwner:'ผู้รับผิดชอบ',fDue:'กำหนดเสร็จ',fStatus:'สถานะ',fDecision:'มติ',add:'เพิ่ม',
+  tShort:'แก้ขาดสต็อก',tExcess:'สต็อกเกิน',tFc:'แก้พยากรณ์',tPo:'สั่งซื้อ',tOther:'อื่นๆ',stOpen:'กำลังทำ',stDone:'เสร็จ',
+  baseTitle:'เกณฑ์การคำนวณ',itemTitle:'สินค้า',bBase:'เดือนเริ่มพยากรณ์',bLast:'เดือนยอดจริงล่าสุด',bT:'เป้าจำนวนเดือนสต็อก (ค่าเริ่มต้น)',bEx:'เกณฑ์สต็อกเกิน',bSh:'เกณฑ์ขาดสต็อก',bLock:'ยืนยันล่าสุด',bVer:'เวอร์ชัน',
+  hLt:'ลีดไทม์ (เดือน)',hTarget:'เป้าเดือนสต็อก',
+  saved:'บันทึกแล้ว',locked:'ยืนยันพยากรณ์ {m} แล้ว',lockQ:'ยืนยันพยากรณ์ตั้งแต่ {m} ใช้คำนวณความแม่นยำเดือนหน้า ดำเนินการต่อหรือไม่?',
+  meta:'พยากรณ์ {m}~ · ยืนยัน {l}',err:'ข้อผิดพลาด: ',noData:'ไม่มีข้อมูล SalesActual — กรุณาใส่ยอดขายจริงในชีต',months:'เดือน',ea:'ชิ้น',needReason:'กรุณาใส่เหตุผลที่แก้ไข'
+}};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let LANG=store.get('sop_lang')||'th', D=null, SEL=null, VIEW='sum';
+const t=(k,o)=>{let s=T[LANG][k];if(s===undefined)s=k==null?'':String(k);if(o)for(const x in o)s=s.split('{'+x+'}').join(o[x]);return s;};
+const nm=it=>(LANG==='th'?it.th:it.ko)||it.ko||it.th||'';
+const f0=v=>v==null||v===''?'-':Math.round(v).toLocaleString();
+const f1=v=>v==null?'-':(v>=99?'99+':(Math.round(v*10)/10).toFixed(1));
+const mm=m=>m?m.slice(2).replace('-','.'):'';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(s){const e=document.getElementById('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2600);}
+function busy(on){document.getElementById('loading').style.display=on?'flex':'none';}
+function call(fn,arg,ok){busy(true);google.script.run.withSuccessHandler(r=>{busy(false);ok&&ok(r);}).withFailureHandler(e=>{busy(false);alert(t('err')+(e&&e.message||e));})[fn](arg);}
+
+function setLang(l){LANG=l;store.set('sop_lang',l);document.documentElement.lang=l;
+  document.getElementById('lg-ko').classList.toggle('on',l==='ko');document.getElementById('lg-th').classList.toggle('on',l==='th');
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.getElementById('q').placeholder=t('search');render();}
+function go(v){VIEW=v;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));}
+function loadData(){call('getAppData',undefined,d=>{D=d;render();});}
+function item(code){return D.items.find(x=>x.code===code);}
+function stPill(s){return `<span class="pill ${s==='short'?'p-red':s==='excess'?'p-amber':'p-green'}">${t(s)}</span>`;}
+
+function render(){ if(!D)return;
+  document.getElementById('meta').textContent=D.cfg.empty?t('noData'):t('meta',{m:mm(D.cfg.base),l:D.cfg.lastLock||'-'});
+  renderSum();renderFilters();renderPsi();renderDetail();renderDec();renderBase();}
+
+function renderSum(){const k=D.kpi||{};
+  const card=(lbl,num,unit,hint,acc)=>`<div class="stat-card" style="--accent:${acc}"><div class="lbl">${lbl}</div><div class="num">${num}<span class="unit">${unit||''}</span></div>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
+  document.getElementById('kpis').innerHTML=
+    card(t('kItems'),f0(k.items),'','','#6E6E73')+card(t('kStock'),f0(k.stock),t('ea'),'','#0071E3')+
+    card(t('kCover'),f1(k.cover),t('months'),t('kCoverH'),'#15803D')+card(t('kShort'),f0(k.short),'','','#E5484D')+
+    card(t('kExcess'),f0(k.excess),'','','#D97706')+
+    card(t('kAcc'),k.acc==null?'-':k.acc,k.acc==null?'':'%',k.acc==null?t('kAccNone'):t('kAccH',{m:mm(k.accMonth)}),'#6E56CF');
+  const li=(codes,fn)=>codes&&codes.length?codes.map(c=>{const x=item(c);return `<li onclick="pick('${esc(c)}')"><span><span class="nm">${esc(c)}</span> ${esc(nm(x))}</span><span class="muted">${fn(x)}</span></li>`}).join(''):`<li class="empty">${t('none')}</li>`;
+  const a=D.agenda||{};
+  document.getElementById('agShort').innerHTML=li(a.short,x=>{const r=x.rows.reduce((p,c)=>c.end<p.end?c:p);return `${mm(r.m)} ${f0(r.end)} (${f1(r.cover)})`;});
+  document.getElementById('agExcess').innerHTML=li(a.excess,x=>`${f1(x.rows[2].cover)} ${t('months')} / ${t('hTarget')} ${x.target}`);
+  document.getElementById('agMiss').innerHTML=li(a.miss,x=>`${f0(x.accF)} → ${f0(x.accA)} (${Math.round(x.acc*100)}%)`);
+  document.getElementById('agShortN').textContent=(a.short||[]).length;document.getElementById('agExcessN').textContent=(a.excess||[]).length;document.getElementById('agMissN').textContent=(a.miss||[]).length;}
+
+function renderFilters(){const cats=[...new Set(D.items.map(x=>x.cat).filter(Boolean))];
+  const fc=document.getElementById('fCat'),fs=document.getElementById('fSt');const vc=fc.value,vs=fs.value;
+  fc.innerHTML=`<option value="">${t('allCat')}</option>`+cats.map(c=>`<option>${esc(c)}</option>`).join('');fc.value=vc;
+  fs.innerHTML=`<option value="">${t('allSt')}</option>`+['short','excess','ok'].map(s=>`<option value="${s}">${t(s)}</option>`).join('');fs.value=vs;}
+
+function renderPsi(){ if(!D)return;
+  const q=document.getElementById('q').value.trim().toLowerCase(),c=document.getElementById('fCat').value,s=document.getElementById('fSt').value;
+  const rank={short:0,excess:1,ok:2};
+  const list=D.items.filter(x=>(!c||x.cat===c)&&(!s||x.status===s)&&(!q||(x.code+' '+x.ko+' '+x.th).toLowerCase().includes(q))).sort((a,b)=>rank[a.status]-rank[b.status]||a.code.localeCompare(b.code));
+  let h=`<thead><tr><th>${t('hCode')}</th><th>${t('hName')}</th><th>${t('hCat')}</th><th>${t('hStatus')}</th><th class="n">${t('hStock')}</th><th class="n">${t('hAvg')}</th>`+
+    D.months.map(m=>`<th class="n">${mm(m)}</th>`).join('')+`<th class="n">${t('hSugg')}</th></tr></thead><tbody>`;
+  list.forEach(x=>{const avg=x.act.slice(-3).reduce((a,b)=>a+b,0)/3;
+    h+=`<tr class="row ${SEL===x.code?'sel':''}" onclick="pick('${esc(x.code)}')"><td>${esc(x.code)}</td><td>${esc(nm(x))}</td><td>${esc(x.cat||'')}</td><td>${stPill(x.status)}</td><td class="n">${f0(x.open)}</td><td class="n">${f0(avg)}</td>`+
+      x.rows.map(r=>{const cl=r.end<0||r.cover<D.cfg.shortC?'c-short':(r.cover>x.target*D.cfg.exF?'c-excess':'');return `<td class="n"><span class="cell ${cl}">${f0(r.end)}<small>${f1(r.cover)}</small></span></td>`}).join('')+
+      `<td class="n">${x.sugg?f0(x.sugg)+' <span class="muted">('+mm(x.sugMonth)+')</span>':'-'}</td></tr>`;});
+  document.getElementById('psiTable').innerHTML=h+'</tbody>';}
+
+function pick(code){SEL=code;go('psi');renderPsi();renderDetail();setTimeout(()=>document.getElementById('detail').scrollIntoView({behavior:'smooth'}),50);}
+
+function renderDetail(){const box=document.getElementById('detail');const x=SEL&&D&&item(SEL);if(!x){box.style.display='none';return;}box.style.display='block';
+  document.getElementById('dTitle').textContent=x.code+' · '+nm(x);
+  document.getElementById('dSub').innerHTML=`${esc(x.cat||'')} · ${t('hLt')} ${x.lt} · ${t('hTarget')} ${x.target} · ${stPill(x.status)}`;
+  const hc=D.hist.map(m=>`<th class="n">${mm(m)}</th>`).join(''),fc=D.months.map(m=>`<th class="n">${mm(m)}</th>`).join('');
+  const blankH=D.hist.map(()=>'<td class="hist"></td>').join('');
+  let h=`<thead><tr><th></th>${hc}${fc}</tr></thead><tbody>`;
+  h+=`<tr><td class="lbl">${t('rAct')}</td>${x.act.map(v=>`<td class="n hist">${f0(v)}</td>`).join('')}${D.months.map(()=>'<td></td>').join('')}</tr>`;
+  h+=`<tr class="fc"><td class="lbl">${t('rFc')}</td>${blankH}${x.rows.map((r,i)=>`<td class="n"><input type="number" min="0" data-i="${i}" data-orig="${r.fc}" class="${r.src==='ovr'?'ovr':''}" value="${r.fc}" title="${esc(r.reason)}"><div class="src">${t(r.src==='ovr'?'sOvr':r.src==='plan'?'sPlan':'sStat')}</div></td>`).join('')}</tr>`;
+  h+=`<tr><td class="lbl">${t('rIn')}</td>${blankH}${x.rows.map(r=>`<td class="n">${r.inb?f0(r.inb):'-'}</td>`).join('')}</tr>`;
+  h+=`<tr><td class="lbl">${t('rEnd')}</td>${blankH}${x.rows.map(r=>`<td class="n"><span class="cell ${r.end<0||r.cover<D.cfg.shortC?'c-short':r.cover>x.target*D.cfg.exF?'c-excess':''}">${f0(r.end)}</span></td>`).join('')}</tr>`;
+  h+=`<tr><td class="lbl">${t('rCover')}</td>${blankH}${x.rows.map(r=>`<td class="n">${f1(r.cover)}</td>`).join('')}</tr></tbody>`;
+  document.getElementById('dTable').innerHTML=h;
+  document.getElementById('dReason').value=(x.rows.find(r=>r.reason)||{}).reason||'';
+  document.getElementById('dSugg').textContent=t('suggTxt',{m:mm(x.sugMonth),q:f0(x.sugg),lt:x.lt,t:x.target});
+  drawChart(x);}
+
+function drawChart(x){const W=1000,H=220,P=34,n=D.hist.length+D.months.length;
+  const act=x.act,fc=x.rows.map(r=>r.fc),end=x.rows.map(r=>r.end);
+  const all=[...act,...fc,...end,0];const mx=Math.max(...all)*1.1||1,mn=Math.min(...all,0)*1.1;
+  const X=i=>P+i*(W-2*P)/(n-1),Y=v=>H-24-(v-mn)/(mx-mn)*(H-44);
+  const line=(vals,off,col,w,dash)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="6 5"':''} points="${vals.map((v,i)=>X(i+off)+','+Y(v)).join(' ')}"/>`+vals.map((v,i)=>`<circle cx="${X(i+off)}" cy="${Y(v)}" r="3.5" fill="${col}"/>`).join('');
+  let s=`<line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#E5484D" stroke-width="1.5"/>`;
+  s+=`<line x1="${X(D.hist.length-.5)}" x2="${X(D.hist.length-.5)}" y1="8" y2="${H-20}" stroke="#D2D2D7" stroke-dasharray="4 4"/>`;
+  s+=[...D.hist,...D.months].map((m,i)=>`<text x="${X(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="#6E6E73">${mm(m)}</text>`).join('');
+  s+=line(act,0,'#9AA4B2',2.5)+line([act[act.length-1],...fc],D.hist.length-1,'#0071E3',2.5,true)+line(end,D.hist.length,'#15803D',2.5);
+  document.getElementById('chart').innerHTML=s;}
+
+function saveFc(){const x=item(SEL);if(!x)return;const reason=document.getElementById('dReason').value.trim();
+  const list=[];document.querySelectorAll('#dTable tr.fc input').forEach(inp=>{const i=+inp.dataset.i,r=x.rows[i];
+    const v=inp.value===''?'':Number(inp.value);if(v!==''&&v===r.fc&&r.src!=='ovr')return;
+    if(r.src==='ovr'&&v===r.fc&&reason===r.reason)return;list.push({m:r.m,code:x.code,qty:v,reason});});
+  if(!list.length)return toast(t('saved'));
+  if(!reason&&list.some(l=>l.qty!==''))return toast(t('needReason'));
+  call('saveOverride',list,d=>{D=d;render();toast(t('saved'));});}
+
+function lock(){if(!D||!D.months.length)return;if(!confirm(t('lockQ',{m:mm(D.cfg.base)})))return;
+  call('lockForecast',undefined,d=>{D=d;render();toast(t('locked',{m:mm(D.cfg.base)}));});}
+
+function renderDec(){const tp=document.getElementById('dcTopic'),st=document.getElementById('dcStatus');
+  tp.innerHTML=['tShort','tExcess','tFc','tPo','tOther'].map(k=>`<option value="${k}">${t(k)}</option>`).join('');
+  st.innerHTML=['OPEN','DONE'].map(k=>`<option value="${k}">${t(k==='OPEN'?'stOpen':'stDone')}</option>`).join('');
+  if(!document.getElementById('dcDate').value)document.getElementById('dcDate').value=new Date().toISOString().slice(0,10);
+  const rows=(D.dec||[]).slice().reverse();
+  document.getElementById('decTable').innerHTML=`<thead><tr><th>${t('fDate')}</th><th>${t('fTopic')}</th><th>${t('fCode')}</th><th>${t('fDecision')}</th><th>${t('fOwner')}</th><th>${t('fDue')}</th><th>${t('fStatus')}</th></tr></thead><tbody>`+
+    (rows.length?rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(t(r.topic))}</td><td>${esc(r.code)}</td><td style="white-space:normal">${esc(r.decision)}</td><td>${esc(r.owner)}</td><td>${esc(r.due)}</td><td>${r.status==='DONE'?`<span class="pill p-green">${t('stDone')}</span>`:`<span class="pill p-gray" style="cursor:pointer" onclick="doneDec(${r.row})">${t('stOpen')}</span>`}</td></tr>`).join(''):`<tr><td colspan="7" class="muted">${t('none')}</td></tr>`)+'</tbody>';}
+function addDecision(){const g=id=>document.getElementById(id).value.trim();if(!g('dcText'))return;
+  call('saveDecision',{date:g('dcDate'),topic:g('dcTopic'),code:g('dcCode'),decision:g('dcText'),owner:g('dcOwner'),due:g('dcDue'),status:g('dcStatus')},d=>{D=d;document.getElementById('dcText').value='';render();toast(t('saved'));});}
+function doneDec(row){const r=D.dec.find(x=>x.row===row);if(!r)return;call('saveDecision',{...r,status:'DONE'},d=>{D=d;render();});}
+
+function renderBase(){const c=D.cfg;const src=D.sources||[];
+  const bad=src.filter(x=>!x.ok);const eb=document.getElementById('srcErr');
+  eb.style.display=bad.length?'block':'none';eb.textContent=t('srcErr',{n:bad.length});eb.onclick=()=>go('base');
+  document.getElementById('srcTable').innerHTML=`<thead><tr><th>${t('sData')}</th><th>${t('sFile')}</th><th>${t('sOwner')}</th><th>${t('sCycle')}</th><th class="n">${t('sRows')}</th><th>${t('sLatest')}</th><th>${t('sState')}</th></tr></thead><tbody>`+
+    src.map(x=>`<tr><td><b>${esc(t('d'+x.data))}</b> <span class="muted">${esc(x.data)}</span></td><td>${esc(x.file)} <span class="muted">/ ${esc(x.tab)}</span></td><td>${esc(x.owner)}</td><td>${esc(x.cycle)}</td><td class="n">${x.ok?f0(x.rows):'-'}</td><td>${esc(x.latest||'-')}</td><td>${x.ok?`<span class="pill p-green">${t('srcOk')}</span>`:`<span class="pill p-red">${t('srcBad')}</span> <span class="muted" style="white-space:normal">${esc(x.err)}</span>`}</td></tr>`).join('')+'</tbody>';
+  document.getElementById('baseInfo').innerHTML=`<table><tbody>`+[[t('bBase'),mm(c.base)],[t('bLast'),mm(c.lastActual)],[t('bT'),c.defT+' '+t('months')],[t('bEx'),'× '+c.exF],[t('bSh'),'< '+c.shortC+' '+t('months')],[t('bLock'),c.lastLock||'-'],[t('bVer'),D.version||'']].map(r=>`<tr><td class="muted" style="width:220px">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')+`</tbody></table>`;
+  document.getElementById('itemTable').innerHTML=`<thead><tr><th>${t('hCode')}</th><th>${t('hName')}</th><th>${t('hCat')}</th><th class="n">${t('hLt')}</th><th class="n">${t('hTarget')}</th><th class="n">${t('hStock')}</th></tr></thead><tbody>`+
+    D.items.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(nm(x))}</td><td>${esc(x.cat||'')}</td><td class="n">${x.lt}</td><td class="n">${x.target}</td><td class="n">${f0(x.open)}</td></tr>`).join('')+'</tbody>';}
+
+setLang(LANG);loadData();
+</script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<style>
+  /* [신제품] 탭 — 재고·PSI 앱 스타일(.card .tile .seg .tag)을 쓰고, 이 탭에만 있는 것은 np- 접두어 */
+  :root { --npDone: #0071E3; --npNow: #E8730C; --npTodo: #D9D9DE; --npWait: #5856D6; --npWaitBg: #EFEEFC; }
+  #panel-npi table td, #panel-npi table th { text-align: left; }
+  .np-board td { vertical-align: middle; }
+  .np-board th.st { text-align: center; width: 52px; font-size: 11px; }
+  .np-row { cursor: pointer; }
+  .np-row.sel td { background: #EEF5FF !important; }
+  .np-row.dim { opacity: .5; }
+  .np-name { font-weight: 700; white-space: normal; }
+  .np-code { font-size: 11.5px; color: var(--mute); font-family: ui-monospace, Consolas, monospace; }
+  .np-dot { display: block; margin: 0 auto; width: 12px; height: 12px; border-radius: 50%; background: var(--npTodo); }
+  .np-dot.done { background: var(--npDone); }
+  .np-dot.now { background: var(--npNow); box-shadow: 0 0 0 4px rgba(232,115,12,.22); }
+  .t-wait { color: var(--npWait); background: var(--npWaitBg); }
+  .np-detail { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+  .np-gate { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 4px 0 16px; }
+  .np-gate button { border: 0; background: none; padding: 0; display: grid; gap: 6px; border-radius: 0; }
+  .np-gate button:disabled { opacity: 1; cursor: default; }
+  .np-gate .b { height: 8px; border-radius: 4px; background: var(--npTodo); }
+  .np-gate .b.done { background: var(--npDone); } .np-gate .b.now { background: var(--npNow); }
+  .np-gate .lb { font-size: 11px; color: var(--mute); text-align: center; line-height: 1.25; font-weight: 600; }
+  .np-gate .lb.now { color: var(--npNow); }
+  .np-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; margin: 0; }
+  .np-facts dt { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .np-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .np-facts input, .np-facts select, .np-ed textarea { width: 100%; font: inherit; font-size: 13px; border: 1px solid #D2D2D7; border-radius: 8px; padding: 6px 9px; background: #fff; }
+  .np-ed textarea { min-height: 58px; resize: vertical; }
+  .np-hist { font-size: 11.5px; color: var(--mute); font-weight: 400; }
+  .np-sec { display: grid; gap: 6px; margin-top: 16px; }
+  .np-sec h3 { font-size: 14px; margin: 0; }
+  .np-next { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--underBg); font-size: 13px; }
+  .np-next b { color: var(--under); }
+  .np-checks { display: grid; gap: 6px; }
+  .np-chk { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; text-align: left; width: 100%; font-size: 13px; }
+  .np-chk:disabled { opacity: 1; cursor: default; }
+  .np-chk .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--npTodo); }
+  .np-chk.o .ic { background: var(--ok); } .np-chk.x .ic { background: var(--over); } .np-chk.w .ic { background: var(--npNow); }
+  .np-chk .due { font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .np-chk.late .due { color: var(--over); font-weight: 700; }
+  .np-events { display: grid; border-left: 2px solid var(--line); margin-left: 6px; max-height: 520px; overflow: auto; }
+  .np-ev { position: relative; padding: 0 4px 13px 16px; display: grid; gap: 2px; font-size: 13px; }
+  .np-ev::before { content: ""; position: absolute; left: -6px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--npDone); }
+  .np-ev.pend::before { border-color: var(--npWait); }
+  .np-ev .when { font-size: 12px; color: var(--mute); }
+  .np-ev .src { font-weight: 700; color: var(--npDone); } .np-ev .src.sys { color: var(--npWait); } .np-ev .src.sheet { color: var(--under); }
+  .np-ev .chg { font-size: 12px; font-weight: 700; }
+  .np-ev a, .np-q a { color: var(--blue); text-decoration: none; }
+  .np-q { display: grid; gap: 10px; }
+  .np-qi { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 8px; background: #fff; }
+  .np-qi .top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--mute); }
+  .np-qi .sub { font-weight: 700; }
+  .np-qi .chg b { color: var(--npWait); }
+  .np-qi .ev2 { font-size: 12.5px; color: var(--sub); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+  .np-qi .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .np-qi .acts button, .np-qi select { padding: 5px 11px; }
+  .np-mon { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .np-mon:last-child { border-bottom: 0; }
+  .np-mon .m { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .np-mon .items { display: flex; flex-wrap: wrap; gap: 8px; }
+  .np-mi { border: 1px solid var(--line); border-radius: 12px; padding: 7px 11px; background: var(--soft); text-align: left; display: grid; gap: 3px; min-width: 190px; }
+  .np-mi .s { font-size: 11.5px; color: var(--sub); font-weight: 400; }
+  .np-mini { display: flex; gap: 2px; } .np-mini i { width: 11px; height: 5px; border-radius: 2px; background: var(--npTodo); }
+  .np-mini i.o { background: var(--ok); } .np-mini i.x { background: var(--over); }
+  #npiCtl label { font-size: 12px; color: var(--sub); display: flex; gap: 5px; align-items: center; }
+  @media (max-width: 900px) { .np-detail { grid-template-columns: minmax(0, 1fr); } .np-mon { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var N = { D: null, loaded: false, cur: 'ALL', sel: null, view: 'board', editing: false, draft: null };
+  var FIELD = { stage: '단계', launch: '출시목표', firstProd: '초도생산', mpa: '양산인정', qty: '초도수량', fob: 'FOB 관련 메일', mail: '메일', assign: '프로젝트 지정', status: '상태',
+    ck_plan: '초도 판매계획', ck_supply: '초도 공급계획', ck_fob: 'FOB 확정', ck_sys: 'SYS 판매계획', ck_ltm: '장납기 발주', ck_mpa: '양산인정회의', ck_first: '초도생산', pm: '담당', mat: '자재코드' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rpc(name) { var a = [].slice.call(arguments, 1); return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name].apply(null, a); }); }
+  function gmail(t) { return t ? 'https://mail.google.com/mail/u/0/#all/' + t : ''; }
+  function status(t, err) { $('npStatus').classList.toggle('err', !!err); $('npStatusText').textContent = t; }
+
+  /* 탭 전환 — 신제품 패널만 담당 (다른 탭은 각자 숨김) */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var on = b.dataset.tab === 'npi';
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    $('panel-npi').hidden = !on; $('npiCtl').hidden = !on;
+    if (on && !N.loaded) { N.loaded = true; load(); }
+  });
+
+  /* 날짜 · 경고 */
+  function launchDate(p) {
+    var t = String(p.launch || ''), m = t.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+    if (m) return new Date(+m[1], +m[2] - 1, +(m[3] || 1));
+    m = t.match(/(\d{2,4})\D*([1-4])\s*Q/i);
+    if (m) { var y = +m[1] < 100 ? 2000 + +m[1] : +m[1]; return new Date(y, (+m[2] - 1) * 3, 1); }
+    return null;
+  }
+  function addM(d, n) { return new Date(d.getFullYear(), d.getMonth() + n, d.getDate()); }
+  function ym(d) { return d ? (d.getFullYear() % 100) + '.' + (d.getMonth() + 1) : ''; }
+  function days(a, b) { return Math.round((a - b) / 864e5); }
+  function today() { return new Date(N.D.today + 'T00:00:00'); }
+  function pendOf(p) { return N.D.events.filter(function (e) { return e.projectId === p.id && e.state === '대기'; }).length; }
+  function active(p) { return !/drop/i.test(p.status) && +p.stage < 8; }
+  function flags(p) {
+    var f = [], t = today();
+    if (/drop/i.test(p.status)) return [['t-none', 'DROP']];
+    if (/보류/.test(p.status)) f.push(['t-none', '보류']);
+    if (+p.stage >= 8) return [['t-ok', '출시 완료']];
+    var L = launchDate(p);
+    if (L) {
+      var m2 = addM(L, -2), m1 = addM(L, -1);
+      if (p.ck_ltm !== 'O' && days(m2, t) <= 30) f.push(['t-over', '장납기 M-2 ' + (t > m2 ? '지남' : ym(m2))]);
+      else if (p.ck_mpa !== 'O' && +p.stage < 5 && days(m1, t) <= 21) f.push(['t-over', '양산인정 M-1 ' + (t > m1 ? '지남' : ym(m1))]);
+    }
+    var n = pendOf(p); if (n) f.push(['t-wait', '확인 대기 ' + n]);
+    if (p.lastNews) { var d = days(t, new Date(p.lastNews + 'T00:00:00')); if (d > N.D.staleDays) f.push(['t-under', '소식 없음 ' + d + '일']); }
+    else f.push(['t-under', '메일 없음']);
+    if (!f.length) f.push(['t-ok', N.D.stages[+p.stage || 0] + ' 진행']);
+    return f;
+  }
+
+  /* 그리기 */
+  function renderAll() {
+    var D = N.D, act = D.projects.filter(active), t = today();
+    status(D.lastScanMsg || '아직 메일을 읽지 않았어요 — 편집기에서 setupNpi 를 한 번 실행하거나 [메일 다시 읽기]를 누르세요.');
+    $('npSheet').href = D.ssUrl;
+    var red = act.filter(function (p) { return flags(p).some(function (f) { return f[0] === 't-over'; }); }).length;
+    var pend = D.events.filter(function (e) { return e.state === '대기'; }).length;
+    var soon = act.filter(function (p) { var L = launchDate(p); return L && days(L, t) <= 180; }).length;
+    $('npTiles').innerHTML = [
+      ['진행 중인 신제품', act.length, '개', Object.keys(D.countries).map(function (k) { return D.countries[k]; }).join(' · ')],
+      ['6개월 안에 출시', soon, '개', '출시목표가 날짜로 정해진 과제'],
+      ['마감 임박 · 지남', red, '개', '장납기 M-2 · 양산인정 M-1'],
+      ['확인 대기', pend, '건', '메일이 제안한 변경']
+    ].map(function (x) { return '<div class="tile"><div class="k">' + x[0] + '</div><div class="v num"' + (x[0].indexOf('마감') === 0 && x[1] ? ' style="color:var(--over)"' : '') + '>' + x[1] + '<small>' + x[2] + '</small></div><div class="s">' + x[3] + '</div></div>'; }).join('');
+    // 컨트롤: 국가 탭 수 · 확인 대기 수
+    var all = $('npShowDone').checked, pool = D.projects.filter(function (p) { return all || active(p); });
+    $('npCountry').innerHTML = [['ALL', '전체']].concat(Object.keys(D.countries).map(function (k) { return [k, D.countries[k]]; })).map(function (c) {
+      var n = c[0] === 'ALL' ? pool.length : pool.filter(function (p) { return p.country === c[0]; }).length;
+      return '<button data-c="' + c[0] + '" class="' + (c[0] === N.cur ? 'on' : '') + '">' + c[1] + ' ' + n + '</button>';
+    }).join('');
+    $('npViewQ').textContent = '확인 대기 ' + pend;
+    $('npBoard').hidden = N.view !== 'board'; $('npQueue').hidden = N.view !== 'queue'; $('npMonths').hidden = N.view !== 'months';
+    $('npCountry').hidden = N.view !== 'board';
+    if (N.view === 'board') renderBoard(); else if (N.view === 'queue') renderQueue(); else renderMonths();
+  }
+  function visible() {
+    var D = N.D, all = $('npShowDone').checked, o = Object.keys(D.countries);
+    return D.projects.filter(function (p) { return (N.cur === 'ALL' || p.country === N.cur) && (all || active(p)); })
+      .sort(function (a, b) { return (o.indexOf(a.country) - o.indexOf(b.country)) || ((launchDate(a) || 9e15) - (launchDate(b) || 9e15)); });
+  }
+  function renderBoard() {
+    var D = N.D, rows = visible();
+    if (!rows.some(function (p) { return p.id === N.sel; })) { N.sel = rows.length ? rows[0].id : null; N.editing = false; }
+    $('npTable').innerHTML = '<thead><tr><th>법인</th><th>프로젝트 · 모델</th>' + D.stages.map(function (s) { return '<th class="st">' + s + '</th>'; }).join('') + '<th>출시목표</th><th>상태</th><th>마지막 소식</th></tr></thead><tbody>' +
+      rows.map(function (p) {
+        var st = +p.stage || 0;
+        return '<tr class="np-row' + (active(p) ? '' : ' dim') + (p.id === N.sel ? ' sel' : '') + '" data-id="' + esc(p.id) + '">' +
+          '<td>' + esc(D.countries[p.country] || p.country) + '</td>' +
+          '<td><div class="np-name">' + esc(p.name) + '</div><div class="np-code">' + esc(p.code) + (p.grade ? ' · ' + esc(p.grade) + '등급' : '') + '</div></td>' +
+          D.stages.map(function (s, j) { return '<td><span class="np-dot' + (j < st ? ' done' : j === st ? ' now' : '') + '" title="' + s + '"></span></td>'; }).join('') +
+          '<td class="num">' + esc(p.launch || '—') + '</td>' +
+          '<td>' + flags(p).map(function (f) { return '<span class="tag ' + f[0] + '">' + esc(f[1]) + '</span>'; }).join(' ') + '</td>' +
+          '<td class="num" style="color:var(--mute)">' + (p.lastNews ? esc(p.lastNews.slice(5).replace('-', '/')) + ' · ' + days(today(), new Date(p.lastNews + 'T00:00:00')) + '일 전' : '—') + '</td></tr>';
+      }).join('') + (rows.length ? '' : '<tr><td colspan="13" class="empty">진행 중인 과제가 없어요.</td></tr>') + '</tbody>';
+    renderDetail();
+  }
+  function renderDetail() {
+    var D = N.D, p0 = D.projects.filter(function (x) { return x.id === N.sel; })[0];
+    $('npDetail').hidden = !p0;
+    if (!p0) return;
+    var ed = N.editing, p = ed ? N.draft : p0, st = +p.stage || 0, L = launchDate(p), t = today();
+    var m2 = L && addM(L, -2), m1 = L && addM(L, -1);
+    var due = { ck_plan: '상품 설명회 +7영업일', ck_supply: '판매계획 +2영업일', ck_fob: '손익 검토 때', ck_sys: '공급계획 직후',
+      ck_ltm: m2 ? ym(m2) + ' 까지' : '출시목표 필요', ck_mpa: m1 ? ym(m1) + ' 까지' : '출시목표 필요', ck_first: p.firstProd || '' };
+    var late = { ck_ltm: m2 && t > m2, ck_mpa: m1 && t > m1 };
+    function cls(v) { return v === 'O' ? 'o' : v === 'X' ? 'x' : v ? 'w' : ''; }
+    function ic(v) { return v === 'O' ? '✓' : v === 'X' ? '!' : v ? '…' : ''; }
+    function F(k, label, wide) {
+      var st2 = wide ? ' style="grid-column:1/-1"' : '';
+      return ed ? '<div' + st2 + '><dt>' + label + '</dt><dd><input data-k="' + k + '" value="' + esc(p[k]) + '"></dd></div>'
+        : '<div' + st2 + '><dt>' + label + '</dt><dd>' + esc(p[k] || '—') + (k === 'launch' && p.launchHist ? '<div class="np-hist">' + esc(p.launchHist) + '</div>' : '') + '</dd></div>';
+    }
+    var evs = D.events.filter(function (e) { return e.projectId === p.id && e.field !== 'assign'; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    function evTxt(e) {
+      if (e.field === 'mail') return '';
+      if (e.field === 'stage') return '→ 단계 ' + esc(e.oldVal || '') + ' → ' + esc(D.stages[+e.newVal]);
+      if (e.field === 'fob') return '→ FOB·손익 관련' + (e.newVal ? ' · 첨부 ' + esc(e.newVal) : '');
+      return '→ ' + (FIELD[e.field] || e.field) + ': ' + esc(e.oldVal || '(빈칸)') + ' → ' + esc(e.newVal);
+    }
+    var countrySel = '<div><dt>법인</dt><dd><select data-k="country">' + Object.keys(D.countries).map(function (k) { return '<option value="' + k + '"' + (p.country === k ? ' selected' : '') + '>' + D.countries[k] + '</option>'; }).join('') + '</select></dd></div>';
+    var statusSel = '<div><dt>상태</dt><dd><select data-k="status">' + ['진행', '보류', '완료', 'DROP'].map(function (s) { return '<option' + (p.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></dd></div>';
+    $('npDetail').innerHTML =
+      '<div class="head"><div><div class="eyebrow">' + esc(D.countries[p.country] || p.country) + ' · ' + esc(p.group || '') + '</div>' +
+        (ed ? '<input data-k="name" value="' + esc(p.name) + '" style="font-size:18px;font-weight:700;width:min(420px,100%)">' : '<h2>' + esc(p.name) + '</h2>') +
+        '<p class="desc np-code">' + esc(p.code) + (p.mat ? ' · 자재 ' + esc(p.mat) : '') + (p.pjt ? ' · ' + esc(p.pjt) : '') + '</p></div>' +
+        '<div class="ctl" style="flex-basis:auto">' + (ed ? '<button id="npCancel">취소</button><button class="primary" id="npSave">저장</button>' : '<button id="npEdit">고치기</button>') + '</div></div>' +
+      '<div class="np-gate">' + D.stages.map(function (s, j) { return '<button data-stage="' + j + '"' + (ed ? '' : ' disabled') + '><span class="b' + (j < st ? ' done' : j === st ? ' now' : '') + '"></span><span class="lb' + (j === st ? ' now' : '') + '">' + s + '</span></button>'; }).join('') + '</div>' +
+      (ed ? '<p class="note" style="margin:-6px 0 12px">단계 막대를 눌러 바꿔요. 손으로 바꾼 단계·출시목표·초도생산·양산인정은 메일이 덮어쓰지 않아요(수기고정).</p>' : '') +
+      '<div class="np-detail"><div>' +
+        '<dl class="np-facts">' + F('launch', '현지 출시목표') + '<div><dt>장납기 M-2 · 양산인정 M-1</dt><dd>' + (m2 ? ym(m2) + ' · ' + ym(m1) : '—') + '</dd></div>' +
+          F('mpa', '양산인정일') + F('firstProd', '초도생산') + F('qty', '초도 수량') + F('fob', 'FOB (USD)') + F('grade', '개발 등급') + F('factory', '생산처') + F('pm', '상품기획 담당') + F('mat', '자재코드') +
+          (ed ? countrySel + F('group', '제품군') + F('code', '모델코드') + F('pjt', '과제번호') + F('alias', '메일에서 찾는 말 (쉼표)', true) + F('cft', 'CFT 그룹메일', true) + statusSel + F('locked', '수기고정 항목') : '') + '</dl>' +
+        '<div class="np-sec np-ed"><h3>스펙 요약</h3>' + (ed ? '<textarea data-k="spec">' + esc(p.spec) + '</textarea>' : '<p class="desc" style="margin:0">' + esc(p.spec || '—') + '</p>') + '</div>' +
+        '<div class="np-sec np-ed"><h3>메모</h3>' + (ed ? '<textarea data-k="memo">' + esc(p.memo) + '</textarea>' : '<p class="desc" style="margin:0">' + esc(p.memo || '—') + '</p>') + '</div>' +
+        (ed ? '<div class="np-sec np-ed"><h3>다음 할 일</h3><textarea data-k="next">' + esc(p.next) + '</textarea></div>' : (p.next ? '<div class="np-next"><b>다음 할 일</b> · ' + esc(p.next) + '</div>' : '')) +
+      '</div><div>' +
+        '<div class="np-sec" style="margin-top:0"><h3>SCM 체크리스트' + (ed ? ' <span class="note">· 눌러서 O → X → 진행 → 빈칸</span>' : '') + '</h3><div class="np-checks">' +
+          D.checks.map(function (c) { var k = c[0], v = p[k] || '';
+            return '<button class="np-chk ' + cls(v) + (late[k] && v !== 'O' ? ' late' : '') + '" data-ck="' + k + '"' + (ed ? '' : ' disabled') + '><span class="ic">' + ic(v) + '</span><span>' + c[1] +
+              (v && !/^[OX…]$/.test(v) ? ' <span class="note">' + esc(v) + '</span>' : '') + '</span><span class="due">' + esc(due[k]) + '</span></button>'; }).join('') + '</div></div>' +
+        '<div class="np-sec"><h3>메일 이력 <span class="note">' + evs.length + '건</span></h3>' +
+          (evs.length ? '<div class="np-events">' + evs.map(function (e) {
+            return '<div class="np-ev' + (e.state === '대기' ? ' pend' : '') + '"><span class="when">' + esc(String(e.date).slice(5, 16).replace('-', '/')) + ' · <span class="src ' + e.src + '">' + (e.src === 'sys' ? '시스템' : e.src === 'sheet' ? '팀 시트' : '메일') + ' · ' + esc(e.from) + '</span>' + (e.state === '대기' ? ' · <b style="color:var(--npWait)">확인 대기</b>' : '') + '</span>' +
+              '<span>' + (e.threadId ? '<a href="' + gmail(e.threadId) + '" target="_blank" rel="noopener">' + esc(e.subject) + '</a>' : esc(e.subject)) + '</span>' +
+              (e.evidence ? '<span class="note" style="margin:0">' + esc(e.evidence) + '</span>' : '') + (evTxt(e) ? '<span class="chg">' + evTxt(e) + '</span>' : '') + '</div>';
+          }).join('') + '</div>' : '<p class="note">아직 이 과제로 찾은 메일이 없어요. [고치기] → "메일에서 찾는 말"에 모델코드·별명을 넣어 주세요.</p>') + '</div>' +
+      '</div></div>';
+  }
+  function renderQueue() {
+    var D = N.D, q = D.events.filter(function (e) { return e.state === '대기'; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    function name(id) { var p = D.projects.filter(function (x) { return x.id === id; })[0]; return p ? (D.countries[p.country] || '') + ' · ' + p.name : ''; }
+    function opts(e) {
+      var c = Object.keys(D.countries).filter(function (k) { return e.subject.indexOf(D.countries[k]) !== -1; });
+      var list = D.projects.filter(function (p) { return !/drop/i.test(p.status); }).sort(function (a, b) { return (c.indexOf(b.country) !== -1) - (c.indexOf(a.country) !== -1) || a.country.localeCompare(b.country); });
+      return '<option value="">과제 고르기…</option>' + list.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc((D.countries[p.country] || '') + ' · ' + p.name) + '</option>'; }).join('');
+    }
+    $('npQueue').innerHTML = '<div class="head"><div><div class="eyebrow">확인 대기함</div><h2>메일이 바꾸자고 한 값 ' + q.length + '건</h2>' +
+      '<p class="desc">[반영]하면 과제에 들어가고, [무시]하면 같은 제안은 다시 나오지 않아요. 과제를 못 찾은 메일은 과제를 골라 주세요.</p></div></div>' +
+      (q.length ? '<div class="np-q">' + q.map(function (e) {
+        var body = e.field === 'assign'
+          ? '<div class="chg">어느 과제 메일인지 못 찾았어요. <span class="desc">추정 이름: ' + esc(e.newVal) + '</span></div>'
+          : '<div class="chg">' + esc(name(e.projectId)) + ' — ' + (FIELD[e.field] || e.field) + ': ' + esc(e.field === 'stage' ? e.oldVal : (e.oldVal || '(빈칸)')) + ' → <b>' + esc(e.field === 'stage' ? D.stages[+e.newVal] : e.newVal) + '</b></div>';
+        var acts = e.field === 'assign'
+          ? '<select>' + opts(e) + '</select><button class="primary" data-a="assign">이 과제로</button><button data-a="create">새 과제로 만들기</button><button data-a="ignore">관계없음</button>'
+          : '<button class="primary" data-a="apply">반영</button><button data-a="ignore">무시</button>';
+        return '<div class="np-qi" data-e="' + esc(e.id) + '"><div class="top"><span>' + esc(String(e.date).slice(0, 16)) + ' · ' + esc(e.from) + '</span><span class="tag t-wait">' + (FIELD[e.field] || e.field) + '</span></div>' +
+          '<div class="sub">' + (e.threadId ? '<a href="' + gmail(e.threadId) + '" target="_blank" rel="noopener">' + esc(e.subject) + '</a>' : esc(e.subject)) + '</div>' + body +
+          (e.evidence ? '<div class="ev2">' + esc(e.evidence) + '</div>' : '') + '<div class="acts">' + acts + '</div></div>';
+      }).join('') + '</div>' : '<p class="empty">확인할 것이 없어요.</p>');
+  }
+  function renderMonths() {
+    var D = N.D, cc = Object.keys(D.countries);
+    var items = [], minI = Infinity, maxI = -Infinity, undef = 0;
+    D.projects.filter(active).forEach(function (p) {
+      var L = launchDate(p);
+      if (!L) { undef++; return; }
+      if (cc.indexOf(p.country) < 0) return;
+      var mi = L.getFullYear() * 12 + L.getMonth();
+      items.push({ p: p, mi: mi, q: /(\d{2,4})\D*([1-4])\s*Q/i.test(String(p.launch || '')), s: +p.stage || 0, lane: cc.indexOf(p.country) });
+      if (mi < minI) minI = mi; if (mi > maxI) maxI = mi;
+    });
+    var head = '<div class="head"><div><div class="eyebrow">LAUNCH</div><h2>출시 로드맵</h2><p class="desc">가로 = 출시월, 세로 = 법인. 점 색은 개발단계예요. 점을 누르면 단계 보드에서 열려요.' + (undef ? ' · 출시 미정 ' + undef + '건 제외' : '') + '</p></div></div>';
+    if (!isFinite(minI)) { $('npMonths').innerHTML = '<section class="card">' + head + '<p class="empty">출시목표가 날짜로 정해진 과제가 없어요.</p></section>'; return; }
+    var M = maxI - minI + 1, LABELW = 92, COLW = 54, LANEH = 44, AXIS = 30, PADB = 12;
+    var PLOTW = M * COLW, H = AXIS + cc.length * LANEH + PADB;
+    function COL(s) { return s >= 8 ? 'var(--green)' : s >= 5 ? 'var(--blue)' : s >= 2 ? 'var(--orange)' : 'var(--gray)'; }
+    var groups = {};
+    items.forEach(function (it) { var key = it.lane + '|' + it.mi; (groups[key] = groups[key] || []).push(it); });
+    var h = '';
+    for (var i = 0; i < M; i++) {
+      var mo = ((minI + i) % 12) + 1, yr = Math.floor((minI + i) / 12), qs = (mo === 1 || mo === 4 || mo === 7 || mo === 10), x = i * COLW;
+      if (qs) h += '<div style="position:absolute;top:' + AXIS + 'px;left:' + x + 'px;width:1px;height:' + (H - AXIS - PADB) + 'px;background:var(--line)"></div>';
+      h += '<div style="position:absolute;top:8px;left:' + x + 'px;width:' + COLW + 'px;text-align:center;font-size:11px;color:' + (qs ? 'var(--sub)' : 'var(--mute)') + '">' + (mo === 1 || i === 0 ? (yr % 100) + '.' : '') + ('0' + mo).slice(-2) + '</div>';
+    }
+    Object.keys(groups).forEach(function (key) {
+      var arr = groups[key], li = arr[0].lane, i = arr[0].mi - minI, cx = i * COLW + COLW / 2, cy0 = AXIS + li * LANEH + LANEH / 2;
+      arr.forEach(function (it, j) {
+        var off = (j - (arr.length - 1) / 2) * 11, cy = cy0 + off, sq = it.q ? ';border-radius:2px;transform:rotate(45deg)' : ';border-radius:50%';
+        h += '<button class="np-dot2" data-go="' + esc(it.p.id) + '" title="' + esc(it.p.name + ' · ' + D.countries[it.p.country] + ' · ' + (it.q ? '분기추정 ' : '') + D.stages[it.s]) + '" style="position:absolute;left:' + (cx - 6) + 'px;top:' + (cy - 6) + 'px;width:12px;height:12px;padding:0;border:0;background:' + COL(it.s) + ';box-shadow:0 0 0 2px var(--card);cursor:pointer' + sq + '"></button>';
+      });
+    });
+    var left = '<div style="flex:none;width:' + LABELW + 'px"><div style="height:' + AXIS + 'px"></div>' +
+      cc.map(function (c) { return '<div style="height:' + LANEH + 'px;display:flex;align-items:center;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap">' + esc(D.countries[c]) + '</div>'; }).join('') + '</div>';
+    var legend = '<div style="display:flex;flex-wrap:wrap;gap:14px;margin:2px 0 14px;font-size:12px;color:var(--sub)">' +
+      [['var(--green)', '출시·완료'], ['var(--blue)', '양산·선적'], ['var(--orange)', '개발·착수'], ['var(--gray)', '발의·킥오프']].map(function (x) { return '<span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:50%;background:' + x[0] + '"></span>' + x[1] + '</span>'; }).join('') +
+      '<span style="color:var(--mute)">◇ 는 분기 추정 · 점을 누르면 상세</span></div>';
+    $('npMonths').innerHTML = '<section class="card">' + head + legend +
+      '<div style="display:flex;border:1px solid var(--line);border-radius:16px;overflow:hidden">' + left +
+      '<div style="overflow-x:auto;flex:1"><div style="position:relative;width:' + PLOTW + 'px;height:' + H + 'px">' + h + '</div></div></div></section>';
+  }
+
+  /* 동작 */
+  function load() {
+    status('신제품 데이터를 불러오는 중…');
+    return rpc('getNpiData').then(function (s) { N.D = JSON.parse(s); renderAll(); })
+      .catch(function (e) { status('불러오기 실패: ' + (e.message || e) + ' — 편집기에서 setupNpi 를 한 번 실행(권한 승인)했는지 확인해 주세요.', true); });
+  }
+  $('npView').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !N.D) return;
+    N.view = b.dataset.v;
+    [].forEach.call($('npView').children, function (x) { x.classList.toggle('on', x === b); });
+    renderAll();
+  });
+  $('npCountry').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; N.cur = b.dataset.c; N.editing = false; renderAll(); });
+  $('npShowDone').addEventListener('change', function () { if (N.D) renderAll(); });
+  $('npTable').addEventListener('click', function (e) {
+    var r = e.target.closest('.np-row'); if (!r) return;
+    N.sel = r.dataset.id; N.editing = false; renderBoard();
+    $('npDetail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  $('npMonths').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]'); if (!b) return;
+    N.sel = b.dataset.go; N.cur = 'ALL'; $('npView').querySelector('[data-v="board"]').click();
+  });
+  $('npDetail').addEventListener('click', function (e) {
+    if (e.target.closest('#npEdit')) { N.draft = JSON.parse(JSON.stringify(N.D.projects.filter(function (x) { return x.id === N.sel; })[0])); N.editing = true; renderDetail(); return; }
+    if (e.target.closest('#npCancel')) { N.editing = false; if (!N.sel) N.D.projects = N.D.projects.filter(function (x) { return x.id; }); renderAll(); return; }
+    if (!N.editing) return;
+    var sb = e.target.closest('[data-stage]'); if (sb) { N.draft.stage = +sb.dataset.stage; renderDetail(); return; }
+    var ck = e.target.closest('[data-ck]'); if (ck) { var seq = ['', 'O', 'X', '…'], k = ck.dataset.ck; N.draft[k] = seq[(seq.indexOf(N.draft[k] || '') + 1) % 4]; renderDetail(); return; }
+    var sv = e.target.closest('#npSave');
+    if (sv) {
+      sv.disabled = true;
+      rpc('saveNpiProject', JSON.stringify(N.draft)).then(function (id) { N.editing = false; N.sel = id; status('저장했어요'); return load(); })
+        .catch(function (err) { sv.disabled = false; status('저장 실패: ' + (err.message || err), true); });
+    }
+  });
+  function onInput(e) { var k = e.target.dataset && e.target.dataset.k; if (k && N.draft) N.draft[k] = e.target.value; }
+  $('npDetail').addEventListener('input', onInput);
+  $('npDetail').addEventListener('change', onInput);
+  $('npQueue').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var card = b.closest('[data-e]'), a = b.dataset.a, pid = '';
+    if (a === 'assign') { pid = card.querySelector('select').value; if (!pid) { status('과제를 먼저 골라 주세요', true); return; } }
+    [].forEach.call(card.querySelectorAll('button'), function (x) { x.disabled = true; });
+    rpc('resolveNpiEvent', card.dataset.e, a, pid).then(function () { status(a === 'ignore' ? '무시했어요' : '반영했어요'); return load(); })
+      .catch(function (err) { [].forEach.call(card.querySelectorAll('button'), function (x) { x.disabled = false; }); status('처리 실패: ' + (err.message || err), true); });
+  });
+  $('npRefresh').addEventListener('click', function () {
+    var b = $('npRefresh'); b.disabled = true; b.textContent = '읽는 중… (최대 5분)';
+    status('팀 시트와 메일을 읽는 중… 처음이면 몇 분 걸려요.');
+    rpc('refreshNpiNow').then(function (r) { return load().then(function () { status(r); }); })
+      .catch(function (err) { status('갱신 실패: ' + (err.message || err), true); })
+      .then(function () { b.disabled = false; b.textContent = '메일 다시 읽기'; });
+  });
+  $('npNew').addEventListener('click', function () {
+    if (!N.D) return;
+    var c = N.cur === 'ALL' ? Object.keys(N.D.countries)[0] : N.cur;
+    N.draft = { id: '', country: c, group: '', name: '새 과제', code: '', stage: 0, status: '진행', launch: '', alias: '', ck_plan: '', ck_supply: '', ck_fob: '', ck_sys: '', ck_ltm: '', ck_mpa: '', ck_first: '' };
+    N.D.projects.push(JSON.parse(JSON.stringify(N.draft)));
+    N.sel = ''; N.cur = c; N.view = 'board';
+    [].forEach.call($('npView').children, function (x) { x.classList.toggle('on', x.dataset.v === 'board'); });
+    renderAll(); N.editing = true; renderDetail();
+  });
+})();
+</script>

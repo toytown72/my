@@ -1,0 +1,281 @@
+<!-- RTP 작성 탭 (Index.html 의 .wrap 안에서 include) -->
+<style>
+ #p-rtp .card{margin-bottom:14px} #p-rtp table{margin-left:0;min-width:100%}
+ .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+ .rslot{border:1px dashed #AFC0D6;border-radius:8px;padding:14px;background:var(--sub)}
+ .rslot b.t{color:var(--blue);display:block;margin-bottom:4px;font-size:14px}
+ .rslot small{color:var(--gray);display:block;margin-bottom:8px;line-height:1.6}
+ .rslot input[type=file]{width:100%;font-family:inherit;font-size:12px}
+ .rslot select{width:100%;margin-top:3px}
+ .rsl{display:block;margin-top:8px;font-weight:bold;color:var(--navy);font-size:12px} .rsl span{font-weight:normal;color:var(--gray)}
+ .rst{font-size:12px;margin-top:6px;color:var(--navy);word-break:break-all} .rst.err{color:var(--over)}
+ .rrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+ .rrow input[type=text]{font-family:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;width:90px}
+ .rmsg{color:var(--gray);font-size:12px} .rmsg.err{color:var(--over);font-weight:bold}
+ #rtpTbl tr.dup td{background:#FDECEC;color:#999}
+ #rtpTbl td input[type=text]{width:120px;padding:2px 6px;font-family:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px}
+ #rtpTbl td input.need{border-color:var(--over);background:#FFF5F5}
+ .rsrc{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px;white-space:nowrap}
+ .rsrc.master{background:#EAF7EF;color:#1B7A3D} .rsrc.alias,.rsrc.history{background:var(--gold-bg);color:#8A6500}
+ .rsrc.pjt{background:#FFE2C2;color:#A64B00} .rsrc.none{background:var(--over);color:#fff}
+ .rtag{font-size:11px;padding:1px 6px;border-radius:8px;background:var(--over);color:#fff}
+ .rsrcsel{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 8px;font-weight:bold;color:var(--navy);font-size:12.5px}
+ .rsrcsel label{display:flex;gap:4px;align-items:center;cursor:pointer}
+ ol.rhow{margin:0;padding-left:18px;line-height:1.8;color:#444}
+</style>
+
+<section class="panel" id="p-rtp">
+  <div class="card">
+    <h2>1. 파일 첨부</h2>
+    <div class="rgrid">
+      <div class="rslot"><b class="t">① SAP ZMMR2110 (@RAW)</b>
+        <div class="rsrcsel">
+          <label><input type="radio" name="rtpMode" value="sheet" checked> 구글 시트에서 불러오기</label>
+          <label><input type="radio" name="rtpMode" value="file"> 엑셀 파일 첨부</label>
+        </div>
+        <div id="rtpSheetBox"><small>@RAW 구글 시트에 SAP 데이터를 날짜 이름 시트(예: Sheet1_20261022_확정)로 붙여넣기만 하면 됩니다.
+          가장 최근 날짜 = 이번 주, 그 전 날짜 = 직전 주로 자동 선택됩니다.</small>
+          <a class="lnk" id="rtpRawLink" target="_blank" rel="noopener" style="margin-left:0" hidden>RAW 시트 열기 ↗</a>
+          <button class="sec-btn" id="rtpRawRe" style="font-size:12px;padding:3px 10px">↻ 시트 목록 새로고침</button></div>
+        <div id="rtpFileBox" hidden><small>@RAW 엑셀 파일을 첨부합니다 (구글 시트를 쓸 수 없을 때).</small>
+          <input type="file" id="rtpRaw" accept=".xlsx,.xls"></div>
+        <div id="rtpSel" hidden>
+          <label class="rsl">이번 주<select id="rtpCur"></select></label>
+          <label class="rsl">직전 주 <span>(여기 없는 SO만 New)</span><select id="rtpPrev"></select></label>
+        </div><div class="rst" id="rtpRawSt"></div></div>
+      <div class="rslot"><b class="t">② 기준 파일</b>
+        <div class="rsrcsel">
+          <label><input type="radio" name="rtpBMode" value="mail" checked> 메일 첨부에서 자동</label>
+          <label><input type="radio" name="rtpBMode" value="file"> 엑셀 파일 첨부</label>
+        </div>
+        <div id="rtpMailBox"><small>최근 메일(내가 보낸 배포 메일 _SCM, 중국공장에서 받은 _GPT)의 첨부 중 <b>출력 파일 날짜 이전</b>에 온 가장 최근 파일이 자동 선택됩니다 (오늘 보낸 메일은 제외).
+          이 파일 Product 시트 맨 아래에 신규 행을 추가합니다.</small>
+          <select id="rtpMailSel"></select>
+          <button class="sec-btn" id="rtpMailRe" style="font-size:12px;padding:3px 10px;margin-top:6px">↻ 메일 다시 찾기</button></div>
+        <div id="rtpBaseBox" hidden><small>중국공장 업데이트 주: <b>_GPT.xlsx</b> · 그 외: 지난주 <b>_SCM.xlsx</b></small>
+          <input type="file" id="rtpBase" accept=".xlsx"></div>
+        <div class="rst" id="rtpBaseSt"></div></div>
+    </div>
+    <div class="rrow"><b style="color:var(--navy)">출력 파일 날짜</b><input type="text" id="rtpYmd" placeholder="YYMMDD">
+      <button id="rtpGo" disabled>신규 행 미리보기</button><span class="rmsg" id="rtpMsg"></span></div>
+  </div>
+
+  <div class="card" id="rtpPrevCard" hidden>
+    <h2>2. 신규 행 확인</h2>
+    <p class="unit" style="margin:0 0 8px">체크한 행만 추가됩니다. 기준 파일에 같은 SO·자재가 이미 있는 행은 빨간색으로 표시되고 체크가 해제돼 있습니다.
+      생산처 표시: <b>마스터</b>=업체자재마스터(수식으로 기록) · <b>공급처명 추정 / 기존 행 / 같은 PJT 추정</b>=마스터에 없어 대신 찾은 값(확인 후 수정 가능, 값으로 기록) · <b>입력 필요</b>=못 찾음</p>
+    <div style="overflow-x:auto"><table id="rtpTbl"></table></div>
+    <div class="rrow"><button id="rtpBuild" style="background:#FFC000;color:#222">엑셀 만들기</button><span class="rmsg" id="rtpMsg2"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>사용 방법</h2>
+    <ol class="rhow">
+      <li>SAP ZMMR2110 데이터를 @RAW 구글 시트에 날짜 이름의 시트(예: Sheet1_20261022_확정)로 붙여넣습니다. 탭을 열면 시트 목록을 자동으로 불러옵니다.</li>
+      <li>②는 메일 첨부에서 자동으로 찾습니다. 출력 파일 날짜(기본 오늘) 이전에 온 메일만 기본 후보입니다. 지난주 배포 메일의 _SCM 파일, 그 뒤에 중국공장 _GPT 파일을 받았으면 GPT 파일이 가장 최근이라 기본 선택됩니다. 다른 파일을 쓰려면 목록에서 고르거나 엑셀 파일 첨부로 바꿉니다.</li>
+      <li>[신규 행 미리보기]에서 확인 후 [엑셀 만들기] → <code>RTP Production &amp; Shipping schedule_YYMMDD_SCM.xlsx</code> 저장</li>
+      <li>엑셀 파일은 이 PC 브라우저 안에서만 처리되며 서버로 올라가지 않습니다. 기준 파일의 서식·이미지·외부링크는 그대로 유지됩니다.</li>
+      <li>출하 완료 행 정리(Finished Production 이동)는 아직 수작업입니다.</li>
+    </ol>
+  </div>
+</section>
+
+<script>
+// ================= RTP 작성 =================
+var RTPF = { raw: null, base: null, mode: 'sheet', sheets: null, bmode: 'mail', mails: null }, RTPI = [], RTP_LIBS = null;
+var RTP_SRC = { master: '마스터', alias: '공급처명 추정', history: '기존 행', pjt: '같은 PJT 추정', none: '입력 필요' };
+function rq(id){ return document.getElementById(id); }
+function rmsg(t, er, id){ var m = rq(id || 'rtpMsg'); m.textContent = t || ''; m.className = 'rmsg' + (er ? ' err' : ''); }
+(function(){ var d = new Date(Date.now() + 9 * 3600e3); rq('rtpYmd').value = String(d.getUTCFullYear()).slice(2) + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2); })();
+
+// 엑셀 라이브러리(SheetJS, JSZip)는 탭을 처음 열 때만 불러옴
+function rtpLibs(){
+  if (RTP_LIBS) return RTP_LIBS;
+  function load(src){ return new Promise(function(ok, no){ var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function(){ no(new Error('라이브러리를 불러오지 못했습니다(사내망 차단 가능): ' + src)); }; document.head.appendChild(s); }); }
+  RTP_LIBS = Promise.all([load('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'), load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')]);
+  RTP_LIBS.catch(function(e){ RTP_LIBS = null; rmsg(e.message, true); });
+  return RTP_LIBS;
+}
+document.querySelector('.tab[data-panel="p-rtp"]').addEventListener('click', function(){
+  rtpLibs(); if (RTPF.mode === 'sheet' && !RTPF.sheets) rtpLoadSheets(); if (RTPF.bmode === 'mail' && !RTPF.mails) rtpLoadMails();
+});
+
+// ── 기준 파일: 메일 첨부 목록 (서버에서 Gmail 검색) ──
+function rtpMailLabel(m){ return m.date + ' · ' + (m.mine ? '보냄' : '받음 ' + m.from) + ' · ' + m.name + ' (' + Math.round(m.size / 1024).toLocaleString() + 'KB)'; }
+function rtpLoadMails(){
+  var st = rq('rtpBaseSt'); st.className = 'rst'; st.textContent = '메일에서 기준 파일 찾는 중...'; RTPF.mails = null; RTPF.base = null; rtpReady();
+  google.script.run.withSuccessHandler(function(list){
+    if (RTPF.bmode !== 'mail') return;
+    if (!list.length) { st.className = 'rst err'; st.textContent = '최근 5주 메일에서 "RTP Production & Shipping schedule….xlsx" 첨부를 찾지 못했습니다. 엑셀 파일 첨부를 이용해 주세요.'; rq('rtpMailSel').innerHTML = ''; return; }
+    RTPF.mails = list;
+    rtpPickMail(); rtpReady();
+  }).withFailureHandler(function(x){ st.className = 'rst err'; st.textContent = '메일 검색 실패: ' + (x.message || x) + ' (Gmail 권한 승인 필요할 수 있음)'; }).getRtpMailFiles();
+}
+// 고른 메일 첨부를 조각으로 받아 ArrayBuffer 로 합침 (한 번 받은 파일은 다시 받지 않음)
+function rtpFetchMail(){
+  var m = RTPF.mails[+rq('rtpMailSel').value], key = m.id + '|' + m.idx;
+  if (RTPF.base && RTPF.base.key === key) return Promise.resolve();
+  function part(i){ return new Promise(function(ok, no){ google.script.run.withSuccessHandler(ok).withFailureHandler(no).getRtpMailChunk(m.id, m.idx, i); }); }
+  var parts = [];
+  function next(i){
+    rmsg('메일 첨부 내려받는 중... ' + m.name + (i ? ' (' + i + ')' : ''));
+    return part(i).then(function(r){ parts.push(r.data); return i + 1 < r.total ? next(i + 1) : null; });
+  }
+  return next(0).then(function(){
+    var bin = atob(parts.join('')), u = new Uint8Array(bin.length);
+    for (var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    var names = XLSX.read(u.buffer, { type: 'array', bookSheets: true }).SheetNames;
+    if (names.indexOf('Product') < 0) throw new Error('메일 첨부 "' + m.name + '" 에 Product 시트가 없습니다.');
+    RTPF.base = { buf: u.buffer, name: m.name, key: key };
+    rq('rtpBaseSt').className = 'rst'; rq('rtpBaseSt').textContent = '기준 파일: ' + rtpMailLabel(m) + (/GPT/i.test(m.name) ? ' · 중국공장 업데이트 파일' : '');
+  });
+}
+// 출력 파일 날짜(YYMMDD) 0시(한국 시간) 이전에 온 메일 중 가장 최근 첨부를 기본 선택
+//  → 오늘 이미 보낸 메일은 기본에서 제외, 지난 날짜로 다시 만들 때도 그 날짜 이전 파일 사용
+function rtpCutoff(){
+  var v = rq('rtpYmd').value.trim(); if (!/^\d{6}$/.test(v)) return null;
+  return Date.UTC(2000 + +v.slice(0, 2), +v.slice(2, 4) - 1, +v.slice(4, 6)) - 9 * 3600e3;
+}
+function rtpPickMail(){
+  var list = RTPF.mails; if (!list) return;
+  var cut = rtpCutoff(), def = -1;
+  list.forEach(function(m, i){ if (def < 0 && (cut === null || m.time < cut)) def = i; });
+  rq('rtpMailSel').innerHTML = list.map(function(m, i){
+    return '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + esc(rtpMailLabel(m)) + (cut !== null && m.time >= cut ? ' [출력일 이후]' : '') + '</option>';
+  }).join('');
+  var st = rq('rtpBaseSt'); RTPF.base = null;
+  if (def < 0) { st.className = 'rst err'; st.textContent = '출력 파일 날짜 이전에 온 RTP 첨부 메일이 없습니다. 목록에서 직접 고르거나 엑셀 파일 첨부를 이용해 주세요.'; rq('rtpMailSel').value = '0'; }
+  else { st.className = 'rst'; st.textContent = '출력 파일 날짜(' + rq('rtpYmd').value + ') 이전 메일 중 가장 최근 첨부 선택 · [신규 행 미리보기] 때 내려받습니다'; }
+}
+rq('rtpYmd').addEventListener('input', function(){ if (RTPF.bmode === 'mail') { rtpPickMail(); rtpReady(); } });
+rq('rtpMailRe').onclick = rtpLoadMails;
+rq('rtpMailSel').onchange = function(){ RTPF.base = null; rtpReady(); };
+document.querySelectorAll('input[name="rtpBMode"]').forEach(function(r){ r.onchange = function(){
+  RTPF.bmode = this.value; RTPF.base = null; rq('rtpBaseSt').textContent = '';
+  rq('rtpMailBox').hidden = RTPF.bmode !== 'mail'; rq('rtpBaseBox').hidden = RTPF.bmode !== 'file';
+  if (RTPF.bmode === 'mail') rtpLoadMails(); else rq('rtpBase').value = '';
+  rtpReady();
+}; });
+
+// 이번 주 / 직전 주 선택 목록 채우기 (시트 이름 날짜 기준 자동 선택)
+function rtpFillSel(names){
+  var g = RTP.guessSheets(names), opts = RTP.sheetOptions(names);
+  function fill(id, def){ rq(id).innerHTML = opts.map(function(o){ return '<option value="' + esc(o.name) + '"' + (o.name === def ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join(''); }
+  fill('rtpCur', g.cur); fill('rtpPrev', g.prev || opts[1].name);
+  rq('rtpSel').hidden = false;
+}
+// 구글 시트 모드: 시트 이름 목록만 서버에서 받아 옴
+function rtpLoadSheets(){
+  var st = rq('rtpRawSt'); st.className = 'rst'; st.textContent = 'RAW 시트 목록 불러오는 중...'; RTPF.sheets = null; rtpReady();
+  google.script.run.withSuccessHandler(function(d){
+    if (RTPF.mode !== 'sheet') return;
+    if (d.sheets.length < 2) { st.className = 'rst err'; st.textContent = '시트가 2개 이상(이번 주 / 직전 주) 있어야 합니다.'; return; }
+    RTPF.sheets = d.sheets; rtpFillSel(d.sheets);
+    var a = rq('rtpRawLink'); a.href = d.url; a.hidden = false;
+    st.textContent = d.name + ' · 시트 ' + d.sheets.length + '개 · 조회 ' + d.updated; rtpReady();
+  }).withFailureHandler(function(x){ st.className = 'rst err'; st.textContent = '불러오기 실패: ' + (x.message || x); }).getRawSheets();
+}
+rq('rtpRawRe').onclick = rtpLoadSheets;
+document.querySelectorAll('input[name="rtpMode"]').forEach(function(r){ r.onchange = function(){
+  RTPF.mode = this.value; rq('rtpSheetBox').hidden = RTPF.mode !== 'sheet'; rq('rtpFileBox').hidden = RTPF.mode !== 'file';
+  rq('rtpSel').hidden = true; rq('rtpRawSt').textContent = '';
+  if (RTPF.mode === 'sheet') rtpLoadSheets(); else if (RTPF.raw) { rtpFillSel(RTPF.raw.names); rq('rtpRawSt').textContent = RTPF.raw.name; }
+  rtpReady();
+}; });
+
+function rtpBuf(file){ return new Promise(function(ok, no){ var r = new FileReader(); r.onload = function(){ ok(r.result); }; r.onerror = no; r.readAsArrayBuffer(file); }); }
+function rtpReady(){ rq('rtpGo').disabled = !((RTPF.mode === 'sheet' ? RTPF.sheets : RTPF.raw) && (RTPF.bmode === 'mail' ? RTPF.mails : RTPF.base)); }
+
+rq('rtpRaw').onchange = async function(){
+  var file = this.files[0]; RTPF.raw = null; rtpReady(); rq('rtpSel').hidden = true;
+  if (!file) return;
+  var st = rq('rtpRawSt'); st.className = 'rst'; st.textContent = '읽는 중...';
+  try {
+    await rtpLibs();
+    var buf = await rtpBuf(file), names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    if (names.length < 2) throw new Error('시트가 2개 이상(이번 주 / 직전 주) 있어야 합니다.');
+    rtpFillSel(names); RTPF.raw = { buf: buf, name: file.name, names: names };
+    st.textContent = file.name + ' · 시트 ' + names.length + '개';
+  } catch (e) { st.className = 'rst err'; st.textContent = '읽기 실패: ' + e.message; }
+  rtpReady();
+};
+rq('rtpBase').onchange = async function(){
+  var file = this.files[0]; RTPF.base = null; rtpReady(); if (!file) return;
+  var st = rq('rtpBaseSt'); st.className = 'rst'; st.textContent = '읽는 중...';
+  try {
+    await rtpLibs();
+    var buf = await rtpBuf(file), names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    if (names.indexOf('Product') < 0) throw new Error('Product 시트가 없습니다.');
+    RTPF.base = { buf: buf, name: file.name };
+    st.textContent = file.name + (/GPT/i.test(file.name) ? ' · 중국공장 업데이트 파일' : '');
+  } catch (e) { st.className = 'rst err'; st.textContent = '읽기 실패: ' + e.message; }
+  rtpReady();
+};
+
+rq('rtpGo').onclick = function(){
+  var c = rq('rtpCur').value, p = rq('rtpPrev').value;
+  if (c === p) { rmsg('이번 주와 직전 주에 같은 시트가 선택돼 있습니다.', true); return; }
+  rq('rtpGo').disabled = true;
+  if (RTPF.bmode === 'mail' && !(RTPF.base && RTPF.base.key)) {
+    rtpLibs().then(rtpFetchMail).then(function(){ rq('rtpGo').disabled = false; rq('rtpGo').onclick(); },
+      function(e){ rmsg('메일 첨부 내려받기 실패: ' + (e.message || e), true); rq('rtpGo').disabled = false; });
+    return;
+  }
+  function run(wb){
+    try {
+      var base = XLSX.read(RTPF.base.buf, { type: 'array', sheets: ['Product', '업체자재마스터', 'Finished Production'] });
+      RTPI = RTP.analyze({ wb: wb, sheet: c }, { wb: wb, sheet: p }, base);
+      RTPI.forEach(function(it){ it.on = !it.exists; });
+      rtpTable();
+      if (RTPI.same) rmsg('주의: "' + c + '" 와 "' + p + '" 의 SO가 완전히 같습니다. 이번 주 SAP 데이터를 붙여넣었는지 확인해 주세요.', true);
+      else rmsg('New ' + RTPI.length + '건 (' + c + ' vs ' + p + ')');
+    } catch (e) { rmsg('오류: ' + e.message, true); }
+    rq('rtpGo').disabled = false;
+  }
+  if (RTPF.mode === 'sheet') {
+    rmsg('RAW 시트에서 "' + c + '", "' + p + '" 읽는 중...');
+    google.script.run.withSuccessHandler(function(rows){ rmsg('분석 중...'); setTimeout(function(){ run({ __rows: rows }); }, 30); })
+      .withFailureHandler(function(x){ rmsg('RAW 시트 읽기 실패: ' + (x.message || x), true); rq('rtpGo').disabled = false; }).getRawData([c, p]);
+  } else {
+    rmsg('분석 중...');
+    setTimeout(function(){ run(XLSX.read(RTPF.raw.buf, { type: 'array', sheets: [c, p], cellDates: true })); }, 30);
+  }
+};
+
+function rtpTable(){
+  rq('rtpPrevCard').hidden = false;
+  var h = '<tr><th><input type="checkbox" id="rtpAll"></th><th>SO #</th><th>PR #</th><th>Project</th><th>Product</th><th>Des</th><th>Name</th><th>Qty</th><th>SO(RTP)<br>Confirmed</th><th>Requested<br>ETD</th><th>Factory</th><th></th></tr>';
+  if (!RTPI.length) h += '<tr><td colspan="12" class="c" style="color:var(--gray)">직전 주 대비 신규 SO가 없습니다.</td></tr>';
+  RTPI.forEach(function(it, i){
+    h += '<tr' + (it.exists ? ' class="dup"' : '') + '><td class="c"><input type="checkbox" data-i="' + i + '"' + (it.on ? ' checked' : '') + '></td>' +
+      '<td>' + esc(it.so) + '</td><td>' + esc(it.pr) + '</td><td>' + esc(it.pjt) + '</td><td class="c">' + esc(it.mat) + '</td><td>' + esc(it.dest) + '</td><td>' + esc(it.model) + '</td>' +
+      '<td class="n">' + f(it.qty) + '</td><td class="c">' + esc(it.soWeek) + '</td><td class="c">' + esc(it.etd) + '</td>' +
+      '<td><input type="text" data-f="' + i + '"' + (it.facSrc === 'master' ? '' : ' class="need"') + ' value="' + esc(it.facSrc === 'none' ? '' : it.factory) + '" placeholder="생산처 입력">' +
+        '<span class="rsrc ' + it.facSrc + '" title="' + esc(it.facNote) + '">' + RTP_SRC[it.facSrc] + '</span></td>' +
+      '<td>' + (it.exists ? '<span class="rtag">이미 있음</span>' : '') + '</td></tr>';
+  });
+  rq('rtpTbl').innerHTML = h;
+  rq('rtpTbl').querySelectorAll('input[data-i]').forEach(function(c){ c.onchange = function(){ RTPI[+this.dataset.i].on = this.checked; }; });
+  rq('rtpTbl').querySelectorAll('input[data-f]').forEach(function(c){ c.oninput = function(){ var it = RTPI[+this.dataset.f]; it.factory = this.value.trim(); this.classList.toggle('need', it.factory !== it.master); }; });
+  var all = rq('rtpAll'); all.checked = RTPI.length && RTPI.every(function(it){ return it.on; });
+  all.onchange = function(){ var v = this.checked; RTPI.forEach(function(it){ it.on = v; }); rtpTable(); };
+  rmsg('', false, 'rtpMsg2');
+}
+
+rq('rtpBuild').onclick = async function(){
+  var sel = RTPI.filter(function(it){ return it.on; }), ymd = rq('rtpYmd').value.trim();
+  if (!/^\d{6}$/.test(ymd)) { rmsg('출력 파일 날짜를 YYMMDD 6자리로 입력해 주세요.', true, 'rtpMsg2'); return; }
+  var miss = sel.filter(function(it){ return !it.factory; });
+  if (miss.length && !confirm('생산처가 비어 있는 행이 ' + miss.length + '건 있습니다 (' + miss.map(function(it){ return it.mat; }).join(', ') + ').\n그대로 만들면 해당 칸은 #N/A로 표시됩니다. 계속할까요?')) return;
+  var b = this; b.disabled = true; rmsg('엑셀 만드는 중...', false, 'rtpMsg2');
+  try {
+    var r = await RTP.build(RTPF.base.buf, sel), name = 'RTP Production & Shipping schedule_' + ymd + '_SCM.xlsx';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(r.file); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    window.RTP_OUT = { name: name, blob: r.file };                       // FCST 요약 탭 메일 발송에 첨부
+    if (window.fcMailState) window.fcMailState();
+    rmsg('완료: ' + name + (r.rows ? ' · Product ' + r.rows.from + '~' + r.rows.to + '행 추가' : ' · 추가 행 없음'), false, 'rtpMsg2');
+  } catch (e) { rmsg('오류: ' + e.message, true, 'rtpMsg2'); }
+  b.disabled = false;
+};
+</script>

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STO 출고요청 · 배차</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+/* 디자인: 수출현황 웹앱(Index.html)의 '애플 스타일 테마' 블록을 그대로 따름 */
+:root{
+  --blue:#0071E3; --blue-dark:#0058B9; --ink:#1D1D1F; --sub:#6E6E73; --gray:#D2D2D7;
+  --bg:#F5F5F7; --line:#E8E8ED; --card:#fff;
+  --red:#E5484D; --red-bg:#FDECEC; --amber:#D97706; --amber-bg:#FFF4E0; --green:#15803D; --green-bg:#E7F6EC;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:13.5px;-webkit-font-smoothing:antialiased;letter-spacing:-0.01em;
+  font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Leelawadee UI','Noto Sans Thai',sans-serif}
+html[lang="th"] body{font-family:'Leelawadee UI','Noto Sans Thai','Pretendard','Malgun Gothic',sans-serif;letter-spacing:0}
+button,select,input{font:inherit}
+/* 상단 유리 막대 */
+.top-bar{position:sticky;top:0;z-index:60;background:rgba(251,251,253,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
+.app-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 32px 6px}
+.header-left{display:flex;align-items:center;gap:14px}
+.scm-logo{height:40px}
+.page-title{white-space:nowrap;font-size:21px;font-weight:700;letter-spacing:-.02em;padding-left:14px;border-left:1px solid var(--gray);line-height:30px}
+.lang-seg{display:inline-flex;background:#E8E8ED;border-radius:8px;padding:2px;gap:2px}
+.lang-seg button{white-space:nowrap;border:0;background:transparent;font-size:12px;font-weight:600;color:var(--sub);padding:4px 10px;border-radius:6px;cursor:pointer}
+.lang-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.header-right{display:flex;align-items:center;gap:10px}
+.header-meta{font-size:12px;color:var(--sub)}
+.btn-refresh{background:var(--blue);color:#fff;border:0;border-radius:980px;padding:8px 18px;font-weight:500;cursor:pointer}
+.btn-refresh:hover{background:#0077ED}
+.btn-mail{border:0;background:rgba(0,113,227,.10);color:#0066CC;border-radius:980px;padding:8px 16px;font-weight:500;cursor:pointer}
+.btn-mail:hover{background:rgba(0,113,227,.16)}
+.btn-outline{border:0;background:#E8E8ED;color:var(--ink);border-radius:980px;padding:6px 13px;font-size:12.5px;font-weight:500;cursor:pointer}
+.btn-outline:hover{background:#DCDCE1}
+.menu-row{padding:6px 32px 12px}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(118,118,128,.12);padding:3px;border-radius:10px}
+.tabs button{border:0;background:none;border-radius:8px;padding:7px 16px;font-size:13.5px;font-weight:500;color:var(--ink);cursor:pointer}
+.tabs button:hover{background:rgba(255,255,255,.55)}
+.tabs button.on{background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.content{padding:24px 32px 64px;max-width:1600px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+/* 숫자 카드 */
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.stat-card{flex:1;min-width:160px;background:var(--card);border-radius:18px;padding:18px 22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+.stat-card .lbl{font-size:13px;font-weight:500;color:var(--sub);margin-bottom:8px}
+.stat-card .lbl::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent,var(--blue));margin-right:7px;vertical-align:1px}
+.stat-card .num{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat-card .num .unit{font-size:14px;font-weight:500;color:var(--sub);margin-left:3px}
+/* 카드 */
+.section-card{background:var(--card);border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);overflow:hidden}
+.section-card+.section-card{margin-top:20px}
+.section-head{padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line)}
+.section-title{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.section-sub{font-size:12.5px;color:var(--sub);margin-left:10px}
+.section-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.body-pad{padding:18px 24px 22px}
+select,input[type=date],input[type=number]{border:1px solid var(--gray);border-radius:980px;padding:6px 12px;background:#fff;font-size:12.5px}
+input[type=number]{border-radius:8px;width:84px;text-align:right;padding:5px 8px}
+input[type=number]:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+/* 2단 */
+.split{display:grid;grid-template-columns:260px 1fr;gap:20px}
+@media(max-width:960px){.split{grid-template-columns:1fr}}
+.dsc-list{display:flex;flex-direction:column;gap:6px}
+.dsc-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;cursor:pointer;background:#F5F5F7}
+.dsc-item:hover{background:#ECECF0}
+.dsc-item.on{background:#fff;box-shadow:inset 0 0 0 2px var(--blue)}
+.dsc-item .nm{font-weight:600}
+.dsc-item .meta{font-size:11.5px;color:var(--sub)}
+.pill{display:inline-block;border-radius:980px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.p-red{background:var(--red-bg);color:var(--red)}.p-amber{background:var(--amber-bg);color:var(--amber)}.p-green{background:var(--green-bg);color:var(--green)}.p-gray{background:#EDEDF0;color:var(--sub)}
+/* 표 */
+.wrap{overflow:auto;max-height:62vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;white-space:nowrap}
+th{background:#F5F5F7;font-size:12px;font-weight:600;color:var(--sub);position:sticky;top:0;z-index:2}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.over td{background:#FFF8F8}
+tr.changed td.adj input{border-color:var(--blue);background:#F0F7FF}
+tr.total td{font-weight:700;border-top:2px solid var(--ink);background:#FAFAFC}
+.muted{color:var(--sub);font-size:12px}
+/* 적재 */
+.truck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px}
+@media(max-width:960px){.truck-grid{grid-template-columns:1fr}}
+.truck-card{border-radius:16px;background:#FAFAFC;padding:16px 18px;box-shadow:inset 0 0 0 1px var(--line)}
+.truck-card.rec{box-shadow:inset 0 0 0 2px var(--blue);background:#fff}
+.truck-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.truck-name{font-size:16px;font-weight:700}
+.truck-svg{width:100%;height:auto;display:block}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+.kv div{background:#fff;border-radius:10px;padding:8px 10px;box-shadow:inset 0 0 0 1px var(--line)}
+.kv .k{font-size:11.5px;color:var(--sub)}.kv .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v.red{color:var(--red)}.v.green{color:var(--green)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--sub);margin:4px 0 12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.chk-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chk{display:inline-flex;align-items:center;gap:6px;background:#F5F5F7;border-radius:980px;padding:6px 12px;cursor:pointer;font-weight:500}
+.chk input{accent-color:var(--blue)}
+/* 메일 */
+.mail-box{white-space:pre-wrap;background:#FAFAFC;border-radius:12px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);font-family:'Leelawadee UI','Noto Sans Thai','Pretendard',sans-serif;font-size:13.5px;line-height:1.7}
+.mail-meta{display:grid;grid-template-columns:70px 1fr;gap:4px 10px;font-size:12.5px;margin-bottom:10px}
+.mail-meta b{color:var(--sub);font-weight:500}
+details.ko-ref{margin-top:10px}
+details.ko-ref summary{cursor:pointer;color:var(--sub);font-size:12.5px}
+.badge-th{display:inline-block;background:#1D1D1F;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;margin-left:6px}
+.mock-note{background:#FFF8E1;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#7A5B00;margin-bottom:18px}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="app-header">
+    <div class="header-left">
+      <svg class="scm-logo" viewBox="0 0 236 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="COWAY THAILAND · LC TEAM">
+        <rect x="1" y="1" width="42" height="42" rx="10" fill="#E8EBF2" stroke="#BAC2CF" stroke-width="2"></rect>
+        <g fill="none" stroke="#1E3350" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 15h17v14H8z"></path><path d="M25 19h6l4.5 5v5H25z"></path>
+          <circle cx="13" cy="31" r="3"></circle><circle cx="30" cy="31" r="3"></circle>
+          <path d="M11.5 15v-4h10v4"></path>
+        </g>
+        <text x="54" y="19" font-family="Pretendard, Arial, sans-serif" font-size="18" fill="#1E3350" textLength="174" lengthAdjust="spacing">THAILAND <tspan font-weight="800">LC</tspan></text>
+        <line x1="54" y1="25.5" x2="228" y2="25.5" stroke="#1E3350" stroke-width="2" stroke-linecap="round"></line>
+        <text x="54" y="38" font-family="Pretendard, Arial, sans-serif" font-size="8.8" fill="#1E3350" textLength="174" lengthAdjust="spacing">COWAY THAILAND · LOGISTICS CONTROL</text>
+      </svg>
+      <span class="page-title" data-i="title"></span>
+      <span class="lang-seg" role="group" aria-label="Language">
+        <button type="button" data-l="ko" onclick="setLang('ko')">한국어</button>
+        <button type="button" data-l="th" onclick="setLang('th')">ภาษาไทย</button>
+      </span>
+    </div>
+    <div class="header-right">
+      <span class="header-meta" id="meta"></span>
+      <button class="btn-refresh" onclick="fakeRefresh()" data-i="btnFetch"></button>
+    </div>
+  </div>
+  <div class="menu-row">
+    <span class="tabs">
+      <button class="on" data-v="review" onclick="setView('review')" data-i="tabReview"></button>
+      <button data-v="load" onclick="setView('load')" data-i="tabLoad"></button>
+      <button data-v="result" onclick="setView('result')" data-i="tabResult"></button>
+      <button data-v="master" onclick="setView('master')" data-i="tabMaster"></button>
+    </span>
+  </div>
+</div>
+
+<div class="content">
+  <div class="mock-note" data-i="mockNote"></div>
+
+  <!-- ① 요청 검토 -->
+  <section class="view on" id="v-review">
+    <div class="stat-row" id="reviewStats"></div>
+    <div class="split">
+      <div class="section-card">
+        <div class="section-head"><span class="section-title" data-i="dscTitle"></span></div>
+        <div class="body-pad"><div class="dsc-list" id="dscList"></div></div>
+      </div>
+      <div class="section-card">
+        <div class="section-head">
+          <div><span class="section-title" id="itemTitle"></span><span class="section-sub" id="itemSub"></span></div>
+          <div class="section-actions">
+            <button class="btn-outline" onclick="applyBase()" data-i="btnApplyBase"></button>
+            <button class="btn-outline" onclick="resetAdj()" data-i="btnReset"></button>
+            <button class="btn-mail" onclick="saveAdj()" data-i="btnSave"></button>
+          </div>
+        </div>
+        <div class="wrap"><table id="itemTable"></table></div>
+        <div class="body-pad muted" data-i="ruleNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 적재 계산 -->
+  <section class="view" id="v-load">
+    <div class="section-card">
+      <div class="section-head">
+        <div><span class="section-title" data-i="loadTitle"></span><span class="section-sub" data-i="loadSub"></span></div>
+        <div class="section-actions"><span class="muted" data-i="effLbl"></span>
+          <select id="effSel" onchange="renderLoad()"><option>80</option><option selected>85</option><option>90</option><option>100</option></select><span class="muted">%</span></div>
+      </div>
+      <div class="body-pad">
+        <div class="chk-row" id="loadChk"></div>
+        <div class="legend" id="loadLegend"></div>
+        <div class="truck-grid" id="truckGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 결과 · 메일 -->
+  <section class="view" id="v-result">
+    <div class="section-card">
+      <div class="section-head"><div><span class="section-title" data-i="stoTitle"></span><span class="section-sub" data-i="stoSub"></span></div>
+        <div class="section-actions"><button class="btn-outline" data-i="btnExcel"></button></div></div>
+      <div class="wrap"><table id="stoTable"></table></div>
+    </div>
+    <div class="section-card">
+      <div class="section-head"><div><span class="section-title" data-i="mailCjTitle"></span><span class="badge-th">TH</span></div>
+        <div class="section-actions"><button class="btn-outline" onclick="copyMail('mailCj')" data-i="btnCopy"></button><button class="btn-mail" data-i="btnDraft"></button></div></div>
+      <div class="body-pad"><div class="mail-meta" id="mailCjMeta"></div><div class="mail-box" id="mailCj"></div>
+        <details class="ko-ref" id="koRefCj"><summary data-i="koRef"></summary><div class="mail-box" id="mailCjKo" style="font-family:inherit"></div></details></div>
+    </div>
+    <div class="section-card">
+      <div class="section-head"><div><span class="section-title" data-i="mailDscTitle"></span><span class="badge-th">TH</span></div>
+        <div class="section-actions"><select id="mailDscSel" onchange="renderMails()"></select><button class="btn-outline" onclick="copyMail('mailDsc')" data-i="btnCopy"></button><button class="btn-mail" data-i="btnDraft"></button></div></div>
+      <div class="body-pad"><div class="mail-meta" id="mailDscMeta"></div><div class="mail-box" id="mailDsc"></div>
+        <details class="ko-ref" id="koRefDsc"><summary data-i="koRef"></summary><div class="mail-box" id="mailDscKo" style="font-family:inherit"></div></details></div>
+    </div>
+  </section>
+
+  <!-- ④ 마스터 -->
+  <section class="view" id="v-master">
+    <div class="section-card">
+      <div class="section-head"><span class="section-title" data-i="vehTitle"></span></div>
+      <div class="wrap"><table id="vehTable"></table></div>
+    </div>
+    <div class="section-card">
+      <div class="section-head"><span class="section-title" data-i="itemMasterTitle"></span></div>
+      <div class="wrap"><table id="itemMasterTable"></table></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ───────── 예시 데이터 (시안용 가상 값 — 실제는 구글 시트에서 읽음) ───────── */
+const VEH = [
+  {id:'T15', ko:'4W', th:'รถ 4 ล้อ (4W)', L:3.1, W:1.75, H:1.8, kg:1500},
+  {id:'T6W', ko:'6W', th:'รถ 6 ล้อ (6W)', L:5.5, W:2.2, H:2.0, kg:5000},
+];
+const ITEMS = {
+  'P-1001':{ko:'정수기 필터 세트 A',th:'ชุดไส้กรองเครื่องกรองน้ำ A',type:'part',box:20,cbm:0.315,kg:36},
+  'P-1002':{ko:'정수기 필터 세트 B',th:'ชุดไส้กรองเครื่องกรองน้ำ B',type:'part',box:20,cbm:0.315,kg:36},
+  'P-2001':{ko:'공기청정기 필터',th:'ไส้กรองเครื่องฟอกอากาศ',type:'part',box:10,cbm:0.42,kg:24},
+  'P-3001':{ko:'비데 노즐 어셈블리',th:'ชุดหัวฉีดบิเด',type:'part',box:30,cbm:0.21,kg:20},
+  'P-4001':{ko:'코크 어셈블리',th:'ชุดก๊อกน้ำ',type:'part',box:50,cbm:0.28,kg:32},
+  'C-0001':{ko:'설치 호스 (10m)',th:'สายยางติดตั้ง (10 ม.)',type:'cons',box:25,cbm:0.35,kg:48},
+  'C-0002':{ko:'피팅 세트',th:'ชุดข้อต่อ',type:'cons',box:100,cbm:0.14,kg:24},
+  'C-0003':{ko:'청소 키트',th:'ชุดทำความสะอาด',type:'cons',box:40,cbm:0.245,kg:28},
+};
+const DSC = [
+  {id:'DSC-BKK1', ko:'방콕 1', th:'กรุงเทพฯ 1', mail:'dsc.bkk1@example.co.th', at:'08:12', color:'#0071E3'},
+  {id:'DSC-BKK2', ko:'방콕 2', th:'กรุงเทพฯ 2', mail:'dsc.bkk2@example.co.th', at:'08:40', color:'#34C759'},
+  {id:'DSC-NTB',  ko:'논타부리', th:'นนทบุรี', mail:'dsc.ntb@example.co.th', at:'09:05', color:'#FF9F0A'},
+  {id:'DSC-PTT',  ko:'빠툼타니', th:'ปทุมธานี', mail:'dsc.ptt@example.co.th', at:'09:31', color:'#AF52DE'},
+  {id:'DSC-CBI',  ko:'촌부리', th:'ชลบุรี', mail:'dsc.cbi@example.co.th', at:'10:02', color:'#FF375F'},
+];
+// [DSC, 자재코드, 요청수량, 기준(최근 4주 평균)]
+const REQ = [
+  ['DSC-BKK1','P-1001',120,80],['DSC-BKK1','P-2001',40,35],['DSC-BKK1','C-0001',100,60],['DSC-BKK1','C-0002',300,280],
+  ['DSC-BKK2','P-1001',60,55],['DSC-BKK2','P-1002',80,40],['DSC-BKK2','P-3001',60,50],['DSC-BKK2','C-0003',40,40],
+  ['DSC-NTB','P-1001',40,45],['DSC-NTB','P-4001',100,60],['DSC-NTB','C-0001',50,45],
+  ['DSC-PTT','P-2001',30,20],['DSC-PTT','P-1002',40,38],['DSC-PTT','C-0002',200,210],
+  ['DSC-CBI','P-1001',80,70],['DSC-CBI','P-3001',90,40],['DSC-CBI','C-0001',75,50],['DSC-CBI','C-0003',40,30],
+].map((r,i)=>({k:i,dsc:r[0],code:r[1],req:r[2],base:r[3],adj:r[2],reason:''}));
+const OVER=1.5, WARN=1.2;   // 과다 판정 기준 (가정 — Natta·떤과 확정)
+
+/* ───────── 언어 ───────── */
+const T = {
+ ko:{title:'STO 출고요청 · 배차',btnFetch:'메일 가져오기',tabReview:'요청 검토',tabLoad:'적재 계산',tabResult:'결과 · 메일',tabMaster:'마스터',
+  mockNote:'화면 시안입니다 — 데이터는 예시이고, 차량 치수·과다 기준은 현장 확인 전 가정값이에요.',
+  meta:'마지막 수집 {t} · DSC 메일 {n}건',stDsc:'요청 DSC',stLines:'요청 품목',stOver:'과다 판정',stCbm:'조정 후 CBM',unitPlace:'곳',unitLine:'줄',unitCase:'건',
+  dscTitle:'DSC',itemSub:'수신 {t} · {n}개 품목',btnApplyBase:'과다 품목 기준치로',btnReset:'원래대로',btnSave:'저장',saved:'저장했어요',
+  hCode:'자재코드',hName:'품명',hType:'구분',hReq:'요청',hBase:'기준(4주 평균)',hJudge:'판정',hAdj:'조정수량',hReason:'사유',hBox:'박스',hCbm:'CBM',hKg:'중량(kg)',
+  part:'부품',cons:'소모품',over:'과다',warn:'주의',ok:'정상',total:'합계',
+  reasons:['','과다 요청','재고 부족','적재 공간 부족','기타'],
+  ruleNote:'판정: 요청 ÷ 최근 4주 평균 — 1.5배 초과 과다, 1.2배 초과 주의 (가정값). 조정수량은 직접 입력하고 사유를 고르면 이력이 남아요.',
+  loadTitle:'적재 계산',loadSub:'한 차에 함께 실을 DSC를 고르세요',effLbl:'유효 적재율',
+  cap:'적재 가능',load:'적재',rate:'적재율',free:'여유',short:'부족',weight:'중량',rec:'추천',notFit:'한 대로 부족',twoTrucks:'차량 {n}대 필요',
+  stoTitle:'STO 입력 목록',stoSub:'조정 후 수량 · E-Trust/SAP 입력용',btnExcel:'엑셀 내려받기',hDsc:'DSC',hQty:'수량',
+  mailCjTitle:'CJ 배차 요청 메일',mailDscTitle:'DSC 조정 안내 메일',btnCopy:'복사',btnDraft:'임시보관함에 저장',copied:'복사했어요',koRef:'한국어 참고 (발송은 태국어)',
+  to:'받는 사람',subj:'제목',vehTitle:'차량 마스터',itemMasterTitle:'품목 마스터',hL:'길이(m)',hW:'폭(m)',hH:'높이(m)',hCap:'적재함 CBM',hMaxKg:'최대 중량(kg)',hBoxQty:'박스당 수량',hBoxCbm:'박스 CBM',hBoxKg:'박스 중량(kg)'},
+ th:{title:'คำขอเบิกสินค้า STO · จัดรถ',btnFetch:'ดึงอีเมลใหม่',tabReview:'ตรวจสอบคำขอ',tabLoad:'คำนวณการบรรทุก',tabResult:'ผลลัพธ์ · อีเมล',tabMaster:'ข้อมูลหลัก',
+  mockNote:'หน้าจอตัวอย่าง — ข้อมูลเป็นตัวอย่าง ขนาดรถและเกณฑ์การขอเกินยังเป็นค่าสมมติ รอยืนยันหน้างาน',
+  meta:'ดึงล่าสุด {t} · อีเมล DSC {n} ฉบับ',stDsc:'DSC ที่ขอ',stLines:'รายการที่ขอ',stOver:'ขอเกิน',stCbm:'CBM หลังปรับ',unitPlace:'แห่ง',unitLine:'รายการ',unitCase:'รายการ',
+  dscTitle:'DSC',itemSub:'ได้รับ {t} · {n} รายการ',btnApplyBase:'ปรับรายการเกินเป็นค่าเกณฑ์',btnReset:'คืนค่าเดิม',btnSave:'บันทึก',saved:'บันทึกแล้ว',
+  hCode:'รหัสวัสดุ',hName:'ชื่อสินค้า',hType:'ประเภท',hReq:'ขอ',hBase:'เกณฑ์ (เฉลี่ย 4 สัปดาห์)',hJudge:'ผลตรวจ',hAdj:'จำนวนที่ปรับ',hReason:'เหตุผล',hBox:'กล่อง',hCbm:'CBM',hKg:'น้ำหนัก (กก.)',
+  part:'อะไหล่',cons:'วัสดุสิ้นเปลือง',over:'เกิน',warn:'ระวัง',ok:'ปกติ',total:'รวม',
+  reasons:['','ขอเกินความจำเป็น','สต็อกไม่พอ','พื้นที่รถไม่พอ','อื่นๆ'],
+  ruleNote:'เกณฑ์: จำนวนที่ขอ ÷ ค่าเฉลี่ย 4 สัปดาห์ — เกิน 1.5 เท่า = เกิน, เกิน 1.2 เท่า = ระวัง (ค่าสมมติ) กรอกจำนวนที่ปรับและเลือกเหตุผล ระบบจะเก็บประวัติ',
+  loadTitle:'คำนวณการบรรทุก',loadSub:'เลือก DSC ที่จะบรรทุกในรถคันเดียวกัน',effLbl:'อัตราบรรทุกใช้งานจริง',
+  cap:'บรรทุกได้',load:'บรรทุก',rate:'อัตราบรรทุก',free:'ว่าง',short:'ขาด',weight:'น้ำหนัก',rec:'แนะนำ',notFit:'รถ 1 คันไม่พอ',twoTrucks:'ต้องใช้รถ {n} คัน',
+  stoTitle:'รายการสำหรับบันทึก STO',stoSub:'จำนวนหลังปรับ · สำหรับ E-Trust/SAP',btnExcel:'ดาวน์โหลด Excel',hDsc:'DSC',hQty:'จำนวน',
+  mailCjTitle:'อีเมลขอจัดรถถึง CJ',mailDscTitle:'อีเมลแจ้งการปรับจำนวนถึง DSC',btnCopy:'คัดลอก',btnDraft:'บันทึกเป็นฉบับร่าง',copied:'คัดลอกแล้ว',koRef:'ภาษาเกาหลี (อ้างอิง)',
+  to:'ถึง',subj:'เรื่อง',vehTitle:'ข้อมูลรถ',itemMasterTitle:'ข้อมูลสินค้า',hL:'ยาว (ม.)',hW:'กว้าง (ม.)',hH:'สูง (ม.)',hCap:'CBM กระบะ',hMaxKg:'น้ำหนักสูงสุด (กก.)',hBoxQty:'จำนวนต่อกล่อง',hBoxCbm:'CBM ต่อกล่อง',hBoxKg:'น้ำหนักต่อกล่อง (กก.)'}
+};
+let LANG='ko', VIEW='review', CUR='DSC-BKK1';
+const t=(k,o)=>{let s=T[LANG][k];if(o)for(const x in o)s=s.replace('{'+x+'}',o[x]);return s;};
+const nm=o=>o[LANG];
+const f1=v=>(Math.round(v*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const f0=v=>Math.round(v).toLocaleString();
+
+function setLang(l){LANG=l;document.documentElement.lang=l;
+  document.querySelectorAll('.lang-seg button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  document.getElementById('koRefCj').style.display=document.getElementById('koRefDsc').style.display=(l==='ko'?'':'none');
+  renderAll();}
+function setView(v){VIEW=v;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));renderAll();}
+
+/* ───────── 계산 ───────── */
+function judge(r){const x=r.req/r.base;return x>OVER?'over':x>WARN?'warn':'ok';}
+function boxes(r){return Math.ceil(r.adj/ITEMS[r.code].box);}
+function cbm(r){return boxes(r)*ITEMS[r.code].cbm;}
+function kg(r){return boxes(r)*ITEMS[r.code].kg;}
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const capOf=v=>v.L*v.W*v.H;
+
+/* ───────── ① 요청 검토 ───────── */
+function renderReview(){
+  const overN=REQ.filter(r=>judge(r)==='over').length;
+  const st=[[t('stDsc'),DSC.length,t('unitPlace'),'#0071E3'],[t('stLines'),REQ.length,t('unitLine'),'#34C759'],
+            [t('stOver'),overN,t('unitCase'),'#E5484D'],[t('stCbm'),f1(sum(REQ,cbm)),'m³','#FF9F0A']];
+  document.getElementById('reviewStats').innerHTML=st.map(s=>`<div class="stat-card" style="--accent:${s[3]}"><div class="lbl">${s[0]}</div><div class="num">${s[1]}<span class="unit">${s[2]}</span></div></div>`).join('');
+  document.getElementById('dscList').innerHTML=DSC.map(d=>{const rs=REQ.filter(r=>r.dsc===d.id);const o=rs.filter(r=>judge(r)==='over').length;
+    return `<div class="dsc-item ${d.id===CUR?'on':''}" onclick="CUR='${d.id}';renderReview()"><div><div class="nm">${d.id} · ${nm(d)}</div><div class="meta">${d.at} · ${rs.length} ${t('unitLine')} · ${f1(sum(rs,cbm))} m³</div></div>${o?`<span class="pill p-red">${t('over')} ${o}</span>`:`<span class="pill p-green">${t('ok')}</span>`}</div>`;}).join('');
+  const d=DSC.find(x=>x.id===CUR), rs=REQ.filter(r=>r.dsc===CUR);
+  document.getElementById('itemTitle').textContent=`${d.id} · ${nm(d)}`;
+  document.getElementById('itemSub').textContent=t('itemSub',{t:d.at,n:rs.length});
+  const pill={over:'p-red',warn:'p-amber',ok:'p-green'};
+  let h=`<thead><tr><th>${t('hCode')}</th><th>${t('hName')}</th><th>${t('hType')}</th><th class="n">${t('hReq')}</th><th class="n">${t('hBase')}</th><th>${t('hJudge')}</th><th class="n">${t('hAdj')}</th><th>${t('hReason')}</th><th class="n">${t('hBox')}</th><th class="n">${t('hCbm')}</th></tr></thead><tbody>`;
+  rs.forEach(r=>{const it=ITEMS[r.code],j=judge(r);
+    h+=`<tr class="${j==='over'?'over':''} ${r.adj!==r.req?'changed':''}"><td>${r.code}</td><td>${nm(it)}</td><td><span class="pill p-gray">${t(it.type)}</span></td>
+    <td class="n">${f0(r.req)}</td><td class="n">${f0(r.base)}</td><td><span class="pill ${pill[j]}">${t(j)} ${(r.req/r.base).toFixed(1)}×</span></td>
+    <td class="n adj"><input type="number" min="0" value="${r.adj}" onchange="setAdj(${r.k},this.value)"></td>
+    <td><select onchange="REQ[${r.k}].reason=this.value">${T[LANG].reasons.map((x,i)=>`<option value="${i}" ${String(r.reason)===String(i)?'selected':''}>${x}</option>`).join('')}</select></td>
+    <td class="n">${boxes(r)}</td><td class="n">${f1(cbm(r))}</td></tr>`;});
+  h+=`<tr class="total"><td colspan="3">${t('total')}</td><td class="n">${f0(sum(rs,r=>r.req))}</td><td></td><td></td><td class="n">${f0(sum(rs,r=>r.adj))}</td><td></td><td class="n">${sum(rs,boxes)}</td><td class="n">${f1(sum(rs,cbm))}</td></tr></tbody>`;
+  document.getElementById('itemTable').innerHTML=h;
+}
+function setAdj(k,v){REQ[k].adj=Math.max(0,parseInt(v||0,10));if(REQ[k].adj!==REQ[k].req&&!REQ[k].reason)REQ[k].reason=judge(REQ[k])==='over'?1:4;renderReview();}
+function applyBase(){REQ.filter(r=>r.dsc===CUR&&judge(r)==='over').forEach(r=>{r.adj=Math.ceil(r.base*WARN);r.reason=1;});renderReview();}
+function resetAdj(){REQ.filter(r=>r.dsc===CUR).forEach(r=>{r.adj=r.req;r.reason='';});renderReview();}
+function saveAdj(){toast(t('saved'));}
+
+/* ───────── ② 적재 계산 ───────── */
+let SEL=new Set(['DSC-BKK1','DSC-BKK2','DSC-NTB']);
+function flatbedSvg(v,segs,eff){
+  // 1.5톤: 적재함이 열린 카고 트럭 (운전석 왼쪽). 옆 난간 높이 = 적재 공간으로 보고 DSC별 색으로 채움
+  const capU=capOf(v)*eff, tot=sum(segs,s=>s.v), pct=tot/capU*100, id=v.id;
+  const ix=180, iy=74, iw=372, ih=62;
+  let x=ix, rects='';
+  segs.forEach(s=>{const w=s.v/capU*iw, ww=Math.min(w,Math.max(0,ix+iw-x));
+    if(ww>0)rects+=`<rect x="${x}" y="${iy}" width="${ww}" height="${ih}" fill="${s.c}"/>`;x+=w;});
+  const over=Math.max(0,tot-capU), overW=Math.min(over/capU*iw,110);
+  const slats=[86,98,110,122].map(y=>`<line x1="${ix}" y1="${y}" x2="${ix+iw}" y2="${y}" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>`).join('');
+  const ticks=[0.25,0.5,0.75].map(f=>`<text x="${ix+iw*f}" y="196" text-anchor="middle" font-size="10" fill="#A1A1A6">${f*100}%</text><line x1="${ix+iw*f}" y1="${iy}" x2="${ix+iw*f}" y2="${iy+ih}" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 4"/>`).join('');
+  const wheel=cx=>`<circle cx="${cx}" cy="172" r="27" fill="#3A3A3C"/><circle cx="${cx}" cy="172" r="22" fill="#2C2C2E"/><circle cx="${cx}" cy="172" r="13" fill="#E5E5EA"/>`+
+    [0,60,120,180,240,300].map(a=>`<circle cx="${cx+8*Math.cos(a*Math.PI/180)}" cy="${172+8*Math.sin(a*Math.PI/180)}" r="2.2" fill="#8E8E93"/>`).join('')+`<circle cx="${cx}" cy="172" r="3" fill="#8E8E93"/>`;
+  const col=pct>100?'#E5484D':pct>=85?'#D97706':'#15803D';
+  return `<svg class="truck-svg" viewBox="0 0 690 214" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fcab${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2F3F5"/><stop offset="1" stop-color="#DADDE2"/></linearGradient>
+    <pattern id="hatch${id}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#FDECEC"/><line x1="0" y1="0" x2="0" y2="8" stroke="#E5484D" stroke-width="3"/></pattern>
+  </defs>
+  <ellipse cx="320" cy="203" rx="290" ry="6" fill="#000" opacity=".07"/>
+  <!-- 차대 -->
+  <rect x="176" y="138" width="386" height="24" fill="#3A3A3C"/>
+  <rect x="206" y="158" width="64" height="16" rx="3" fill="#E4E6EA"/>
+  <rect x="318" y="150" width="40" height="26" rx="3" fill="#E4E6EA" stroke="#C9CDD3"/>
+  <rect x="392" y="158" width="44" height="16" rx="3" fill="#E4E6EA"/>
+  <!-- 적재함 (옆 난간) -->
+  <rect x="176" y="70" width="380" height="70" rx="3" fill="#D6E6F2" stroke="#B7CDE0" stroke-width="2"/>
+  ${rects}${slats}${ticks}
+  <rect x="172" y="65" width="388" height="7" rx="3" fill="#E8F1F8" stroke="#B7CDE0"/>
+  <rect x="556" y="66" width="7" height="94" rx="2" fill="#3A3A3C"/>
+  <rect x="556" y="118" width="7" height="14" rx="2" fill="#E5484D"/>
+  ${over>0?`<rect x="${568}" y="${iy}" width="${overW}" height="${ih}" rx="5" fill="url(#hatch${id})" stroke="#E5484D" stroke-dasharray="5 4"/><text x="${568+overW/2}" y="${iy+ih/2+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#E5484D">+${f1(over)}</text>`:''}
+  <!-- 운전석 -->
+  <path d="M172 34 H98 Q86 34 80 44 L58 84 L46 90 Q38 94 38 102 V150 Q38 160 48 160 H172 Z" fill="url(#fcab${id})" stroke="#C9CDD3" stroke-width="1.5"/>
+  <path d="M164 44 H102 Q96 44 93 50 L80 82 H164 Z" fill="#A8DCCB"/>
+  <path d="M90 46 L70 86 H77 L95 50 Z" fill="#7FC9B6"/>
+  <path d="M150 48 L120 78" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+  <line x1="166" y1="44" x2="166" y2="152" stroke="#C9CDD3" stroke-width="1.5"/>
+  <line x1="98" y1="82" x2="98" y2="152" stroke="#C9CDD3" stroke-width="1.5"/>
+  <rect x="138" y="94" width="20" height="5" rx="2.5" fill="#8E8E93"/>
+  <rect x="72" y="70" width="8" height="18" rx="3" fill="#6E6E73"/>
+  <path d="M38 104 Q38 100 42 100 H54 V114 H38 Z" fill="#9BE3F0"/>
+  <rect x="56" y="104" width="5" height="8" rx="1.5" fill="#FF9F0A"/>
+  <rect x="32" y="138" width="44" height="18" rx="7" fill="#8E8E93"/>
+  ${wheel(100)}${wheel(470)}
+  <text x="${ix+iw/2}" y="52" text-anchor="middle" font-size="15" font-weight="700" fill="${col}">${t('rate')} ${pct.toFixed(0)}%</text>
+  </svg>`;
+}
+function sixWSvg(v,segs,eff){
+  // 6W: 흰색 캡오버(운전석이 엔진 위) 소형 트럭 + 낮은 난간 적재함. 운전석 왼쪽
+  const capU=capOf(v)*eff, tot=sum(segs,s=>s.v), pct=tot/capU*100, id=v.id;
+  const ix=172, iy=78, iw=384, ih=58;
+  let x=ix, rects='';
+  segs.forEach(s=>{const w=s.v/capU*iw, ww=Math.min(w,Math.max(0,ix+iw-x));
+    if(ww>0)rects+=`<rect x="${x}" y="${iy}" width="${ww}" height="${ih}" fill="${s.c}"/>`;x+=w;});
+  const over=Math.max(0,tot-capU), overW=Math.min(over/capU*iw,110);
+  const ticks=[0.25,0.5,0.75].map(f=>`<text x="${ix+iw*f}" y="200" text-anchor="middle" font-size="10" fill="#A1A1A6">${f*100}%</text><line x1="${ix+iw*f}" y1="${iy}" x2="${ix+iw*f}" y2="${iy+ih}" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 4"/>`).join('');
+  const wheel=cx=>`<circle cx="${cx}" cy="172" r="27" fill="#2C2C2E"/><circle cx="${cx}" cy="172" r="16" fill="#D1D1D6"/><circle cx="${cx}" cy="172" r="11" fill="#F2F2F7" stroke="#AEAEB2" stroke-width="2"/>`+
+    [0,72,144,216,288].map(a=>`<circle cx="${cx+6.5*Math.cos(a*Math.PI/180)}" cy="${172+6.5*Math.sin(a*Math.PI/180)}" r="1.8" fill="#8E8E93"/>`).join('')+`<circle cx="${cx}" cy="172" r="2.5" fill="#8E8E93"/>`;
+  const col=pct>100?'#E5484D':pct>=85?'#D97706':'#15803D';
+  return `<svg class="truck-svg" viewBox="0 0 690 214" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wcab${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9EBEE"/></linearGradient>
+    <linearGradient id="wwin${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3C5A6B"/><stop offset="1" stop-color="#1F3442"/></linearGradient>
+    <linearGradient id="wbed${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4E6EA"/></linearGradient>
+    <pattern id="hatch${id}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#FDECEC"/><line x1="0" y1="0" x2="0" y2="8" stroke="#E5484D" stroke-width="3"/></pattern>
+  </defs>
+  <ellipse cx="320" cy="204" rx="295" ry="6" fill="#000" opacity=".07"/>
+  <!-- 차대 -->
+  <rect x="60" y="140" width="510" height="16" fill="#2C2C2E"/>
+  <rect x="300" y="146" width="96" height="22" rx="4" fill="#1D1D1F"/>
+  <rect x="212" y="150" width="70" height="5" rx="2" fill="#48484A"/><rect x="212" y="158" width="70" height="5" rx="2" fill="#48484A"/>
+  <!-- 적재함 (낮은 난간) -->
+  <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F5F7FA"/>
+  ${rects}${ticks}
+  <rect x="166" y="112" width="396" height="30" rx="3" fill="url(#wbed${id})" stroke="#C9CDD3" stroke-width="1.5"/>
+  <line x1="170" y1="122" x2="558" y2="122" stroke="#D1D5DB"/><line x1="170" y1="131" x2="558" y2="131" stroke="#D1D5DB"/>
+  <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="none" stroke="#C9CDD3" stroke-dasharray="4 4"/>
+  ${[230,340,460].map(cx=>`<rect x="${cx}" y="142" width="12" height="6" rx="2" fill="#FF9F0A"/>`).join('')}
+  <rect x="560" y="132" width="10" height="9" rx="2" fill="#E5484D"/>
+  ${over>0?`<rect x="574" y="${iy}" width="${overW}" height="${ih}" rx="5" fill="url(#hatch${id})" stroke="#E5484D" stroke-dasharray="5 4"/><text x="${574+overW/2}" y="${iy+ih/2+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#E5484D">+${f1(over)}</text>`:''}
+  <!-- 캡오버 운전석 -->
+  <path d="M158 30 H62 Q50 30 48 42 L40 128 Q40 156 52 156 H158 Z" fill="url(#wcab${id})" stroke="#C9CDD3" stroke-width="1.5"/>
+  <path d="M146 40 H70 Q62 40 60 48 L54 98 H146 Z" fill="url(#wwin${id})"/>
+  <path d="M60 48 L54 98" stroke="#1D1D1F" stroke-width="3"/>
+  <path d="M130 46 L100 92" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+  <line x1="150" y1="34" x2="150" y2="150" stroke="#C9CDD3" stroke-width="1.5"/>
+  <rect x="132" y="108" width="6" height="16" rx="2" fill="#8E8E93"/>
+  <rect x="38" y="78" width="6" height="22" rx="2" fill="#3A3A3C"/>
+  <rect x="44" y="124" width="9" height="8" rx="2" fill="#FF9F0A"/>
+  <rect x="44" y="134" width="10" height="10" rx="2" fill="#5AC8FA"/>
+  <rect x="36" y="146" width="54" height="12" rx="4" fill="#3A3A3C"/>
+  <path d="M74 156 a32 32 0 0 1 64 0" fill="#1D1D1F"/>
+  ${wheel(106)}${wheel(470)}
+  <text x="${ix+iw/2}" y="62" text-anchor="middle" font-size="15" font-weight="700" fill="${col}">${t('rate')} ${pct.toFixed(0)}%</text>
+  </svg>`;
+}
+function truckSvg(v,segs,eff){
+  if(v.id==='T25')return flatbedSvg(v,segs,eff);
+  if(v.id==='T6W')return sixWSvg(v,segs,eff);
+  // 적재함 안쪽 너비 = 유효 적재 CBM. DSC별 색으로 채우고, 넘치면 적재함 뒤로 빨간 빗금.
+  const capU=capOf(v)*eff, tot=sum(segs,s=>s.v), pct=tot/capU*100, id=v.id;
+  const bx=176, by=84, bw=380, bh=76, ix=bx+4, iy=by+4, iw=bw-8, ih=bh-8;
+  let x=ix, rects='';
+  segs.forEach(s=>{const w=s.v/capU*iw, ww=Math.min(w,Math.max(0,ix+iw-x));
+    if(ww>0)rects+=`<rect x="${x}" y="${iy}" width="${ww}" height="${ih}" fill="${s.c}"/><rect x="${x}" y="${iy}" width="${ww}" height="${ih*0.35}" fill="#fff" opacity=".14"/>`;x+=w;});
+  const over=Math.max(0,tot-capU), overW=Math.min(over/capU*iw,110);
+  const ticks=[0.25,0.5,0.75].map(f=>`<line x1="${ix+iw*f}" y1="${iy}" x2="${ix+iw*f}" y2="${iy+ih}" stroke="#fff" stroke-opacity=".55" stroke-dasharray="3 4"/><text x="${ix+iw*f}" y="${by+bh+16}" text-anchor="middle" font-size="10" fill="#A1A1A6">${f*100}%</text>`).join('');
+  const wheel=cx=>`<circle cx="${cx}" cy="176" r="24" fill="#F5F5F7"/><circle cx="${cx}" cy="176" r="20" fill="#1D1D1F"/><circle cx="${cx}" cy="176" r="10" fill="url(#rim${id})"/><circle cx="${cx}" cy="176" r="3" fill="#6E6E73"/>`;
+  const col=pct>100?'#E5484D':pct>=85?'#D97706':'#15803D';
+  return `<svg class="truck-svg" viewBox="0 0 690 214" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cab${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C8CF4"/><stop offset="1" stop-color="#0058B9"/></linearGradient>
+    <linearGradient id="win${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF4FF"/><stop offset="1" stop-color="#B9D8F8"/></linearGradient>
+    <linearGradient id="box${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EEF0F4"/></linearGradient>
+    <radialGradient id="rim${id}"><stop offset="0" stop-color="#F2F2F7"/><stop offset="1" stop-color="#AEAEB2"/></radialGradient>
+    <pattern id="hatch${id}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#FDECEC"/><line x1="0" y1="0" x2="0" y2="8" stroke="#E5484D" stroke-width="3"/></pattern>
+    <clipPath id="clip${id}"><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}"/></clipPath>
+  </defs>
+  <ellipse cx="330" cy="201" rx="300" ry="7" fill="#000" opacity=".07"/>
+  <rect x="64" y="158" width="${bx+bw-56}" height="10" rx="5" fill="#3A3A3C"/>
+  <!-- 적재함: 투명 적재 공간(점선) + 낮은 난간 — 6W와 같은 표현 -->
+  <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F5F7FA"/>
+  <g clip-path="url(#clip${id})">${rects}${ticks}</g>
+  <rect x="${bx-4}" y="${by+bh-30}" width="${bw+8}" height="32" rx="3" fill="url(#box${id})" stroke="#C9CDD3" stroke-width="1.5"/>
+  <line x1="${bx}" y1="${by+bh-19}" x2="${bx+bw}" y2="${by+bh-19}" stroke="#D1D5DB"/><line x1="${bx}" y1="${by+bh-9}" x2="${bx+bw}" y2="${by+bh-9}" stroke="#D1D5DB"/>
+  <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="none" stroke="#C9CDD3" stroke-dasharray="4 4"/>
+  ${[bx+60,bx+190,bx+320].map(cx=>`<rect x="${cx}" y="${by+bh+2}" width="12" height="6" rx="2" fill="#FF9F0A"/>`).join('')}
+  <rect x="${bx+bw+2}" y="${by+bh-20}" width="9" height="9" rx="2" fill="#E5484D"/>
+  ${over>0?`<rect x="${bx+bw+4}" y="${iy}" width="${overW}" height="${ih}" rx="7" fill="url(#hatch${id})" stroke="#E5484D" stroke-dasharray="5 4"/><text x="${bx+bw+4+overW/2}" y="${iy+ih/2+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#E5484D">+${f1(over)}</text>`:''}
+  <!-- 운전석 -->
+  <path d="M170 58 h-58 q-10 0 -17 7 l-30 32 q-7 8 -7 18 v40 q0 6 6 6 h106 z" fill="url(#cab${id})"/>
+  <path d="M160 68 h-44 q-6 0 -10 4 l-24 26 q-3 4 1 4 h77 z" fill="url(#win${id})"/>
+  <path d="M100 76 l-12 13" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <rect x="132" y="112" width="18" height="4" rx="2" fill="#fff" opacity=".55"/>
+  <line x1="122" y1="102" x2="122" y2="158" stroke="#004A9F" stroke-width="1.5" opacity=".6"/>
+  <rect x="58" y="126" width="10" height="12" rx="3" fill="#FFD60A"/>
+  <rect x="52" y="146" width="26" height="12" rx="5" fill="#3A3A3C"/>
+  <rect x="104" y="86" width="5" height="16" rx="2" fill="#1D1D1F"/>
+  ${wheel(110)}${wheel(bx+bw-80)}
+  <text x="${bx+bw/2}" y="${by-9}" text-anchor="middle" font-size="15" font-weight="700" fill="${col}">${t('rate')} ${pct.toFixed(0)}%</text>
+  </svg>`;
+}
+function renderLoad(){
+  const eff=parseInt(document.getElementById('effSel').value,10)/100;
+  document.getElementById('loadChk').innerHTML=DSC.map(d=>`<label class="chk"><input type="checkbox" ${SEL.has(d.id)?'checked':''} onchange="this.checked?SEL.add('${d.id}'):SEL.delete('${d.id}');renderLoad()"><i style="width:10px;height:10px;border-radius:3px;background:${d.color};display:inline-block"></i>${d.id} · ${nm(d)} <span class="muted">${f1(sum(REQ.filter(r=>r.dsc===d.id),cbm))} m³</span></label>`).join('');
+  const segs=DSC.filter(d=>SEL.has(d.id)).map(d=>({c:d.color,v:sum(REQ.filter(r=>r.dsc===d.id),cbm),kg:sum(REQ.filter(r=>r.dsc===d.id),kg),d}));
+  document.getElementById('loadLegend').innerHTML=segs.map(s=>`<span><i style="background:${s.c}"></i>${s.d.id} ${f1(s.v)} m³</span>`).join('');
+  const tot=sum(segs,s=>s.v), totKg=sum(segs,s=>s.kg);
+  const fits=VEH.map(v=>capOf(v)*eff>=tot&&v.kg>=totKg);
+  let recI=fits.indexOf(true); if(recI<0)recI=VEH.length-1;
+  document.getElementById('truckGrid').innerHTML=VEH.map((v,i)=>{const capU=capOf(v)*eff, diff=capU-tot, n=Math.ceil(tot/capU);
+    return `<div class="truck-card ${i===recI?'rec':''}"><div class="truck-head"><span class="truck-name">${nm(v)} ${i===recI?`<span class="pill p-green">${t('rec')}</span>`:''}</span>
+      <span class="muted">${v.L}×${v.W}×${v.H} m · ${f1(capOf(v))} m³ × ${Math.round(eff*100)}%</span></div>
+      ${truckSvg(v,segs,eff)}
+      <div class="kv"><div><div class="k">${t('cap')}</div><div class="v">${f1(capU)} m³</div></div>
+        <div><div class="k">${t('load')}</div><div class="v">${f1(tot)} m³</div></div>
+        <div><div class="k">${diff>=0?t('free'):t('short')}</div><div class="v ${diff>=0?'green':'red'}">${diff>=0?'':'−'}${f1(Math.abs(diff))} m³</div></div>
+        <div><div class="k">${t('weight')}</div><div class="v ${totKg>v.kg?'red':''}">${f0(totKg)} / ${f0(v.kg)}</div></div></div>
+      ${diff<0?`<div class="muted" style="margin-top:8px;color:var(--red)">${t('notFit')} · ${t('twoTrucks',{n})}</div>`:''}</div>`;}).join('');
+}
+
+/* ───────── ③ 결과 · 메일 (메일은 항상 태국어) ───────── */
+function renderResult(){
+  let h=`<thead><tr><th>${t('hDsc')}</th><th>${t('hCode')}</th><th>${t('hName')}</th><th class="n">${t('hReq')}</th><th class="n">${t('hQty')}</th><th class="n">${t('hBox')}</th><th class="n">${t('hCbm')}</th></tr></thead><tbody>`;
+  REQ.filter(r=>r.adj>0).forEach(r=>{h+=`<tr class="${r.adj!==r.req?'changed':''}"><td>${r.dsc}</td><td>${r.code}</td><td>${nm(ITEMS[r.code])}</td><td class="n">${f0(r.req)}</td><td class="n"><b>${f0(r.adj)}</b></td><td class="n">${boxes(r)}</td><td class="n">${f1(cbm(r))}</td></tr>`;});
+  document.getElementById('stoTable').innerHTML=h+'</tbody>';
+  const sel=document.getElementById('mailDscSel'), keep=sel.value||CUR;
+  sel.innerHTML=DSC.map(d=>`<option value="${d.id}" ${d.id===keep?'selected':''}>${d.id}</option>`).join('');
+  renderMails();
+}
+function renderMails(){
+  const eff=parseInt(document.getElementById('effSel').value,10)/100;
+  const segs=DSC.filter(d=>SEL.has(d.id)), tot=sum(REQ.filter(r=>SEL.has(r.dsc)),cbm);
+  const v=VEH.find(x=>capOf(x)*eff>=tot)||VEH[VEH.length-1];
+  const day='16/12/2026';
+  document.getElementById('mailCjMeta').innerHTML=`<b>${t('to')}</b><span>CJ Logistics Thailand — Transport</span><b>${t('subj')}</b><span>ขอจัดรถส่งสินค้า STO วันที่ ${day}</span>`;
+  document.getElementById('mailCj').textContent=
+`เรียน ทีมขนส่ง CJ
+
+ขอจัดรถสำหรับส่งสินค้า STO ตามรายละเอียดด้านล่างค่ะ
+
+วันที่จัดส่ง: ${day}
+เวลาถึงโดยประมาณ: 10:00 น.
+ประเภทรถ: ${v.th}  (ปริมาตรรวม ${f1(tot)} CBM)
+ปลายทาง:
+${segs.map(d=>`  - ${d.id} ${d.th}: ${f1(sum(REQ.filter(r=>r.dsc===d.id),cbm))} CBM`).join('\n')}
+
+รายการสินค้าตามไฟล์แนบ
+หากมีข้อสงสัย กรุณาติดต่อกลับค่ะ
+
+ขอบคุณค่ะ
+ทีม LC — Coway Thailand`;
+  document.getElementById('mailCjKo').textContent=
+`CJ 운송팀 귀하
+
+아래와 같이 STO 출고 차량 배차를 요청드립니다.
+
+출고일: ${day}
+도착 예정: 10:00
+차량: ${v.ko} (합계 ${f1(tot)} CBM)
+도착지:
+${segs.map(d=>`  - ${d.id} ${d.ko}: ${f1(sum(REQ.filter(r=>r.dsc===d.id),cbm))} CBM`).join('\n')}
+
+품목은 첨부 파일을 참고해 주세요.
+문의 사항은 회신 부탁드립니다.
+
+감사합니다.
+LC팀 — 코웨이 태국법인`;
+  const id=document.getElementById('mailDscSel').value||CUR, d=DSC.find(x=>x.id===id);
+  const ch=REQ.filter(r=>r.dsc===id&&r.adj!==r.req);
+  const rTh=T.th.reasons, rKo=T.ko.reasons;
+  document.getElementById('mailDscMeta').innerHTML=`<b>${t('to')}</b><span>${d.mail}</span><b>${t('subj')}</b><span>แจ้งผลการพิจารณาคำขอเบิกสินค้า ${d.id} วันที่ ${day}</span>`;
+  document.getElementById('mailDsc').textContent=
+`เรียน ${d.th}
+
+ทีม LC ได้ตรวจสอบคำขอเบิกสินค้าของท่านแล้ว
+${ch.length?`มีการปรับจำนวนดังนี้:
+${ch.map(r=>`  - ${r.code} ${ITEMS[r.code].th}: ขอ ${r.req} → อนุมัติ ${r.adj}  (${rTh[r.reason]||rTh[4]})`).join('\n')}
+
+รายการอื่นอนุมัติตามที่ขอ`:'อนุมัติทุกรายการตามที่ขอ'}
+กำหนดส่ง: ${day}
+
+หากต้องการสินค้าเพิ่มเติมเร่งด่วน กรุณาแจ้งพร้อมเหตุผลค่ะ
+
+ขอบคุณค่ะ
+ทีม LC — Coway Thailand`;
+  document.getElementById('mailDscKo').textContent=
+`${d.ko} 담당자님
+
+LC팀에서 출고요청을 검토했습니다.
+${ch.length?`아래와 같이 수량을 조정했습니다:
+${ch.map(r=>`  - ${r.code} ${ITEMS[r.code].ko}: 요청 ${r.req} → 승인 ${r.adj}  (${rKo[r.reason]||rKo[4]})`).join('\n')}
+
+나머지 품목은 요청대로 승인했습니다.`:'모든 품목을 요청대로 승인했습니다.'}
+출고 예정: ${day}
+
+추가로 긴급하게 필요하면 사유와 함께 알려 주세요.
+
+감사합니다.
+LC팀 — 코웨이 태국법인`;
+}
+function copyMail(id){navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(id).textContent);toast(t('copied'));}
+
+/* ───────── ④ 마스터 ───────── */
+function renderMaster(){
+  document.getElementById('vehTable').innerHTML=`<thead><tr><th></th><th class="n">${t('hL')}</th><th class="n">${t('hW')}</th><th class="n">${t('hH')}</th><th class="n">${t('hCap')}</th><th class="n">${t('hMaxKg')}</th></tr></thead><tbody>`+
+    VEH.map(v=>`<tr><td><b>${nm(v)}</b></td><td class="n">${v.L}</td><td class="n">${v.W}</td><td class="n">${v.H}</td><td class="n">${f1(capOf(v))}</td><td class="n">${f0(v.kg)}</td></tr>`).join('')+'</tbody>';
+  document.getElementById('itemMasterTable').innerHTML=`<thead><tr><th>${t('hCode')}</th><th>${t('hName')}</th><th>${t('hType')}</th><th class="n">${t('hBoxQty')}</th><th class="n">${t('hBoxCbm')}</th><th class="n">${t('hBoxKg')}</th></tr></thead><tbody>`+
+    Object.entries(ITEMS).map(([c,it])=>`<tr><td>${c}</td><td>${nm(it)}</td><td><span class="pill p-gray">${t(it.type)}</span></td><td class="n">${it.box}</td><td class="n">${it.cbm}</td><td class="n">${it.kg}</td></tr>`).join('')+'</tbody>';
+}
+
+function renderAll(){document.getElementById('meta').textContent=t('meta',{t:'10:02',n:DSC.length});
+  if(VIEW==='review')renderReview();if(VIEW==='load')renderLoad();if(VIEW==='result')renderResult();if(VIEW==='master')renderMaster();}
+function fakeRefresh(){renderAll();toast(t('meta',{t:new Date().toTimeString().slice(0,5),n:DSC.length}));}
+function toast(m){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1D1D1F;color:#fff;padding:10px 18px;border-radius:980px;font-size:13px;z-index:99;transition:opacity .3s';document.body.appendChild(e);}
+  e.textContent=m;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1600);}
+setLang('ko');
+</script>
+</body>
+</html>

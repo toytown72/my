@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>디자인 시안 5종</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9ecef;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#222}
+.gal{max-width:1180px;margin:0 auto;padding:28px 16px 60px}
+.gal>h1{font-size:22px;margin:0 0 4px}
+.gal>p{color:#666;margin:0 0 26px;font-size:14px}
+.label{display:flex;align-items:baseline;gap:10px;margin:34px 0 10px}
+.label b{font-size:18px}
+.label span{color:#666;font-size:13px}
+.page{background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);overflow:hidden}
+table{border-collapse:collapse;width:100%}
+.inner{padding:34px 44px 26px}
+.src{font-size:11px;color:#888;margin-top:18px}
+@media (max-width:700px){.inner{padding:22px 18px}.grid4{grid-template-columns:1fr 1fr!important}.cols3,.cols2{grid-template-columns:1fr!important}}
+
+/* ===== 1. Navy Classic ===== */
+.s1{font-family:"Malgun Gothic",sans-serif;color:#051C2C}
+.s1 .top{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;color:#6b7c8a;text-transform:uppercase;border-bottom:1px solid #051C2C;padding-bottom:8px}
+.s1 h2{font-family:Georgia,"Batang",serif;font-weight:400;font-size:30px;line-height:1.3;margin:22px 0 6px;max-width:900px}
+.s1 .sub{color:#4a5a68;font-size:15px;margin-bottom:26px}
+.s1 .grid4{display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid #051C2C}
+.s1 .k{padding:16px 14px 14px 0;border-right:1px solid #d5dbe0}
+.s1 .k:last-child{border-right:0}
+.s1 .k .v{font-family:Georgia,serif;font-size:34px;color:#051C2C}
+.s1 .k .v.r{color:#2251FF}
+.s1 .k .l{font-size:12px;color:#6b7c8a;margin-top:4px}
+.s1 .msgs{margin:26px 0 8px}
+.s1 .m{display:grid;grid-template-columns:44px 1fr;gap:6px;padding:12px 0;border-top:1px solid #d5dbe0}
+.s1 .m .n{font-family:Georgia,serif;font-size:22px;color:#2251FF}
+.s1 .m b{display:block;font-size:15px;margin-bottom:2px}
+.s1 .m span{font-size:13px;color:#4a5a68}
+.s1 th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#6b7c8a;text-align:left;border-bottom:1px solid #051C2C;padding:8px 6px;font-weight:600}
+.s1 td{font-size:13px;padding:9px 6px;border-bottom:1px solid #e3e7ea}
+
+/* ===== 2. Green Minimal ===== */
+.s2{color:#1a1a1a}
+.s2 .bar{height:6px;background:linear-gradient(90deg,#0b6b3a 0 60%,#29ba74 60% 100%)}
+.s2 .tracker{display:flex;gap:6px;font-size:11px;margin-bottom:18px}
+.s2 .tracker span{padding:3px 10px;border:1px solid #cfd8d3;color:#6a7a71;border-radius:2px}
+.s2 .tracker span.on{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
+.s2 h2{font-size:26px;font-weight:800;line-height:1.35;margin:0 0 20px;letter-spacing:-.01em}
+.s2 h2 em{font-style:normal;color:#0b6b3a}
+.s2 .cols2{display:grid;grid-template-columns:1.25fr 1fr;gap:30px}
+.s2 .m{display:flex;gap:14px;margin-bottom:16px}
+.s2 .m .n{flex:0 0 32px;height:32px;border-radius:50%;background:#0b6b3a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.s2 .m b{display:block;font-size:15px}
+.s2 .m span{font-size:13px;color:#555}
+.s2 .side{background:#f2f7f4;padding:18px 20px}
+.s2 .side h4{margin:0 0 12px;font-size:13px;color:#0b6b3a;letter-spacing:.04em}
+.s2 .kv{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #d9e6de;padding:9px 0}
+.s2 .kv .v{font-size:22px;font-weight:800;color:#0b6b3a}
+.s2 .kv .l{font-size:12px;color:#555}
+.s2 table{margin-top:22px}
+.s2 th{background:#0b6b3a;color:#fff;font-size:12px;padding:8px;text-align:left}
+.s2 td{font-size:13px;padding:8px;border-bottom:1px solid #e1e8e4}
+.s2 tr:nth-child(even) td{background:#f7faf8}
+
+/* ===== 3. Red Accent Executive ===== */
+.s3{color:#111}
+.s3 .inner{padding:0}
+.s3 .head{display:grid;grid-template-columns:10px 1fr;}
+.s3 .head .acc{background:#cc0000}
+.s3 .head .t{padding:26px 34px 20px}
+.s3 .eyebrow{font-size:12px;font-weight:700;color:#cc0000;letter-spacing:.1em}
+.s3 h2{font-size:27px;font-weight:800;margin:6px 0 0;line-height:1.3}
+.s3 .body{padding:6px 44px 26px}
+.s3 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:14px 0 22px;border:1px solid #ddd}
+.s3 .k{padding:16px;border-right:1px solid #ddd}
+.s3 .k:last-child{border-right:0}
+.s3 .k .v{font-size:32px;font-weight:900;letter-spacing:-.02em}
+.s3 .k .v.r{color:#cc0000}
+.s3 .k .l{font-size:12px;color:#666}
+.s3 .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.s3 .c{border-top:4px solid #111;padding-top:10px}
+.s3 .c:nth-child(1){border-color:#cc0000}
+.s3 .c h4{margin:0 0 6px;font-size:15px}
+.s3 .c p{margin:0;font-size:13px;color:#444;line-height:1.55}
+.s3 .so{margin-top:22px;background:#111;color:#fff;padding:14px 18px;font-size:14px}
+.s3 .so b{color:#ff4d4d}
+
+/* ===== 4. Data Dashboard ===== */
+.s4{background:#0f1720;color:#e6edf3}
+.s4 .inner{padding:30px 36px}
+.s4 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.s4 .top .tag{font-size:11px;background:#86bc25;color:#0f1720;padding:3px 9px;font-weight:700;border-radius:3px}
+.s4 .top .meta{font-size:12px;color:#8b98a5}
+.s4 h2{font-size:25px;font-weight:700;margin:0 0 20px;line-height:1.35}
+.s4 h2 span{color:#86bc25}
+.s4 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.s4 .k{background:#17222d;border:1px solid #263544;border-radius:8px;padding:14px 16px}
+.s4 .k .l{font-size:12px;color:#8b98a5}
+.s4 .k .v{font-size:28px;font-weight:800;margin:4px 0}
+.s4 .k .v.g{color:#86bc25}.s4 .k .v.o{color:#ff9f43}
+.s4 .k .bar{height:5px;background:#263544;border-radius:3px;overflow:hidden}
+.s4 .k .bar i{display:block;height:100%;background:#86bc25}
+.s4 .k .bar i.o{background:#ff9f43}
+.s4 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.s4 .panel{background:#17222d;border:1px solid #263544;border-radius:8px;padding:16px 18px}
+.s4 .panel h4{margin:0 0 10px;font-size:13px;color:#8b98a5;font-weight:600}
+.s4 .m{padding:8px 0;border-bottom:1px solid #263544;font-size:13px}
+.s4 .m b{color:#fff}
+.s4 th{font-size:11px;color:#8b98a5;text-align:left;padding:6px;border-bottom:1px solid #263544;font-weight:600}
+.s4 td{font-size:13px;padding:8px 6px;border-bottom:1px solid #1f2c39}
+.s4 .pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#263544}
+.s4 .pill.g{background:rgba(134,188,37,.18);color:#a6d74a}
+.s4 .src{color:#5d6b78}
+
+/* ===== 5. Coway Brand Consulting ===== */
+.s5{color:#2b2420}
+.s5 .rb{height:8px;background:#E8192C}
+.s5 .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8a7a70;margin-bottom:6px}
+.s5 .top .logo{font-weight:800;color:#00A0E0;font-size:18px;letter-spacing:.02em}
+.s5 .top .sec{background:#E8192C;color:#fff;padding:2px 10px;font-weight:700;font-size:11px}
+.s5 h2{font-size:26px;color:#5D4C41;font-weight:800;margin:14px 0 4px;line-height:1.35}
+.s5 .lead{font-size:15px;color:#5D4C41;border-left:4px solid #FFC000;padding:4px 12px;margin:10px 0 20px;background:#fffaf0}
+.s5 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.s5 .k{border:1px solid #e8e1dc;border-top:4px solid #5D4C41;padding:12px 14px}
+.s5 .k.r{border-top-color:#E8192C}
+.s5 .k .v{font-size:22px;font-weight:800;color:#5D4C41;white-space:nowrap}
+.s5 .k.r .v{color:#E8192C}
+.s5 .k .l{font-size:12px;color:#8a7a70}
+.s5 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.s5 .p h4{margin:0;background:#5D4C41;color:#fff;padding:8px 12px;font-size:14px}
+.s5 .p .b{border:1px solid #e8e1dc;border-top:0;padding:10px 14px}
+.s5 .m{font-size:13px;padding:6px 0;border-bottom:1px dashed #eadfd8}
+.s5 .m:last-child{border-bottom:0}
+.s5 th{background:#FFC000;font-size:12px;padding:7px;text-align:left}
+.s5 td{font-size:13px;padding:7px;border-bottom:1px solid #eee5df}
+.s5 .foot{background:#E8192C;color:#fff;font-size:11px;text-align:center;padding:6px}
+</style>
+</head>
+<body>
+<div class="gal">
+  <h1>디자인 시안 5종</h1>
+  <p>같은 내용(v3 Executive Summary)을 다섯 가지 컨설팅 보고서 스타일로 보여 드려요. 마음에 드는 번호를 알려 주시면 HTML 전체를 그 스타일로 바꿀게요.</p>
+
+  <!-- 1 -->
+  <div class="label"><b>① 네이비 클래식</b><span>전략컨설팅 정석형 — 세리프 헤드라인, 한 문장 결론 제목, 얇은 선, 넓은 여백</span></div>
+  <div class="page s1"><div class="inner">
+    <div class="top"><span>태국법인 LC팀 업무 컨설팅</span><span>Executive Summary · 2026.11</span></div>
+    <h2>판매가 3배로 늘었지만 인원은 그대로 — 조직 · 네트워크 · 직소싱을 단계적으로 전환해야 함</h2>
+    <div class="sub">언제(Trigger) · 무엇을(옵션) · 어떻게(프로세스)로 아젠다 3개에 답함</div>
+    <div class="grid4">
+      <div class="k"><div class="v">3배</div><div class="l">월 판매 5천 → 1.5만 대+</div></div>
+      <div class="k"><div class="v">2,500</div><div class="l">1인당 월 판매대수</div></div>
+      <div class="k"><div class="v r">2.1배</div><div class="l">내륙운송비 (24년 연간 대비)</div></div>
+      <div class="k"><div class="v r">+1,128</div><div class="l">2027년 추가 로케이션</div></div>
+    </div>
+    <div class="msgs">
+      <div class="m"><div class="n">1</div><div><b>조직 — 루틴과 기획을 분리하고 업무 동인별 인력 기준을 세움</b><span>후임 직무는 채용 진행 중이므로 이번 주 의견 전달</span></div></div>
+      <div class="m"><div class="n">2</div><div><b>네트워크 — 현 구조의 유효기간을 진단하고 4개 대안을 비용 · 속도로 비교</b><span>CJ 계약 갱신 시점이 실제 의사결정 시점</span></div></div>
+      <div class="m"><div class="n">3</div><div><b>직소싱 — 일정 · 서류 · 규제 리스크를 트래킹 · 에스컬레이션 · Gate로 관리</b><span>C/O 체크리스트, HS코드 사전심사 Gate, 벤더 SLA</span></div></div>
+    </div>
+    <table><tr><th>아젠다</th><th>언제</th><th>무엇을</th><th>담당</th></tr>
+      <tr><td>조직 · 인력</td><td>판매대수 · SKU 기준 단계</td><td>재배치 / 증원 / 파트 분리</td><td>이한상</td></tr>
+      <tr><td>물류 네트워크</td><td>로케이션 · 운송비 · 계약 갱신</td><td>CDC 추가 / 허브 / 이원화</td><td>최준혁</td></tr></table>
+    <div class="src">출처: 태국법인 LC팀 업무 컨설팅 지원 요청 아젠다 (2026.11)</div>
+  </div></div>
+
+  <!-- 2 -->
+  <div class="label"><b>② 그린 미니멀</b><span>진행 트래커 + 번호형 핵심 메시지 + 오른쪽 숫자 패널, 깔끔하고 구조적</span></div>
+  <div class="page s2"><div class="bar"></div><div class="inner">
+    <div class="tracker"><span class="on">요약</span><span>조직</span><span>네트워크</span><span>직소싱</span><span>일정</span></div>
+    <h2>판매 3배 성장에 맞춰 <em>LC팀 조직 · 물류 네트워크 · 직소싱 관리</em>를 단계별로 전환해야 함</h2>
+    <div class="cols2">
+      <div>
+        <div class="m"><div class="n">1</div><div><b>루틴 / 기획 분리, 업무 동인별 인력 기준</b><span>후임 직무는 이번 주 의견 전달</span></div></div>
+        <div class="m"><div class="n">2</div><div><b>현 네트워크 유효기간 진단, 대안 4개 비교</b><span>CJ 계약 갱신 시점 = 의사결정 시점</span></div></div>
+        <div class="m"><div class="n">3</div><div><b>직소싱 3대 리스크를 Gate · 보고 기준으로 관리</b><span>C/O 체크리스트, HS코드 Gate, 벤더 SLA</span></div></div>
+      </div>
+      <div class="side"><h4>핵심 숫자</h4>
+        <div class="kv"><span class="l">월 판매 (세팅 → 현재)</span><span class="v">5천 → 1.5만</span></div>
+        <div class="kv"><span class="l">1인당 월 판매대수</span><span class="v">2,500</span></div>
+        <div class="kv"><span class="l">내륙운송비 증가</span><span class="v">2.1배</span></div>
+        <div class="kv"><span class="l">2027 추가 로케이션</span><span class="v">+1,128</span></div>
+      </div>
+    </div>
+    <table><tr><th>아젠다</th><th>언제</th><th>무엇을</th><th>담당</th></tr>
+      <tr><td>조직 · 인력</td><td>판매대수 · SKU 기준 단계</td><td>재배치 / 증원 / 파트 분리</td><td>이한상</td></tr>
+      <tr><td>물류 네트워크</td><td>로케이션 · 운송비 · 계약 갱신</td><td>CDC 추가 / 허브 / 이원화</td><td>최준혁</td></tr></table>
+  </div></div>
+
+  <!-- 3 -->
+  <div class="label"><b>③ 레드 액센트 임원형</b><span>왼쪽 빨간 기둥, 굵은 숫자, 3단 요약, 마지막 "So what" 띠 — 임원 보고용</span></div>
+  <div class="page s3"><div class="inner">
+    <div class="head"><div class="acc"></div><div class="t"><div class="eyebrow">EXECUTIVE SUMMARY</div><h2>같은 6명으로 3배를 처리 중 — 지금 전환 기준을 정하지 않으면 2027년 2만 대를 감당하기 어려움</h2></div></div>
+    <div class="body">
+      <div class="grid4">
+        <div class="k"><div class="v">1.5만+</div><div class="l">현재 월 판매 (세팅 시 5천)</div></div>
+        <div class="k"><div class="v">2,500</div><div class="l">1인당 월 판매대수</div></div>
+        <div class="k"><div class="v r">2.1배</div><div class="l">내륙운송비</div></div>
+        <div class="k"><div class="v r">12/1</div><div class="l">Asst.Mgr 퇴사</div></div>
+      </div>
+      <div class="cols3">
+        <div class="c"><h4>조직 · 인력</h4><p>루틴 / 기획 분리, 업무 동인별 인력 기준, 조직 분리 트리거. 후임 직무는 이번 주 합의.</p></div>
+        <div class="c"><h4>물류 네트워크</h4><p>CDC 1곳 + 1:1 직배송의 유효기간 진단, 대안 4개 비교, 정량 전환 기준.</p></div>
+        <div class="c"><h4>직소싱 수입관리</h4><p>트래킹 · 에스컬레이션, 선적 전 C/O 체크리스트, HS코드 Gate, 벤더 SLA.</p></div>
+      </div>
+      <div class="so"><b>So what</b> — 출장 마지막 날 법인장 결정 4건: 후임 직무 · 조직 분리 단계 · 네트워크 방향 · 직소싱 Gate 시행</div>
+    </div>
+  </div></div>
+
+  <!-- 4 -->
+  <div class="label"><b>④ 데이터 대시보드형</b><span>어두운 배경, KPI 카드와 진행 막대, 패널 그리드 — 수치 중심 공유용</span></div>
+  <div class="page s4"><div class="inner">
+    <div class="top"><span class="tag">LC TEAM DIAGNOSTIC</span><span class="meta">태국법인 · 2026.11 · v3</span></div>
+    <h2>판매 <span>3배</span> 성장, 인원 동일 — 조직 · 네트워크 · 직소싱 전환 기준 수립</h2>
+    <div class="grid4">
+      <div class="k"><div class="l">월 판매대수</div><div class="v g">15,000+</div><div class="bar"><i style="width:75%"></i></div></div>
+      <div class="k"><div class="l">2027 목표 대비</div><div class="v g">75%</div><div class="bar"><i style="width:75%"></i></div></div>
+      <div class="k"><div class="l">내륙운송비 (24년 대비)</div><div class="v o">2.1x</div><div class="bar"><i class="o" style="width:100%"></i></div></div>
+      <div class="k"><div class="l">로케이션 (2027 필요)</div><div class="v o">6,930</div><div class="bar"><i class="o" style="width:84%"></i></div></div>
+    </div>
+    <div class="cols2">
+      <div class="panel"><h4>핵심 메시지</h4>
+        <div class="m"><b>조직</b> — 루틴 / 기획 분리, 동인별 인력 기준</div>
+        <div class="m"><b>네트워크</b> — 유효기간 진단, 대안 4개 비교</div>
+        <div class="m"><b>직소싱</b> — Gate · 보고 기준 · 벤더 SLA</div></div>
+      <div class="panel"><h4>아젠다 상태</h4>
+        <table><tr><th>아젠다</th><th>담당</th><th>상태</th></tr>
+          <tr><td>조직 · 인력</td><td>이한상</td><td><span class="pill g">가설 준비</span></td></tr>
+          <tr><td>물류 네트워크</td><td>최준혁</td><td><span class="pill g">가설 준비</span></td></tr>
+          <tr><td>직소싱</td><td>이한상</td><td><span class="pill">자료 대기</span></td></tr></table></div>
+    </div>
+    <div class="src">로케이션 막대 = 현 5,800 ÷ 2027 필요 6,930</div>
+  </div></div>
+
+  <!-- 5 -->
+  <div class="label"><b>⑤ 코웨이 브랜드 컨설팅형</b><span>회사 PPT 템플릿과 같은 색(빨강 · 브라운 · 황금색) + 컨설팅 구조 — v3 PPT와 짝을 맞추기 좋음</span></div>
+  <div class="page s5"><div class="rb"></div><div class="inner">
+    <div class="top"><span class="logo">coway</span><span class="sec">2급 보안</span></div>
+    <h2>Executive Summary</h2>
+    <div class="lead"><b>핵심 질문</b> — 판매 3배 성장 속에서 LC팀 조직 · 물류 네트워크 · 직소싱 수입관리를 언제 · 무엇을 · 어떻게 전환할 것인가?</div>
+    <div class="grid4">
+      <div class="k"><div class="v">5천 → 1.5만+</div><div class="l">월 판매대수</div></div>
+      <div class="k"><div class="v">2만 대</div><div class="l">2027 월 판매 목표</div></div>
+      <div class="k r"><div class="v">2.1배</div><div class="l">내륙운송비</div></div>
+      <div class="k r"><div class="v">+1,128</div><div class="l">2027 추가 로케이션</div></div>
+    </div>
+    <div class="cols2">
+      <div class="p"><h4>핵심 메시지</h4><div class="b">
+        <div class="m">■ 조직 — 루틴 / 기획 분리, 업무 동인별 인력 기준</div>
+        <div class="m">■ 네트워크 — 유효기간 진단, 대안 4개 비교</div>
+        <div class="m">■ 직소싱 — 트래킹 · Gate · 벤더 SLA</div></div></div>
+      <div class="p"><h4>아젠다 · 담당</h4><div class="b">
+        <table><tr><th>아젠다</th><th>무엇을</th><th>담당</th></tr>
+          <tr><td>조직 · 인력</td><td>재배치 / 증원 / 분리</td><td>이한상</td></tr>
+          <tr><td>네트워크</td><td>CDC / 허브 / 이원화</td><td>최준혁</td></tr>
+          <tr><td>직소싱</td><td>Gate · SLA</td><td>이한상</td></tr></table></div></div>
+    </div>
+  </div><div class="foot">본 문서는 코웨이(주)의 자산으로 지정된 수신자 외 열람 및 유출을 금합니다.</div></div>
+</div>
+</body>
+</html>
